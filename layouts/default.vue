@@ -30,6 +30,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         <slot />
       </div>
     </template>
+    <div
+      v-else-if="boardsFailed"
+      role="alert"
+      class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center"
+    >
+      <h1 class="text-2xl font-bold">{{ $t("components.loadError.title") }}</h1>
+      <p class="text-dim-2 max-w-md">{{ $t("components.loadError.description") }}</p>
+      <button class="primary-button mt-2 px-4 py-2" @click="reloadWindow">
+        {{ $t("components.loadError.retry") }}
+      </button>
+    </div>
   </div>
 </template>
 
@@ -47,22 +58,37 @@ const systemPrefersDark = usePreferredDark();
 
 // Pages wait for this, so they never render with default settings or colours
 const ready = ref(false);
+// Without the saved boards, changes could not be saved, so the app is not shown
+const boardsFailed = ref(false);
+
+/** Runs one loading step. A failure is logged and does not stop the other steps. */
+const load = async (name: string, step: () => Promise<unknown>): Promise<boolean> => {
+  try {
+    await step();
+    return true;
+  } catch (error) {
+    console.error(`Failed to load ${name}:`, error);
+    return false;
+  }
+};
+
+const applyLocale = async () => {
+  const locale = settings.locale as Parameters<typeof setLocale>[0];
+  await setLocale(locale);
+  setLocaleCookie(locale);
+};
 
 onMounted(async () => {
-  try {
-    await settings.loadSettings();
-    await theme.loadThemeSettings();
-    await layout.loadLayoutSettings();
-    await boards.init();
+  await load("settings", settings.loadSettings);
+  await load("theme", theme.loadThemeSettings);
+  await load("layout", layout.loadLayoutSettings);
+  await load("locale", applyLocale);
 
-    await setLocale(settings.locale as Parameters<typeof setLocale>[0]);
-    setLocaleCookie(settings.locale as Parameters<typeof setLocale>[0]);
-  } catch (error) {
-    console.error("Failed to load saved data:", error);
-  } finally {
-    ready.value = true;
-  }
+  if (await load("boards", boards.init)) ready.value = true;
+  else boardsFailed.value = true;
 });
+
+const reloadWindow = () => window.location.reload();
 
 watch(systemPrefersDark, (isDark) => {
   if (theme.autoThemeEnabled) theme.toggleAutoTheme(isDark ? "dark" : "light");
@@ -148,8 +174,8 @@ const cssVars = computed(() =>
   border-color: var(--elevation-3);
 }
 
-.border-elevation-5 {
-  border-color: color-mix(in srgb, var(--elevation-3) 85%, white);
+.border-dim {
+  border-color: var(--text-dim);
 }
 
 .border-accent {
@@ -268,6 +294,14 @@ const cssVars = computed(() =>
 
 .field::placeholder {
   color: var(--text-dim);
+}
+
+[role="switch"][data-state="unchecked"] {
+  background-color: var(--text-dim);
+}
+
+[role="switch"] > [data-state="unchecked"] {
+  background-color: var(--bg-primary);
 }
 
 .checkbox {

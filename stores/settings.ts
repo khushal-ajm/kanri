@@ -63,7 +63,6 @@ export const useSettingsStore = defineStore("settings", {
 
       const localeSaved: string = await store.get("locale") ?? "en";
       const animationsEnabledSaved: boolean = await store.get("animationsEnabled") ?? true;
-      const autostartEnabledSaved: boolean = await isEnabled() ?? false;
 
       const disableSpellcheckSaved: boolean = await store.get("disableSpellcheck") ?? false;
       const sidebarCollapsedSaved: boolean = await store.get("sidebarCollapsed") ?? false;
@@ -81,7 +80,6 @@ export const useSettingsStore = defineStore("settings", {
 
       this.locale = localeSaved;
       this.animationsEnabled = animationsEnabledSaved;
-      this.autostartEnabled = autostartEnabledSaved;
       this.disableSpellcheck = disableSpellcheckSaved;
       this.sidebarCollapsed = sidebarCollapsedSaved;
       this.columnZoomLevel = columnZoomLevelSaved;
@@ -95,6 +93,9 @@ export const useSettingsStore = defineStore("settings", {
           ? boardSortingOptionSaved
           : "createdAt";
       this.reverseSorting = reverseSortingSaved;
+
+      // Last, because this asks the system and can fail when the saved settings are fine
+      this.autostartEnabled = await isEnabled() ?? false;
     },
 
     async loadBoardSortingOptions() {

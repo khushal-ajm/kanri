@@ -19,6 +19,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+import type { Locator } from "@playwright/test";
+import { contrastRatio } from "../../utils/contrast";
 import { expect, sampleData, test } from "./fixtures";
 
 const oldLightPalette = {
@@ -50,3 +52,45 @@ test.describe("with a theme name but no saved palette", () => {
     await expect(page.locator(".kanban-card").first()).toHaveCSS("color", "rgb(27, 27, 35)");
   });
 });
+
+const toHex = (rgb: string) =>
+  "#" + rgb.match(/\d+/g)!.slice(0, 3).map((channel) => Number(channel).toString(16).padStart(2, "0")).join("");
+
+const colour = async (locator: Locator, property: string) =>
+  toHex(await locator.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property));
+
+const expectSwitchVisible = async (offSwitch: Locator, background: string) => {
+  const track = await colour(offSwitch, "background-color");
+  const thumb = await colour(offSwitch.locator("span"), "background-color");
+  expect(contrastRatio(track, background)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio(thumb, track)).toBeGreaterThanOrEqual(3);
+};
+
+for (const activeTheme of ["light", "dark", "catppuccin"]) {
+  test.describe(`in the ${activeTheme} theme`, () => {
+    const saved = sampleData();
+    const [launch] = saved.boards as { columns: { cards: { tasks: object[] }[] }[] }[];
+    launch!.columns[0]!.cards[0]!.tasks = [{ id: "t1", name: "Check totals", finished: false }];
+    test.use({ saved: { ...saved, activeTheme } });
+
+    test("switches that are off are visible in settings", async ({ page }) => {
+      await page.goto("/settings");
+      const offSwitches = page.getByRole("switch", { checked: false });
+      await expect(offSwitches.first()).toBeVisible();
+      const background = await colour(page.locator(".default-layout"), "background-color");
+      for (const offSwitch of await offSwitches.all()) await expectSwitchVisible(offSwitch, background);
+    });
+
+    test("empty task boxes and the countdown switch are visible in the card editor", async ({ page }) => {
+      await page.goto("/kanban/launch");
+      await page.getByText("Write pricing page copy").click();
+      const dialog = page.getByRole("dialog");
+      const border = await colour(dialog.getByRole("checkbox"), "border-top-color");
+      expect(contrastRatio(border, await colour(dialog, "background-color"))).toBeGreaterThanOrEqual(3);
+
+      await dialog.locator("button", { hasText: /date/i }).first().click();
+      const picker = page.locator(".vc-container");
+      await expectSwitchVisible(page.getByRole("switch"), await colour(picker, "background-color"));
+    });
+  });
+}

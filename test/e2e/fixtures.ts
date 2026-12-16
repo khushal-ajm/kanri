@@ -44,8 +44,16 @@ export const sampleData = (): SavedData => ({
   pins: [{ id: "launch", title: "Product Launch" }],
 });
 
+type StubOptions = {
+  saved: SavedData;
+  /** Commands, or keys of saved data, that fail when they are read. */
+  failing: string[];
+  /** File contents by path. The open dialog picks all of them. */
+  files: Record<string, string>;
+};
+
 /** Stands in for the Tauri backend. Saved data lives in localStorage, so it survives reloads. */
-const installTauriStub = (initial: SavedData) => {
+const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
   const key = "tauri-stub";
   const data: Record<string, unknown> = JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
   const persist = () => localStorage.setItem(key, JSON.stringify(data));
@@ -55,7 +63,11 @@ const installTauriStub = (initial: SavedData) => {
   const storeCommands: Record<string, (args: { key: string; value?: unknown }) => unknown> = {
     load: () => 1,
     get_store: () => 1,
-    get: ({ key }) => [data[key] ?? null, key in data],
+    get: ({ key }) => {
+      if (failing.includes(key)) throw new Error(`Could not read ${key}`);
+      // A copy, as in Tauri, so the app cannot change saved data without saving
+      return [structuredClone(data[key] ?? null), key in data];
+    },
     set: ({ key, value }) => {
       data[key] = value === undefined ? null : JSON.parse(JSON.stringify(value));
       persist();
@@ -77,10 +89,13 @@ const installTauriStub = (initial: SavedData) => {
       transformCallback: () => ++callbackId,
       unregisterCallback: () => {},
       convertFileSrc: (path: string) => path,
-      invoke: async (command: string, args: { key: string; value?: unknown }) => {
+      invoke: async (command: string, args: { key: string; value?: unknown; path?: string }) => {
+        if (failing.includes(command)) throw new Error(`${command} failed`);
         const [plugin, name] = command.split("|") as [string, string];
         if (plugin === "plugin:store") return storeCommands[name]?.(args) ?? null;
         if (command === "plugin:autostart|is_enabled") return false;
+        if (command === "plugin:dialog|open") return Object.keys(files).length > 0 ? Object.keys(files) : null;
+        if (command === "plugin:fs|read_text_file") return [...new TextEncoder().encode(files[args.path ?? ""])];
         if (plugin === "plugin:event") return 1;
         return null;
       },
@@ -91,9 +106,11 @@ const installTauriStub = (initial: SavedData) => {
 export const savedData = (page: Page): Promise<SavedData> =>
   page.evaluate(() => JSON.parse(localStorage.getItem("tauri-stub") ?? "{}"));
 
-export const test = base.extend<{ saved: SavedData; pageErrors: string[] }>({
+export const test = base.extend<StubOptions & { pageErrors: string[] }>({
   // eslint-disable-next-line no-empty-pattern
   saved: [async ({}, use) => use(sampleData()), { option: true }],
+  failing: [[], { option: true }],
+  files: [{}, { option: true }],
   pageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];
@@ -103,8 +120,8 @@ export const test = base.extend<{ saved: SavedData; pageErrors: string[] }>({
     },
     { auto: true },
   ],
-  page: async ({ page, saved }, use) => {
-    await page.addInitScript(installTauriStub, saved);
+  page: async ({ page, saved, failing, files }, use) => {
+    await page.addInitScript(installTauriStub, { saved, failing, files });
     await use(page);
   },
 });

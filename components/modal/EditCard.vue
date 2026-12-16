@@ -19,13 +19,7 @@ limitations under the License.
   <Modal
     :label="title"
     :blur-background="false"
-    @closeModal="
-      $emit('closeModal', columnID);
-      titleEditing = false;
-      taskAddMode = false;
-      showCustomColorPopup = false;
-      emitter.emit('columnDraggingOn');
-    "
+    @closeModal="closeEditor"
   >
     <template #content>
       <div class="flex h-[40rem] w-[36rem] flex-col pl-2">
@@ -219,13 +213,7 @@ limitations under the License.
             </div>
             <XMarkIcon
               class="text-accent-hover size-6 shrink-0 cursor-pointer"
-              @click="
-                $emit('closeModal', columnID);
-                titleEditing = false;
-                taskAddMode = false;
-                showCustomColorPopup = false;
-                emitter.emit('columnDraggingOn');
-              "
+              @click="closeEditor"
             />
           </div>
           <div class="flex flex-row items-center gap-2">
@@ -343,7 +331,7 @@ limitations under the License.
                       >
                         <CheckboxRoot
                           v-model:checked="task.finished"
-                          class="bg-elevation-4 bg-elevation-2-hover border-elevation-5 flex size-5 shrink-0 appearance-none items-center justify-center rounded-[4px] border outline-none"
+                          class="bg-elevation-4 bg-elevation-2-hover border-dim flex size-5 shrink-0 appearance-none items-center justify-center rounded-[4px] border outline-none"
                           @update:checked="updateCardTasks()"
                         >
                           <CheckboxIndicator
@@ -459,6 +447,7 @@ limitations under the License.
               {{ $t("modals.editCard.tagsTitle") }}
             </h2>
             <vue-tags-input
+              ref="tagsInput"
               v-model="tag"
               :tags="tags"
               :autocomplete-items="filteredItems"
@@ -567,6 +556,7 @@ const settingsStore = useSettingsStore();
 const isDueDateCompleted = ref(false);
 
 const tag = ref("");
+const tagsInput = ref<{ performBlur: () => void } | null>(null);
 const tags: Ref<Array<Tag>> = ref([]);
 const autocompleteItems: Ref<Array<Tag>> = ref([]);
 
@@ -650,6 +640,18 @@ const updateTags = (newTags: any) => {
   tags.value = newTags;
 
   emit("setCardTags", columnID.value, props.card?.id, tags.value);
+};
+
+const closeEditor = async () => {
+  // The tags input adds typed text on a later click, not on blur, and does so on the next tick
+  tagsInput.value?.performBlur();
+  await nextTick();
+
+  emit("closeModal", columnID.value);
+  titleEditing.value = false;
+  taskAddMode.value = false;
+  showCustomColorPopup.value = false;
+  emitter.emit("columnDraggingOn");
 };
 
 const closeModalAndOpenTagEdit = () => {

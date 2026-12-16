@@ -138,17 +138,17 @@ export const useBoardsStore = defineStore("boards", {
     },
 
     togglePin(id: string) {
+      // Unpinning comes first, so it also works when the board no longer exists
+      if (this.isPinned(id)) {
+        this.pins = this.pins.filter(p => p.id !== id);
+        return;
+      }
+
       const b = this.boardById(id);
       if (!b) return;
-      const i = this.pins.findIndex(p => p.id === id);
 
-      if (i === -1) {
-        // TODO: see what order this creates
-        this.pins.push({ id, title: b.title });
-      } else {
-        // Remove the pin
-        this.pins = this.pins.filter(p => p.id !== id);
-      }
+      // TODO: see what order this creates
+      this.pins.push({ id, title: b.title });
     },
     updateBoardPin(id: string) {
       // simple update: board title only

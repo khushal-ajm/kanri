@@ -19,6 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+import type { Page } from "@playwright/test";
 import { expect, sampleData, savedData, test } from "./fixtures";
 
 test("loading does not change saved boards or pins", async ({ page }) => {
@@ -28,3 +29,85 @@ test("loading does not change saved boards or pins", async ({ page }) => {
   const { boards, pins } = await savedData(page);
   expect({ boards, pins }).toEqual(sampleData());
 });
+
+const boardTitles = async (page: Page) =>
+  ((await savedData(page)).boards as { title: string }[]).map((board) => board.title);
+
+const createBoard = async (page: Page, name: string) => {
+  await page.getByRole("navigation").getByRole("button", { name: /new board|neues board/i }).click();
+  await page.locator("[role=dialog] [data-autofocus]").fill(name);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+};
+
+for (const failing of ["plugin:autostart|is_enabled", "locale", "activeTheme", "lastInstalledVersion"]) {
+  test.describe(`when reading ${failing} fails`, () => {
+    test.use({ failing: [failing] });
+
+    test("new boards are still saved", async ({ page }) => {
+      await page.goto("/settings");
+      await createBoard(page, "Trip to Lisbon");
+      await expect.poll(() => boardTitles(page)).toContain("Trip to Lisbon");
+    });
+  });
+}
+
+test.describe("when autostart fails and other settings are saved", () => {
+  test.use({ failing: ["plugin:autostart|is_enabled"], saved: { ...sampleData(), locale: "de" } });
+
+  test("the saved language is used", async ({ page }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Einstellungen");
+  });
+});
+
+for (const failing of ["boards", "pins"]) {
+  test.describe(`when reading ${failing} fails`, () => {
+    test.use({ failing: [failing] });
+
+    test("a message replaces the app and saved boards are left alone", async ({ page }) => {
+      await page.goto("/");
+      const alert = page.getByRole("alert");
+      await expect(alert).toContainText("Your boards could not be loaded");
+      await expect(page.getByRole("button", { name: /new board/i })).toHaveCount(0);
+      await expect(page.getByRole("navigation")).toHaveCount(0);
+
+      const reloaded = page.waitForEvent("load");
+      await alert.getByRole("button", { name: "Try again" }).click();
+      await reloaded;
+      await expect(alert).toBeVisible();
+
+      await page.waitForTimeout(400); // autosave waits 100ms
+      const { boards, pins } = await savedData(page);
+      expect({ boards, pins }).toEqual(sampleData());
+    });
+  });
+}
+
+for (const { source, button, files } of [
+  {
+    source: "Kanri",
+    button: "Kanri",
+    files: { "/tmp/Imported.json": JSON.stringify({ id: "imported", title: "Imported", columns: [] }) },
+  },
+  {
+    source: "GitHub",
+    button: /github/i,
+    files: { "/tmp/Imported.tsv": "Title\tURL\tAssignees\tStatus\tLabels\nFix it\thttps://example.com\t\tTodo\tbug" },
+  },
+]) {
+  test.describe(`importing a ${source} board`, () => {
+    test.use({ files });
+
+    test("keeps the imported board after the next save", async ({ page }) => {
+      await page.goto("/import");
+      await page.getByRole("button", { name: button }).first().click();
+      await expect(page.getByRole("navigation").getByRole("link", { name: "Imported" })).toBeVisible();
+
+      await createBoard(page, "Trip to Lisbon");
+      await expect.poll(() => boardTitles(page)).toEqual([
+        "Product Launch", "Reading List", "Home Renovation", "Imported", "Trip to Lisbon",
+      ]);
+    });
+  });
+}

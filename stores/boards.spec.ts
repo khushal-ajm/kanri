@@ -53,4 +53,22 @@ describe("boards store", () => {
     for (let i = 0; i < 7; i++) store.createBoard(`Board ${i}`, []);
     expect(store.recentBoards).toHaveLength(5);
   });
+
+  it("pins and unpins a board", () => {
+    const store = useBoardsStore();
+    const id = store.createBoard("Trip", []);
+    store.togglePin(id);
+    expect(store.pins).toEqual([{ id, title: "Trip" }]);
+    store.togglePin(id);
+    expect(store.pins).toEqual([]);
+  });
+
+  it("removes a pin whose board no longer exists, but does not add one", () => {
+    const store = useBoardsStore();
+    store.pins = [{ id: "gone", title: "Gone" }];
+    store.togglePin("gone");
+    expect(store.pins).toEqual([]);
+    store.togglePin("gone");
+    expect(store.pins).toEqual([]);
+  });
 });

@@ -317,6 +317,7 @@ const router = useRouter();
 const { t } = useI18n();
 
 const settings = useSettingsStore();
+const { openModals } = useModalStack();
 const boardsStore = useBoardsStore();
 
 const draggingEnabled = ref(true);
@@ -446,8 +447,6 @@ const decreaseZoomLevel = () => {
 };
 
 const keyDownListener = (e: KeyboardEvent) => {
-  if (editCardModalVisible.value) return; // we don't want to trigger any shortcuts when editing cards
-
   const controlOrMetaPressed: boolean = e.ctrlKey || e.metaKey;
   const controlIsOnlyKeyPressed: boolean =
     e.key == "Control" && e.location == 1;
@@ -457,6 +456,9 @@ const keyDownListener = (e: KeyboardEvent) => {
   if (e.key === "F5" || (controlOrMetaPressed && e.key === "R")) {
     e.preventDefault();
   }
+
+  // The board is behind the dialog, so its shortcuts must not change it
+  if (openModals.value.length > 0) return;
 
   // All shortcuts need control as a required key, but we don't want only control to trigger something
   if (!controlOrMetaPressed || controlIsOnlyKeyPressed || metaIsOnlyKeyPressed)

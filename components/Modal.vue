@@ -22,9 +22,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   <transition name="modal-fade">
     <div
       v-if="open"
+      ref="overlay"
       :class="blurBackground ? 'backdrop-blur-sm' : ''"
       class="modal z-huge inset-0 flex items-center justify-center p-4"
-      @pointerdown.self="clickOutsideClose && $emit('closeModal')"
+      @pointerdown.self="clickOutsideClose && close()"
     >
       <FocusScope trapped loop as-child @mount-auto-focus="focusFirstField">
         <div
@@ -67,6 +68,14 @@ const emit = defineEmits<{
 
 const modalStack = useModalStack();
 const clickOutsideClose = ref(props.clickOutsideToClose);
+const overlay = ref<HTMLElement | null>(null);
+
+// Fields save when they lose focus, which must happen before closing unmounts them
+const close = () => {
+  const focused = document.activeElement;
+  if (focused instanceof HTMLElement && overlay.value?.contains(focused)) focused.blur();
+  emit("closeModal");
+};
 
 const preventOutsideClose = () => {
   clickOutsideClose.value = false;
@@ -87,7 +96,7 @@ const keyDownListener = (e: KeyboardEvent) => {
   if (!modalStack.isTopmost()) return;
 
   if (e.key === "Escape") {
-    emit("closeModal");
+    close();
   } else if (e.key === "Enter") {
     // Focused controls handle Enter themselves
     const target = e.target as HTMLElement | null;

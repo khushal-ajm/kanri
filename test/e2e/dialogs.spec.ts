@@ -19,6 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+import type { Page } from "@playwright/test";
 import { expect, savedData, test } from "./fixtures";
 
 test("dialogs keep focus inside, close on Escape and give focus back", async ({ page }) => {
@@ -82,4 +83,64 @@ test("deleting a board asks first and Enter confirms", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(async () => ((await savedData(page)).boards as unknown[]).length).toBe(2);
+});
+
+test.describe("text still being typed in the card editor is saved", () => {
+  type SavedCard = { name: string; description?: string; tags: { text: string }[] };
+  const firstCard = async (page: Page) =>
+    ((await savedData(page)).boards as { columns: { cards: SavedCard[] }[] }[])[0]!.columns[0]!.cards[0]!;
+
+  const openEditor = async (page: Page) => {
+    await page.goto("/kanban/launch");
+    await page.getByText("Write pricing page copy").click();
+    return page.getByRole("dialog");
+  };
+
+  test("a description, on Escape", async ({ page }) => {
+    const dialog = await openEditor(page);
+    await dialog.locator(".tiptap").click();
+    await page.keyboard.type("Ask finance first");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(async () => (await firstCard(page)).description).toBe("<p>Ask finance first</p>");
+  });
+
+  test("a title, on Escape", async ({ page }) => {
+    const dialog = await openEditor(page);
+    await dialog.getByRole("heading", { name: "Write pricing page copy" }).click();
+    await dialog.locator("textarea").fill("Write the pricing page");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(async () => (await firstCard(page)).name).toBe("Write the pricing page");
+  });
+
+  for (const [how, close] of [
+    ["a click outside", (page: Page) => page.mouse.click(5, 5)],
+    ["Escape", (page: Page) => page.keyboard.press("Escape")],
+  ] as const) {
+    test(`a tag, on ${how}`, async ({ page }) => {
+      const dialog = await openEditor(page);
+      await dialog.getByPlaceholder("Add tag...").click();
+      await page.keyboard.type("urgent");
+      await close(page);
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(async () => (await firstCard(page)).tags.map((tag) => tag.text)).toEqual(["urgent"]);
+    });
+  }
+});
+
+test("board shortcuts do nothing while a dialog is open", async ({ page }) => {
+  await page.goto("/kanban/launch");
+  const columns = page.locator(".kanban-column");
+  await expect(columns).toHaveCount(2);
+
+  await page.getByRole("navigation").getByRole("button", { name: "New board" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Control+b");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(columns).toHaveCount(2);
+
+  await page.keyboard.press("Control+b");
+  await expect(columns).toHaveCount(3);
 });

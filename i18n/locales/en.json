@@ -136,6 +136,11 @@
       "option2ndElevationColor": "2nd level of elevation",
       "option3rdElevationColor": "3rd level of elevation"
     },
+    "loadError": {
+      "title": "Your boards could not be loaded",
+      "description": "Nothing has been changed or deleted. If trying again does not help, restart Kanri.",
+      "retry": "Try again"
+    },
     "sidebar": {
       "home": "Home",
       "importExport": "Import and export",

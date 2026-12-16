@@ -532,6 +532,9 @@ const importFromKanriBoard = async () => {
   await store.set("boards", convertedBoards);
 
   await message(t("pages.import.importSuccessPartial"), { kind: "info" });
+
+  // Manual refresh
+  router.go(0);
 };
 
 const kanriParse = async (board: string) => {
@@ -858,6 +861,9 @@ const importFromGithubProject = async () => {
 
   await store.set("boards", convertedBoards);
   await message(t("pages.import.importSuccessGithub"), { kind: "info" });
+
+  // Manual refresh
+  router.go(0);
 };
 </script>
 
