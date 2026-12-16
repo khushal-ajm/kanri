@@ -161,7 +161,7 @@ const editor = useEditor({
 }
 
 .tiptap.ProseMirror {
-  min-height: 100px;
+  min-height: 160px;
   padding: 13px 16px;
   border-radius: 10px;
   background-color: var(--bg-primary);

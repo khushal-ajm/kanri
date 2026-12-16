@@ -189,7 +189,8 @@
         "deletedCard": "Deleted “{cardName}”",
         "deletedDivider": "Deleted the divider",
         "deletedAllCards": "Deleted all cards in “{columnName}”",
-        "duplicatedCard": "Duplicated “{cardName}”"
+        "duplicatedCard": "Duplicated “{cardName}”",
+        "priority": "{priority} priority"
       },
       "searchBar": {
         "placeholder": "Filter cards",
@@ -306,7 +307,22 @@
       "tagSearch": "Find or create a tag",
       "tagCreate": "Create “{tagName}”",
       "tagRemove": "Remove tag {tagName}",
-      "tagsEmpty": "Type a name to create a tag."
+      "tagsEmpty": "Type a name to create a tag.",
+      "type": "Card type",
+      "types": {
+        "none": "None",
+        "story": "Story",
+        "task": "Task",
+        "bug": "Bug"
+      },
+      "priority": "Priority",
+      "priorities": {
+        "none": "None",
+        "urgent": "Urgent",
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      }
     },
     "help": {
       "shortcuts": "Keyboard shortcuts",

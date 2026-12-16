@@ -181,6 +181,61 @@ test("a card can be duplicated and deleted, with undo", async ({ page }) => {
   await expect.poll(names).toEqual(["Pricing", "Pricing (copy)"]);
 });
 
+test("the type and priority are saved, shown on the card and can be cleared", async ({ page }) => {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Card type").selectOption("Bug");
+  await dialog.getByLabel("Priority").selectOption("High");
+  await expect.poll(() => card(page)).toMatchObject({ type: "bug", priority: "high" });
+
+  await page.reload();
+  const onBoard = page.getByRole("group", { name: "Pricing" });
+  await expect(onBoard.getByRole("img", { name: "Bug" })).toBeVisible();
+  await expect(onBoard.getByRole("img", { name: "High priority" })).toBeVisible();
+
+  await onBoard.click();
+  await dialog.getByLabel("Priority").selectOption("None");
+  await expect.poll(async () => "priority" in (await card(page))).toBe(false);
+  await expect.poll(() => card(page)).toMatchObject({ type: "bug" });
+});
+
+test.describe("a card with very long content", () => {
+  const long = {
+    id: "c1",
+    name: "Pricing",
+    description: "<p>Line</p>" + "<p></p>".repeat(60),
+    tasks: Array.from({ length: 40 }, (_, i) => ({ id: `t${i}`, name: `Task ${i}`, finished: false })),
+    tags: [],
+  };
+  test.use({
+    saved: { boards: [{ id: "launch", title: "Launch", columns: [{ id: "todo", title: "Backlog", cards: [long] }] }], pins: [] },
+  });
+
+  test("scrolls on the left while the sidebar stays in place", async ({ page }) => {
+    const dialog = page.getByRole("dialog");
+    const before = (await dialog.boundingBox())!;
+    await dialog.getByRole("button", { name: "Add task" }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole("button", { name: "Add task" })).toBeInViewport();
+    for (const name of ["Close", "Duplicate"]) {
+      await expect(dialog.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    await expect(dialog.getByLabel("Column", { exact: true })).toBeInViewport({ ratio: 1 });
+
+    expect(await dialog.boundingBox()).toEqual(before);
+    const aside = (await dialog.locator("aside").boundingBox())!;
+    expect([aside.y, aside.height]).toEqual([before.y, before.height]);
+    expect(await dialog.evaluate((el) => el.scrollTop)).toBe(0);
+  });
+
+  test("scrolls as one column in a narrow window, with Close in view", async ({ page }) => {
+    await page.setViewportSize({ width: 700, height: 600 });
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Duplicate" }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole("button", { name: "Duplicate" })).toBeInViewport();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+});
+
 test("a custom colour can be typed as a code", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.locator("input[type=color]").fill("#336699");

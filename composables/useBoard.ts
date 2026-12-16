@@ -157,6 +157,20 @@ export function useBoard(id: string | Ref<string>) {
     });
   };
 
+  const setCardType = (columnId: string, cardId: string | undefined, type: Card["type"]) => {
+    if (!cardId) return;
+    mutateCard(columnId, cardId, (card) => {
+      card.type = type;
+    });
+  };
+
+  const setCardPriority = (columnId: string, cardId: string | undefined, priority: Card["priority"]) => {
+    if (!cardId) return;
+    mutateCard(columnId, cardId, (card) => {
+      card.priority = priority;
+    });
+  };
+
   const setCardTasks = (
     columnId: string,
     cardId: string | undefined,
@@ -253,6 +267,8 @@ export function useBoard(id: string | Ref<string>) {
     setCardName,
     setCardDescription,
     setCardColor,
+    setCardType,
+    setCardPriority,
     setCardTasks,
     setCardDueDate,
     setCardTags,

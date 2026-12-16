@@ -52,6 +52,18 @@ limitations under the License.
         </div>
 
         <div v-if="hasDetails" class="card-details">
+          <component
+            :is="field.icon"
+            v-for="field in fields"
+            :key="field.label"
+            weight="bold"
+            class="size-[1.2em]"
+            role="img"
+            :aria-label="field.label"
+            :style="{ color: field.color }"
+          >
+            <title>{{ field.label }}</title>
+          </component>
           <PhTextAlignLeft
             v-if="hasDescription"
             class="size-[1.2em]"
@@ -124,6 +136,8 @@ limitations under the License.
 
 <script setup lang="ts">
 import type { Card } from "@/types/kanban-types";
+import { CARD_PRIORITIES, CARD_TYPES } from "@/utils/cardFields";
+import { ensureReadable } from "@/utils/contrast";
 import { formatCountdown, formatDueDate, isOverdue } from "@/utils/dueDate";
 import { cardColors } from "@/utils/tint";
 import {
@@ -156,7 +170,7 @@ const emit = defineEmits<{
   (e: "duplicateCard", cardId: string | undefined): void;
 }>();
 
-const { locale } = useI18n();
+const { t, locale } = useI18n();
 const settings = useSettingsStore();
 const tokens = useThemeTokens();
 const { contextMenuClass } = useContextMenuClasses();
@@ -171,6 +185,18 @@ const cardStyle = computed(() => ({
   "--card-details": colors.value.textMid,
   color: colors.value.text,
 }));
+
+const fields = computed(() => {
+  const { background, text } = colors.value;
+  const type = CARD_TYPES.find(({ value }) => value === props.card.type);
+  const priority = CARD_PRIORITIES.find(({ value }) => value === props.card.priority);
+  return [
+    type && { ...type, label: t(`modals.editCard.types.${type.value}`) },
+    priority && { ...priority, label: t("components.kanban.card.priority", { priority: t(`modals.editCard.priorities.${priority.value}`) }) },
+  ]
+    .filter((field) => !!field)
+    .map(({ icon, color, label }) => ({ icon, label, color: ensureReadable(color, text, [background], 3) }));
+});
 
 const hasDescription = computed(() =>
   /\S/.test((props.card.description ?? "").replace(/<\/?p[^>]*>|<br[^>]*>/g, ""))
@@ -191,7 +217,9 @@ const dueDateText = computed(() => {
 });
 
 const hasDetails = computed(
-  () => !isDivider.value && (hasDescription.value || taskCount.value > 0 || !!props.card.dueDate)
+  () =>
+    !isDivider.value &&
+    (fields.value.length > 0 || hasDescription.value || taskCount.value > 0 || !!props.card.dueDate)
 );
 
 const open = () => {

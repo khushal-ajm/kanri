@@ -58,6 +58,9 @@ const kanriCardSchema = z.object({
     )
     .optional(),
   dueDate: z.string().optional().nullable(),
+  // A value this version does not know is left out, instead of rejecting the whole file
+  type: z.enum(["story", "task", "bug"]).optional().catch(undefined),
+  priority: z.enum(["urgent", "high", "medium", "low"]).optional().catch(undefined),
   tags: z.array(kanriTagSchema).optional().nullable(),
 });
 

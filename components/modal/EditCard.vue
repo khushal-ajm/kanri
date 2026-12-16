@@ -29,14 +29,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       <template v-if="card">
         <button
           type="button"
-          class="icon-button absolute right-[18px] top-5 size-9"
+          class="icon-button close-editor size-9"
           :aria-label="$t('general.closeAction')"
           @click="close"
         >
           <PhX class="size-5" />
         </button>
 
-        <div class="flex min-w-0 flex-[1_1_555px] flex-col gap-6 px-8 pb-7 pt-7 max-[859px]:pt-16">
+        <div class="content custom-scrollbar">
           <CardEditorName :name="card.name" @save="(name) => $emit('setCardTitle', columnId, card?.id, name)" />
           <KanbanDescriptionEditor
             :description="card.description ?? ''"
@@ -49,49 +49,61 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         </div>
 
         <aside class="details">
-          <div class="detail">
-            <label for="card-column">{{ $t("modals.editCard.column") }}</label>
-            <div class="relative">
-              <PhKanban class="text-dim pointer-events-none absolute left-3 top-[11px] size-4" />
-              <select
-                id="card-column"
-                class="field h-[38px] w-full cursor-pointer appearance-none truncate pl-9 pr-9"
-                :value="columnId"
-                @change="$emit('moveCard', ($event.target as HTMLSelectElement).value)"
-              >
-                <option v-for="column in columns" :key="column.id" :value="column.id">{{ column.title }}</option>
-              </select>
-              <PhCaretDown class="text-dim pointer-events-none absolute right-3 top-3 size-3.5" />
+          <div class="fields custom-scrollbar">
+            <CardEditorSelect
+              :label="$t('modals.editCard.column')"
+              :value="columnId"
+              :options="columns.map(({ id, title }) => ({ value: id, label: title }))"
+              :icon="PhKanban"
+              @change="(id) => $emit('moveCard', id)"
+            />
+            <CardEditorSelect
+              :label="$t('modals.editCard.type')"
+              :value="card.type ?? ''"
+              :options="optionsOf(CARD_TYPES, 'types')"
+              :icon="typeOption?.icon ?? PhShapes"
+              :icon-color="iconColor(typeOption?.color)"
+              @change="(type) => $emit('setCardType', columnId, card?.id, (type || undefined) as Card['type'])"
+            />
+            <CardEditorSelect
+              :label="$t('modals.editCard.priority')"
+              :value="card.priority ?? ''"
+              :options="optionsOf(CARD_PRIORITIES, 'priorities')"
+              :icon="priorityOption?.icon ?? PhFlag"
+              :icon-color="iconColor(priorityOption?.color)"
+              @change="
+                (priority) => $emit('setCardPriority', columnId, card?.id, (priority || undefined) as Card['priority'])
+              "
+            />
+
+            <div class="detail">
+              <h3>{{ $t("modals.editCard.dueDate") }}</h3>
+              <CardEditorDueDate
+                :due-date="card.dueDate ?? null"
+                :is-relative="card.isDueDateCounterRelative ?? settings.defaultRelativeDueDatesEnabled"
+                :is-completed="card.isDueDateCompleted ?? false"
+                @update="(...values) => $emit('setCardDueDate', columnId, card?.id, ...values)"
+              />
             </div>
-          </div>
 
-          <div class="detail">
-            <h3>{{ $t("modals.editCard.dueDate") }}</h3>
-            <CardEditorDueDate
-              :due-date="card.dueDate ?? null"
-              :is-relative="card.isDueDateCounterRelative ?? settings.defaultRelativeDueDatesEnabled"
-              :is-completed="card.isDueDateCompleted ?? false"
-              @update="(...values) => $emit('setCardDueDate', columnId, card?.id, ...values)"
-            />
-          </div>
+            <div class="detail">
+              <h3>{{ $t("modals.editCard.tagsTitle") }}</h3>
+              <CardEditorTagPicker
+                :tags="card.tags ?? []"
+                :board-tags="globalTags"
+                @update="(tags) => $emit('setCardTags', columnId, card?.id, tags)"
+                @create="(tag) => $emit('addGlobalTag', tag)"
+                @edit-board-tags="editBoardTags"
+              />
+            </div>
 
-          <div class="detail">
-            <h3>{{ $t("modals.editCard.tagsTitle") }}</h3>
-            <CardEditorTagPicker
-              :tags="card.tags ?? []"
-              :board-tags="globalTags"
-              @update="(tags) => $emit('setCardTags', columnId, card?.id, tags)"
-              @create="(tag) => $emit('addGlobalTag', tag)"
-              @edit-board-tags="editBoardTags"
-            />
-          </div>
-
-          <div class="detail">
-            <h3>{{ $t("modals.editCard.colorTitle") }}</h3>
-            <CardEditorColorPicker
-              :color="card.color"
-              @update="(color) => $emit('setCardColor', columnId, card?.id, color)"
-            />
+            <div class="detail">
+              <h3>{{ $t("modals.editCard.colorTitle") }}</h3>
+              <CardEditorColorPicker
+                :color="card.color"
+                @update="(color) => $emit('setCardColor', columnId, card?.id, color)"
+              />
+            </div>
           </div>
 
           <div class="actions">
@@ -110,9 +122,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <script setup lang="ts">
 import type { Card, Column, Tag, Task } from "@/types/kanban-types";
-import { PhCaretDown, PhCopy, PhKanban, PhTrash, PhX } from "@phosphor-icons/vue";
+import { CARD_PRIORITIES, CARD_TYPES, type CardFieldOption } from "@/utils/cardFields";
+import { ensureReadable } from "@/utils/contrast";
+import { PhCopy, PhFlag, PhKanban, PhShapes, PhTrash, PhX } from "@phosphor-icons/vue";
 
-defineProps<{
+const props = defineProps<{
   open: boolean;
   card: Card | null;
   columnId: string;
@@ -134,6 +148,8 @@ const emit = defineEmits<{
   setCardTags: [columnId: string, cardId: string | undefined, tags: Tag[]];
   setCardTasks: [columnId: string, cardId: string | undefined, tasks: Task[]];
   setCardTitle: [columnId: string, cardId: string | undefined, title: string];
+  setCardType: [columnId: string, cardId: string | undefined, type: Card["type"]];
+  setCardPriority: [columnId: string, cardId: string | undefined, priority: Card["priority"]];
   addGlobalTag: [tag: Tag];
   moveCard: [columnId: string];
   duplicateCard: [];
@@ -141,7 +157,21 @@ const emit = defineEmits<{
   openTagEdit: [];
 }>();
 
+const { t } = useI18n();
 const settings = useSettingsStore();
+const tokens = useThemeTokens();
+
+const typeOption = computed(() => CARD_TYPES.find(({ value }) => value === props.card?.type));
+const priorityOption = computed(() => CARD_PRIORITIES.find(({ value }) => value === props.card?.priority));
+
+const optionsOf = (options: CardFieldOption<string>[], names: string) =>
+  ["", ...options.map(({ value }) => value)].map((value) => ({
+    value,
+    label: t(`modals.editCard.${names}.${value || "none"}`),
+  }));
+
+const iconColor = (color: string | undefined) =>
+  color && ensureReadable(color, tokens.value.text, [tokens.value.card], 3);
 
 // Every field saves when it loses focus, and clicking a button here already does that
 const close = () => emit("closeModal");
@@ -153,28 +183,59 @@ const editBoardTags = () => {
 </script>
 
 <style>
-.card-editor {
+/* The size stays the same for every card. Each side scrolls on its own. */
+.modal-panel.card-editor {
   position: relative;
   display: flex;
-  align-self: flex-start;
-  width: 900px;
+  width: 1200px;
   max-width: 100%;
-  min-height: min(544px, 90%);
-  /* A fixed top edge, so opening the calendar or tag list only grows it downwards */
-  max-height: calc(100% - 8vh);
-  margin-top: 8vh;
+  height: min(900px, 100%);
+  overflow: hidden;
   border-radius: 18px;
   background-color: var(--surface-card);
 }
 
+.card-editor .close-editor {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 2;
+}
+
+.card-editor .content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  padding: 28px 36px;
+  overflow-y: auto;
+}
+
+/* Long content scrolls, instead of being squeezed */
+.card-editor .content > *,
+.card-editor .fields > * {
+  flex-shrink: 0;
+}
+
 .card-editor .details {
   display: flex;
-  flex: 1 1 345px;
+  flex: 0 0 360px;
   flex-direction: column;
-  gap: 22px;
   min-width: 0;
-  padding: 62px 24px 20px;
+  /* Leaves room for the close button above the fields */
+  padding-top: 58px;
   background-color: var(--bg-primary);
+}
+
+.card-editor .fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  padding: 4px 24px 24px;
+  overflow-y: auto;
 }
 
 .card-editor .detail {
@@ -192,9 +253,10 @@ const editBoardTags = () => {
 
 .card-editor .actions {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
-  margin: auto -8px 0;
-  padding-top: 12px;
+  margin: 0 16px;
+  padding: 12px 0;
   border-top: 1px solid var(--border);
 }
 
@@ -210,18 +272,31 @@ const editBoardTags = () => {
   color: var(--danger);
 }
 
+/* Too narrow for two sides: one column that scrolls as a whole */
 @media (max-width: 859px) {
-  .card-editor {
+  .modal-panel.card-editor {
     flex-direction: column;
+    overflow-y: auto;
   }
 
-  .card-editor > div,
-  .card-editor > .details {
+  .card-editor .close-editor {
+    position: sticky;
+    top: 12px;
+    right: auto;
+    align-self: flex-end;
+    margin: 12px 14px -28px 0;
+    background-color: var(--surface-card);
+  }
+
+  .card-editor .content,
+  .card-editor .details,
+  .card-editor .fields {
     flex: none;
+    overflow: visible;
   }
 
   .card-editor .details {
-    padding-top: 24px;
+    padding-top: 20px;
   }
 }
 </style>

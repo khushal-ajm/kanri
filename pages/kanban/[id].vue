@@ -48,6 +48,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       :global-tags="boardContent?.globalTags ?? []"
       @closeModal="closeEditCardModal"
       @setCardColor="board.setCardColor"
+      @setCardType="board.setCardType"
+      @setCardPriority="board.setCardPriority"
       @setCardDescription="board.setCardDescription"
       @setCardTasks="board.setCardTasks"
       @setCardTitle="board.setCardName"

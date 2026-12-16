@@ -54,6 +54,10 @@ export declare interface Tag {
   color?: string | null;
 }
 
+export declare type CardType = "story" | "task" | "bug";
+
+export declare type CardPriority = "urgent" | "high" | "medium" | "low";
+
 export declare interface Card {
   color?: string;
   description?: string;
@@ -62,7 +66,9 @@ export declare interface Card {
   isDueDateCounterRelative?: boolean;
   isDueDateCompleted?: boolean;
   name: string;
+  priority?: CardPriority;
   tasks?: Array<Task>;
+  type?: CardType;
   tags?: Array<Tag> | null;
 }
 
