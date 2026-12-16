@@ -61,6 +61,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       <span v-if="!collapsed">{{ $t("components.sidebar.newBoard") }}</span>
     </button>
 
+    <SidebarItem
+      :label="$t('components.sidebar.search')"
+      :collapsed="collapsed"
+      :shortcut="searchShortcut"
+      @click="showQuickSwitcher = true"
+    >
+      <PhMagnifyingGlass class="size-[18px]" />
+    </SidebarItem>
     <SidebarItem to="/" :label="$t('components.sidebar.home')" :collapsed="collapsed" :active="route.path === '/'">
       <PhHouse class="size-[18px]" />
     </SidebarItem>
@@ -122,16 +130,19 @@ import {
   PhGearSix,
   PhHouse,
   PhKanban,
+  PhMagnifyingGlass,
   PhPlus,
   PhQuestion,
   PhSidebarSimple,
 } from "@phosphor-icons/vue";
+import { isMac } from "@/utils/platform";
 
 const route = useRoute();
 const settings = useSettingsStore();
 const boardsStore = useBoardsStore();
 const { pins, recentBoards } = storeToRefs(boardsStore);
-const { showNewBoardModal, showSidebarHelpModal } = storeToRefs(useLayoutStore());
+const { showNewBoardModal, showQuickSwitcher, showSidebarHelpModal } = storeToRefs(useLayoutStore());
+const searchShortcut = isMac() ? "⌘K" : "Ctrl K";
 
 const isNarrow = useMediaQuery("(max-width: 899px)");
 const collapsed = computed(() => isNarrow.value || settings.sidebarCollapsed);

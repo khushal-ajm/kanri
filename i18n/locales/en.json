@@ -49,7 +49,7 @@
       "editTags": "Edit tags",
       "renameBoardAction": "Rename Board",
       "duplicateBoardAction": "Duplicate Board",
-      "exportBoardAction": "Export Board",
+      "exportBoardAction": "Export board",
       "pinBoardAction": "Pin to sidebar",
       "unpinBoardAction": "Unpin from sidebar",
       "deleteBoardAction": "Delete board",
@@ -166,7 +166,8 @@
       "pinned": "Pinned",
       "recent": "Recent",
       "collapse": "Collapse sidebar",
-      "expand": "Expand sidebar"
+      "expand": "Expand sidebar",
+      "search": "Search"
     },
     "kanban": {
       "column": {
@@ -213,6 +214,16 @@
     "toast": {
       "undo": "Undo",
       "restoreFailed": "This could not be restored, because the board has changed."
+    },
+    "quickSwitcher": {
+      "title": "Quick switcher",
+      "placeholder": "Search boards, cards and actions",
+      "boards": "Boards",
+      "cards": "Cards",
+      "actions": "Actions",
+      "move": "Move",
+      "open": "Open",
+      "noResults": "Nothing matches “{search}”."
     }
   },
   "modals": {

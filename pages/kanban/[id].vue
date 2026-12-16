@@ -319,6 +319,8 @@ onMounted(async () => {
     boardContent.value.columns.length !== 0 ? boardContent.value.columns.length - 1 : -1;
 
   emitter.on("columnActionDone", onColumnActionDone);
+
+  openLinkedCard();
 });
 
 /**
@@ -504,6 +506,19 @@ const openEditCardModal = (columnId: string, el: Card) => {
   });
 };
 
+/** Opens the card named in the address, as in `?card=<id>`, and then clears the address. */
+const openLinkedCard = () => {
+  const cardId = route.query.card;
+  if (!cardId) return;
+  router.replace({ path: route.path });
+
+  for (const column of boardContent.value.columns) {
+    const card = column.cards.find((c) => c.id === cardId);
+    if (card && card.name !== "---") return openEditCardModal(column.id, card);
+  }
+};
+watch(() => route.query.card, openLinkedCard);
+
 const closeEditCardModal = () => {
   editCardModalVisible.value = false;
   draggingEnabled.value = true;
@@ -671,6 +686,32 @@ const saveBoardTitle = () => {
   boardTitleEditing.value = false;
   if (/\S/.test(newBoardTitle.value)) board.renameBoard(newBoardTitle.value);
 };
+
+useCommands(() => {
+  if (!boardContent.value) return [];
+  return [
+    {
+      id: "add-column",
+      name: t("pages.kanban.addColumn"),
+      icon: PhPlus,
+      run: async () => {
+        board.addColumn();
+        await nextTick();
+        scrollView();
+      },
+    },
+    { id: "rename", name: t("modals.renameBoard.title"), icon: PhPencilSimple, run: () => renameBoardModal(boardContent.value?.id) },
+    { id: "tags", name: t("pages.kanban.editTags"), icon: PhTag, run: () => (editTagModalVisible.value = true) },
+    { id: "background", name: t("pages.kanban.changeBackground"), icon: PhImage, run: () => (showCustomBgModal.value = true) },
+    {
+      id: "pin",
+      name: t(board.isPinned.value ? "pages.kanban.unpinBoardAction" : "pages.kanban.pinBoardAction"),
+      icon: PhPushPin,
+      run: toggleBoardPin,
+    },
+    { id: "export", name: t("pages.kanban.exportBoardAction"), icon: PhExport, run: () => exportBoard(boardContent.value) },
+  ];
+});
 
 const toggleBoardPin = () => {
   board.togglePin();

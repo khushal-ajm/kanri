@@ -191,6 +191,7 @@ const emit = defineEmits<{
 }>();
 
 const settings = useSettingsStore();
+const { openModals } = useModalStack();
 
 provide("columnId", props.id);
 
@@ -353,7 +354,8 @@ const onAddCardShortcut = (columnId: string) => {
 };
 
 useEventListener(document, "keydown", (e: KeyboardEvent) => {
-  if (e.key === "Escape" && addingCard.value) stopAddingCard();
+  // A dialog in front of the board handles its own Escape
+  if (e.key === "Escape" && addingCard.value && openModals.value.length === 0) stopAddingCard();
 });
 
 onMounted(() => {

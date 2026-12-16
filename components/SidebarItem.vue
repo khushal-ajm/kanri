@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   <component
     :is="to ? NuxtLink : 'button'"
     v-bind="to ? { to } : { type: 'button' }"
-    :title="label"
+    :title="shortcut ? `${label} (${shortcut})` : label"
     :aria-label="collapsed ? label : undefined"
     :aria-current="active ? 'page' : undefined"
     class="sidebar-item"
@@ -30,6 +30,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   >
     <span class="flex size-5 shrink-0 items-center justify-center"><slot /></span>
     <span v-if="!collapsed" class="truncate">{{ label }}</span>
+    <kbd v-if="shortcut && !collapsed" class="ml-auto" aria-hidden="true">{{ shortcut }}</kbd>
   </component>
 </template>
 
@@ -41,6 +42,7 @@ defineProps<{
   collapsed: boolean;
   to?: string;
   active?: boolean;
+  shortcut?: string;
 }>();
 </script>
 

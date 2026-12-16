@@ -29,6 +29,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       <div class="custom-scrollbar min-w-0 flex-1 overflow-auto">
         <slot />
       </div>
+      <QuickSwitcher />
       <ToastHost />
     </template>
     <div
@@ -353,6 +354,14 @@ const cssVars = computed(() => tokensToCssVars(tokens.value));
 .menu-item.is-danger,
 .menu-item.is-danger > svg {
   color: var(--danger);
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text-dim);
+  font: 500 12px/18px "Inter Variable", system-ui, sans-serif;
 }
 
 .menu-separator {
