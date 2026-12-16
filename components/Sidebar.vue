@@ -26,8 +26,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   >
     <Teleport to=".default-layout">
       <ModalNewBoard
-        :open="newBoardModalVisible"
-        @closeModal="newBoardModalVisible = false"
+        :open="showNewBoardModal"
+        @closeModal="showNewBoardModal = false"
       />
       <ModalHelp
         :open="showSidebarHelpModal"
@@ -55,7 +55,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       :class="collapsed ? 'size-10' : 'h-[38px] w-full'"
       :aria-label="collapsed ? $t('components.sidebar.newBoard') : undefined"
       :title="collapsed ? $t('components.sidebar.newBoard') : undefined"
-      @click="newBoardModalVisible = true"
+      @click="showNewBoardModal = true"
     >
       <PhPlus weight="bold" class="size-4" />
       <span v-if="!collapsed">{{ $t("components.sidebar.newBoard") }}</span>
@@ -131,15 +131,13 @@ const route = useRoute();
 const settings = useSettingsStore();
 const boardsStore = useBoardsStore();
 const { pins, recentBoards } = storeToRefs(boardsStore);
-const { showSidebarHelpModal } = storeToRefs(useLayoutStore());
+const { showNewBoardModal, showSidebarHelpModal } = storeToRefs(useLayoutStore());
 
 const isNarrow = useMediaQuery("(max-width: 899px)");
 const collapsed = computed(() => isNarrow.value || settings.sidebarCollapsed);
 const currentBoardId = computed(() =>
   route.path.startsWith("/kanban/") ? String(route.params.id) : ""
 );
-
-const newBoardModalVisible = ref(false);
 
 const setPinIcon = (id: string, pinIcon: string) =>
   boardsStore.mutateBoardPin(id, (pin) => {

@@ -26,6 +26,7 @@ export const useLayoutStore = defineStore("layout", {
   state: () => {
     /* Sidebar settings */
     const showSidebarHelpModal = ref(false);
+    const showNewBoardModal = ref(false);
 
     // TODO: add logic for drag and drop disable (do this at some later point)
 
@@ -34,6 +35,7 @@ export const useLayoutStore = defineStore("layout", {
 
     return {
       showSidebarHelpModal,
+      showNewBoardModal,
 
       lastInstalledVersion
     }

@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { describe, expect, it } from "vitest";
-import { formatCountdown, formatDueDate, isOverdue } from "./dueDate";
+import { formatCountdown, formatDueDate, formatPastDay, isOverdue } from "./dueDate";
 
 const now = new Date(2026, 11, 16, 12, 0);
 
@@ -38,6 +38,12 @@ describe("due dates", () => {
     expect(formatCountdown(new Date(2026, 11, 18, 12), "en", now)).toBe("in 2 days");
     expect(formatCountdown(new Date(2026, 11, 16, 9), "en", now)).toBe("3 hours ago");
     expect(formatCountdown(new Date(2026, 11, 16, 12, 5), "en", now)).toBe("in 5 minutes");
+  });
+
+  it("names today and yesterday by calendar day, not by hours", () => {
+    expect(formatPastDay(new Date(2026, 11, 16, 0, 5), "en", now)).toBe("today");
+    expect(formatPastDay(new Date(2026, 11, 15, 23, 55), "en", now)).toBe("yesterday");
+    expect(formatPastDay(new Date(2026, 11, 12), "en", now)).toBe("Dec 12");
   });
 
   it("knows what is overdue", () => {

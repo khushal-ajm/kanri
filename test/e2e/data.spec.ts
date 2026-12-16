@@ -24,7 +24,7 @@ import { expect, sampleData, savedData, test } from "./fixtures";
 
 test("loading does not change saved boards or pins", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#board-preview").first()).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Product Launch" })).toBeVisible();
   await page.waitForTimeout(400); // autosave waits 100ms
   const { boards, pins } = await savedData(page);
   expect({ boards, pins }).toEqual(sampleData());

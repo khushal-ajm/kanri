@@ -98,24 +98,6 @@ export const useSettingsStore = defineStore("settings", {
       this.autostartEnabled = await isEnabled() ?? false;
     },
 
-    async loadBoardSortingOptions() {
-      const store = useTauriStore().store;
-
-      const boardSortingOptionSaved: string = (await store.get("boardSortingOption")) ?? "createdAt";
-      const reverseSortingSavedRaw: unknown = await store.get("reverseSorting");
-      const reverseSortingSaved: boolean = typeof reverseSortingSavedRaw === "boolean"
-        ? reverseSortingSavedRaw
-        : false;
-
-      this.boardSortingOption =
-        boardSortingOptionSaved === "alphabetical" ||
-        boardSortingOptionSaved === "lastEdited" ||
-        boardSortingOptionSaved === "createdAt"
-          ? boardSortingOptionSaved
-          : "createdAt";
-      this.reverseSorting = reverseSortingSaved;
-    },
-
     async deleteAllData() {
       const store = useTauriStore().store;
       await store.reset();

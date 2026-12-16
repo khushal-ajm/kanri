@@ -44,9 +44,13 @@ test("two example boards do not share cards", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("navigation").getByRole("button", { name: /new board/i }).click();
     await page.getByLabel("Board name").fill(name);
-    await page.getByLabel("Create example columns and cards").check();
+    await page.getByLabel("Include example cards").check();
     await page.getByRole("button", { name: "Create Board" }).click();
-    await expect(page.getByRole("heading", { name })).toBeVisible();
+    // The list on Home shows the name too, so wait for the board itself
+    await expect(page).toHaveURL(/kanban\//);
+    await expect
+      .poll(async () => ((await savedData(page)).boards as { title: string }[]).map((b) => b.title))
+      .toContain(name);
   }
   await expect
     .poll(async () => {

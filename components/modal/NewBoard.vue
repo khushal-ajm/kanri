@@ -23,7 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     <template #content>
       <div class="w-[32rem] max-w-full">
         <h1 class="mb-5 text-2xl font-semibold">{{ $t("modals.newBoard.title") }}</h1>
-        <NewBoardForm @create="createBoard">
+        <NewBoardForm @created="$emit('closeModal')">
           <template #actions>
             <button class="quiet-button h-10 px-3" type="button" @click="$emit('closeModal')">
               {{ $t("general.cancelAction") }}
@@ -36,18 +36,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
-import type { Column } from "@/types/kanban-types";
-
-const emit = defineEmits<{
+defineEmits<{
   (e: "closeModal"): void;
 }>();
-
-const router = useRouter();
-const boardsStore = useBoardsStore();
-
-const createBoard = async (title: string, columns: Column[]) => {
-  const id = boardsStore.createBoard(title, columns);
-  emit("closeModal");
-  await router.push(`/kanban/${id}`);
-};
 </script>

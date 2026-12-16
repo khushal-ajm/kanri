@@ -46,5 +46,15 @@ export const formatCountdown = (date: Date | string, locale: string, now = new D
   return format.format(Math.trunc(difference / MINUTE), "minute");
 };
 
+/** "today", "yesterday", or a date such as "Dec 12". */
+export const formatPastDay = (date: Date | string, locale: string, now = new Date()): string => {
+  const day = new Date(date);
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  // Rounded, because a day is an hour longer or shorter when the clocks change
+  const daysAgo = Math.round((midnight(now) - midnight(day)) / DAY);
+  if (daysAgo !== 0 && daysAgo !== 1) return formatDueDate(day, locale, now);
+  return new Intl.RelativeTimeFormat(toLanguageTag(locale), { numeric: "auto" }).format(-daysAgo, "day");
+};
+
 export const isOverdue = (date: Date | string, now = new Date()): boolean =>
   new Date(date).getTime() <= now.getTime();

@@ -147,7 +147,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           <DropdownMenuItem class="menu-item" @select="duplicateBoard">
             <PhCopy />{{ $t("general.duplicateAction") }}
           </DropdownMenuItem>
-          <DropdownMenuItem class="menu-item" @select="exportBoardToJson">
+          <DropdownMenuItem class="menu-item" @select="exportBoard(boardContent)">
             <PhExport />{{ $t("general.exportAction") }}
           </DropdownMenuItem>
           <div class="menu-separator" />
@@ -235,8 +235,7 @@ import {
 } from "@phosphor-icons/vue";
 import { DropdownMenuItem } from "radix-vue";
 
-import { save } from "@tauri-apps/plugin-dialog";
-import { writeTextFile } from "@tauri-apps/plugin-fs";
+import { exportBoard } from "@/utils/exportBoard";
 import { useConfirmDialog } from "@vueuse/core";
 //@ts-expect-error this library doesn't have types
 import { Container, Draggable } from "vue3-smooth-dnd";
@@ -608,24 +607,6 @@ const removeColumn = async (columnId: string) => {
 /**
  * Utility methods for altering board (delete, export, etc.)
  */
-
-const exportBoardToJson = async () => {
-  const filePath = await save({
-    defaultPath: `./${new Date().toISOString().slice(0, 10)}_kanri_board_${boardContent.value.id}_export.json`,
-    filters: [
-      {
-        extensions: ["json"],
-        name: "JSON File",
-      },
-    ],
-    title: "Select file to export data to",
-  });
-
-  const fileContents = JSON.stringify(boardContent.value, null, 2);
-
-  if (filePath == null) return;
-  await writeTextFile(filePath, fileContents);
-};
 
 const renameBoardModal = (id: string | undefined) => {
   if (id == undefined)

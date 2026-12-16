@@ -21,9 +21,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 <template>
   <form class="flex flex-col gap-5" @submit.prevent="submit">
     <div class="flex flex-col gap-1.5">
-      <label class="font-semibold" for="boardName">{{ $t("modals.newBoard.name") }}</label>
+      <label class="font-semibold" :for="`${id}-name`">{{ $t("modals.newBoard.name") }}</label>
       <input
-        id="boardName"
+        :id="`${id}-name`"
         v-model="title"
         data-autofocus
         class="field h-11 px-3"
@@ -31,10 +31,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         :placeholder="$t('modals.newBoard.placeholder')"
         type="text"
         :aria-invalid="showError"
-        aria-describedby="boardNameError"
+        :aria-describedby="showError ? `${id}-error` : undefined"
         @input="showError = false"
       >
-      <p v-if="showError" id="boardNameError" class="text-danger text-sm">
+      <p v-if="showError" :id="`${id}-error`" class="text-danger text-sm">
         {{ $t("modals.newBoard.boardNameEmptyError") }}
       </p>
     </div>
@@ -42,7 +42,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     <fieldset v-if="!withExamples" class="flex flex-col gap-1.5">
       <legend class="mb-1.5 font-semibold">{{ $t("modals.newBoard.columns") }}</legend>
       <div class="flex flex-wrap gap-2">
-        <div v-for="(column, index) in columns" :key="column.id" class="relative w-36">
+        <div v-for="(column, index) in columns" :key="column.id" class="relative w-[136px]">
           <input
             v-model="column.title"
             class="field h-10 w-full pl-3 pr-9"
@@ -89,9 +89,11 @@ import { exampleColumns } from "@/utils/exampleData";
 import { generateUniqueID } from "@/utils/idGenerator";
 import { PhPlus, PhX } from "@phosphor-icons/vue";
 
-const emit = defineEmits<{
-  (e: "create", title: string, columns: Column[]): void;
-}>();
+const emit = defineEmits<{ created: [] }>();
+
+const id = useId();
+const router = useRouter();
+const boardsStore = useBoardsStore();
 
 const { t } = useI18n();
 
@@ -118,11 +120,16 @@ const copyExampleColumns = (): Column[] =>
     cards: column.cards.map((card) => ({ ...card, id: generateUniqueID() })),
   }));
 
-const submit = () => {
+const submit = async () => {
   if (!title.value.trim()) {
     showError.value = true;
     return;
   }
-  emit("create", title.value, withExamples.value ? copyExampleColumns() : columns.value);
+  const boardId = boardsStore.createBoard(
+    title.value.trim(),
+    withExamples.value ? copyExampleColumns() : columns.value
+  );
+  emit("created");
+  await router.push(`/kanban/${boardId}`);
 };
 </script>
