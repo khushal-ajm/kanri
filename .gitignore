@@ -18,3 +18,7 @@ src-tauri/license.html
 
 src-tauri/gen/*
 src-tauri/gen/schemas
+
+# Playwright output
+test-results
+playwright-report

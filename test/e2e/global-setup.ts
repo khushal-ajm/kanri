@@ -1,4 +1,4 @@
-/* SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, gitoak
+/* SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, qunm00
 
 SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -19,19 +19,15 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { config } from "@vue/test-utils";
-import { createI18n } from "vue-i18n";
-import en from "@/locales/en.json";
-import { vi } from "vitest";
+import { chromium } from "@playwright/test";
 
-config.global.plugins.push(
-  createI18n({
-    legacy: false,
-    locale: "en",
-    messages: { en },
-  })
-);
-
-if (typeof window !== "undefined") {
-  window.__TAURI_IPC__ = vi.fn();
+/** Visits each page once. Vite reloads pages the first time it sees their packages. */
+export default async function globalSetup() {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  for (const path of ["/", "/kanban/warmup", "/settings", "/import", "/"]) {
+    await page.goto(`http://127.0.0.1:3477${path}`);
+    await page.waitForTimeout(2500);
+  }
+  await browser.close();
 }

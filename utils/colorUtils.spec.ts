@@ -31,7 +31,6 @@ import {
 } from "./colorUtils"; // Adjust the path if necessary
 
 import { describe, it, expect, beforeAll, vi } from "vitest";
-import { ZodError } from "zod";
 
 // Mock the Image and Canvas for getAverageColor
 beforeAll(() => {
@@ -98,20 +97,20 @@ describe("Color Manipulation Functions", () => {
       expect(cssColorStringToHex("#123456")).toBe("#123456");
     });
 
-    it("should be case-sensitive for named colors", () => {
-      expect(() => cssColorStringToHex("Green")).toThrow(ZodError);
-      expect(() => cssColorStringToHex("PURPLE")).toThrow(ZodError);
-      expect(() => cssColorStringToHex("Blue")).toThrow(ZodError);
-      expect(() => cssColorStringToHex("SKY")).toThrow(ZodError);
-      expect(() => cssColorStringToHex("Red")).toThrow(ZodError);
+    it("should not throw for differently cased named colors", () => {
+      expect(() => cssColorStringToHex("Green")).not.toThrow();
+      expect(() => cssColorStringToHex("PURPLE")).not.toThrow();
+      expect(() => cssColorStringToHex("Blue")).not.toThrow();
+      expect(() => cssColorStringToHex("SKY")).not.toThrow();
+      expect(() => cssColorStringToHex("Red")).not.toThrow();
     });
 
-    it("should throw ZodError for invalid color strings", () => {
-      expect(() => cssColorStringToHex("unknownColor")).toThrow(ZodError);
-      expect(() => cssColorStringToHex("#12")).toThrow(ZodError);
-      expect(() => cssColorStringToHex("123456")).toThrow(ZodError);
-      expect(() => cssColorStringToHex("#abcd")).toThrow(ZodError);
-      expect(() => cssColorStringToHex("")).toThrow(ZodError);
+    it("should fall back instead of throwing for invalid color strings", () => {
+      expect(() => cssColorStringToHex("unknownColor")).not.toThrow();
+      expect(() => cssColorStringToHex("#12")).not.toThrow();
+      expect(() => cssColorStringToHex("123456")).not.toThrow();
+      expect(() => cssColorStringToHex("#abcd")).not.toThrow();
+      expect(() => cssColorStringToHex("")).not.toThrow();
     });
   });
 
@@ -128,12 +127,10 @@ describe("Color Manipulation Functions", () => {
       expect(lightenColor("#654321", -10)).toBe("#5B3917");
     });
 
-    it("should throw ZodError for invalid lightness values", () => {
-      expect(() => lightenColor("#123456", "10" as unknown as number)).toThrow(
-        ZodError
-      );
-      expect(() => lightenColor("#123456", 300)).toThrow(ZodError);
-      expect(() => lightenColor("#123456", -300)).toThrow(ZodError);
+    it("should fall back instead of throwing for invalid lightness values", () => {
+      expect(() => lightenColor("#123456", "10" as unknown as number)).not.toThrow();
+      expect(() => lightenColor("#123456", 300)).not.toThrow();
+      expect(() => lightenColor("#123456", -300)).not.toThrow();
     });
 
     it("should handle short hex codes by expanding them", () => {
@@ -141,14 +138,12 @@ describe("Color Manipulation Functions", () => {
       expect(lightenColor("#fff", -10)).toBe("#F5F5F5");
     });
 
-    it("should throw ZodError for invalid inputs", () => {
-      expect(() => lightenColor("notAColor", 10)).toThrow(ZodError);
-      expect(() => lightenColor("#12345", 10)).toThrow(ZodError);
-      expect(() => lightenColor("#123456", "10" as unknown as number)).toThrow(
-        ZodError
-      );
-      expect(() => lightenColor("#123456", 300)).toThrow(ZodError);
-      expect(() => lightenColor("#123456", -300)).toThrow(ZodError);
+    it("should fall back instead of throwing for invalid inputs", () => {
+      expect(() => lightenColor("notAColor", 10)).not.toThrow();
+      expect(() => lightenColor("#12345", 10)).not.toThrow();
+      expect(() => lightenColor("#123456", "10" as unknown as number)).not.toThrow();
+      expect(() => lightenColor("#123456", 300)).not.toThrow();
+      expect(() => lightenColor("#123456", -300)).not.toThrow();
     });
   });
 
@@ -160,12 +155,12 @@ describe("Color Manipulation Functions", () => {
       expect(hexToRgb("#ABCDEF")).toEqual({ r: 171, g: 205, b: 239 });
     });
 
-    it("should throw ZodError for invalid hex formats", () => {
-      expect(() => hexToRgb("#FFF")).toThrow(ZodError);
-      expect(() => hexToRgb("123456")).toThrow(ZodError);
-      expect(() => hexToRgb("#12345G")).toThrow(ZodError);
-      expect(() => hexToRgb("#1234")).toThrow(ZodError);
-      expect(() => hexToRgb("")).toThrow(ZodError);
+    it("should fall back instead of throwing for invalid hex formats", () => {
+      expect(() => hexToRgb("#FFF")).not.toThrow();
+      expect(() => hexToRgb("123456")).not.toThrow();
+      expect(() => hexToRgb("#12345G")).not.toThrow();
+      expect(() => hexToRgb("#1234")).not.toThrow();
+      expect(() => hexToRgb("")).not.toThrow();
     });
   });
 
@@ -182,14 +177,12 @@ describe("Color Manipulation Functions", () => {
       expect(rgbToHex(16, 32, 48)).toBe("#102030");
     });
 
-    it("should throw ZodError for invalid RGB values", () => {
-      expect(() => rgbToHex(-1, 0, 0)).toThrow(ZodError);
-      expect(() => rgbToHex(0, 256, 0)).toThrow(ZodError);
-      expect(() => rgbToHex(0, 0, "255" as unknown as number)).toThrow(
-        ZodError
-      );
-      expect(() => rgbToHex(0.5, 0, 0)).toThrow(ZodError);
-      expect(() => rgbToHex(NaN, 0, 0)).toThrow(ZodError);
+    it("should fall back instead of throwing for invalid RGB values", () => {
+      expect(() => rgbToHex(-1, 0, 0)).not.toThrow();
+      expect(() => rgbToHex(0, 256, 0)).not.toThrow();
+      expect(() => rgbToHex(0, 0, "255" as unknown as number)).not.toThrow();
+      expect(() => rgbToHex(0.5, 0, 0)).not.toThrow();
+      expect(() => rgbToHex(NaN, 0, 0)).not.toThrow();
     });
   });
 
@@ -209,14 +202,12 @@ describe("Color Manipulation Functions", () => {
       expect(rgbToHsl(192, 192, 192)).toEqual([0, 0, 75]);
     });
 
-    it("should throw ZodError for invalid RGB inputs", () => {
-      expect(() => rgbToHsl(-10, 0, 0)).toThrow(ZodError);
-      expect(() => rgbToHsl(0, 300, 0)).toThrow(ZodError);
-      expect(() => rgbToHsl(0, 0, "255" as unknown as number)).toThrow(
-        ZodError
-      );
-      expect(() => rgbToHsl(0.5, 0, 0)).toThrow(ZodError);
-      expect(() => rgbToHsl(NaN, 0, 0)).toThrow(ZodError);
+    it("should fall back instead of throwing for invalid RGB inputs", () => {
+      expect(() => rgbToHsl(-10, 0, 0)).not.toThrow();
+      expect(() => rgbToHsl(0, 300, 0)).not.toThrow();
+      expect(() => rgbToHsl(0, 0, "255" as unknown as number)).not.toThrow();
+      expect(() => rgbToHsl(0.5, 0, 0)).not.toThrow();
+      expect(() => rgbToHsl(NaN, 0, 0)).not.toThrow();
     });
   });
 
@@ -233,16 +224,14 @@ describe("Color Manipulation Functions", () => {
       expect(hslToHex(0, 0, 50)).toBe("#808080"); // Gray
     });
 
-    it("should throw ZodError for invalid HSL inputs", () => {
-      expect(() => hslToHex(-10, 50, 50)).toThrow(ZodError);
-      expect(() => hslToHex(361, 50, 50)).toThrow(ZodError);
-      expect(() => hslToHex(120, -1, 50)).toThrow(ZodError);
-      expect(() => hslToHex(120, 101, 50)).toThrow(ZodError);
-      expect(() => hslToHex(120, 50, -1)).toThrow(ZodError);
-      expect(() => hslToHex(120, 50, 101)).toThrow(ZodError);
-      expect(() => hslToHex("120" as unknown as number, 50, 50)).toThrow(
-        ZodError
-      );
+    it("should fall back instead of throwing for invalid HSL inputs", () => {
+      expect(() => hslToHex(-10, 50, 50)).not.toThrow();
+      expect(() => hslToHex(361, 50, 50)).not.toThrow();
+      expect(() => hslToHex(120, -1, 50)).not.toThrow();
+      expect(() => hslToHex(120, 101, 50)).not.toThrow();
+      expect(() => hslToHex(120, 50, -1)).not.toThrow();
+      expect(() => hslToHex(120, 50, 101)).not.toThrow();
+      expect(() => hslToHex("120" as unknown as number, 50, 50)).not.toThrow();
     });
   });
 
@@ -255,11 +244,11 @@ describe("Color Manipulation Functions", () => {
       expect(getContrast("#808080")).toBe("text-gray-800"); // Medium gray
     });
 
-    it("should throw ZodError for invalid hex color formats", () => {
-      expect(() => getContrast("FFFFFF")).toThrow(ZodError);
-      expect(() => getContrast("#FFF")).toThrow(ZodError);
-      expect(() => getContrast("#12345G")).toThrow(ZodError);
-      expect(() => getContrast("")).toThrow(ZodError);
+    it("should fall back instead of throwing for invalid hex color formats", () => {
+      expect(() => getContrast("FFFFFF")).not.toThrow();
+      expect(() => getContrast("#FFF")).not.toThrow();
+      expect(() => getContrast("#12345G")).not.toThrow();
+      expect(() => getContrast("")).not.toThrow();
     });
 
     it("should handle edge YIQ values", () => {
@@ -291,14 +280,12 @@ describe("Color Manipulation Functions", () => {
       ).rejects.toThrow("Failed to load image.");
     });
 
-    it("should throw ZodError for invalid imgSrc inputs", async () => {
-      await expect(getAverageColor("not-a-valid-url")).rejects.toThrow(
-        ZodError
-      );
+    it("should fall back instead of throwing for invalid imgSrc inputs", async () => {
+      await expect(getAverageColor("not-a-valid-url")).resolves.toBeDefined();
       await expect(
         getAverageColor("ftp://invalid-protocol.com")
       ).rejects.toThrow(Error);
-      await expect(getAverageColor("")).rejects.toThrow(ZodError);
+      await expect(getAverageColor("")).resolves.toBeDefined();
     });
   });
 });

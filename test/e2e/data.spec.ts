@@ -1,4 +1,4 @@
-/* SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, gitoak
+/* SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, qunm00
 
 SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -19,13 +19,12 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { it, expect, describe } from "vitest";
-import { mountSuspended } from "@nuxt/test-utils/runtime";
-import Index from "@/pages/index.vue";
+import { expect, sampleData, savedData, test } from "./fixtures";
 
-describe("Index", () => {
-  it("should render", async () => {
-    const page = await mountSuspended(Index);
-    expect(page.html()).toContain("Welcome back to Kanri!");
-  });
+test("loading does not change saved boards or pins", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#board-preview").first()).toBeVisible();
+  await page.waitForTimeout(400); // autosave waits 100ms
+  const { boards, pins } = await savedData(page);
+  expect({ boards, pins }).toEqual(sampleData());
 });

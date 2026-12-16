@@ -15,13 +15,16 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "lint": "eslint . --fix",
-    "embed-licenses": "node ./scripts/embed-license-reports.js"
+    "embed-licenses": "node ./scripts/embed-license-reports.js",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@nuxt/eslint": "1.16.0",
     "@nuxt/eslint-config": "1.16.0",
     "@nuxtjs/i18n": "10.4.0",
     "@nuxtjs/tailwindcss": "^6.14.0",
+    "@playwright/test": "1.49.1",
     "@tauri-apps/cli": "2.11.4",
     "@types/node": "25.9.4",
     "@vue/compiler-sfc": "3.5.39",
@@ -30,13 +33,15 @@
     "@vueuse/nuxt": "14.3.0",
     "eslint": "9.39.4",
     "eslint-plugin-tailwindcss": "^3.18.2",
+    "jsdom": "26.1.0",
     "nuxt": "4.2.2",
     "postcss": "^8.4",
     "postcss-custom-properties": "^14.0.4",
     "rollup": "4.55.1",
     "rollup-plugin-license": "^3.0.1",
     "tailwindcss": "3.4.19",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
   },
   "dependencies": {
     "@eslint/eslintrc": "3.3.5",
