@@ -1,0 +1,58 @@
+/* SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, qunm00
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Kanri is an offline Kanban board app made using Tauri and Nuxt.
+Copyright (C) 2022-2026 trobonox <hello@trobo.dev>
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+import { expect, savedData, test } from "./fixtures";
+
+test("a new board opens as soon as it is created", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: /new board/i }).click();
+  await expect(page.getByLabel("Board name")).toBeFocused();
+
+  await page.getByRole("button", { name: "Create Board" }).click();
+  await expect(page.getByText("Board name cannot be empty")).toBeVisible();
+
+  await page.getByLabel("Board name").fill("Trip to Lisbon");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Trip to Lisbon" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Doing" })).toBeVisible();
+
+  await expect
+    .poll(async () => ((await savedData(page)).boards as { title: string }[]).map((b) => b.title))
+    .toContain("Trip to Lisbon");
+});
+
+test("two example boards do not share cards", async ({ page }) => {
+  for (const name of ["First trip", "Second trip"]) {
+    await page.goto("/");
+    await page.getByRole("navigation").getByRole("button", { name: /new board/i }).click();
+    await page.getByLabel("Board name").fill(name);
+    await page.getByLabel("Create example columns and cards").check();
+    await page.getByRole("button", { name: "Create Board" }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  }
+  await expect
+    .poll(async () => {
+      const boards = (await savedData(page)).boards as { columns: { cards: { id: string }[] }[] }[];
+      const ids = boards.slice(-2).flatMap((b) => b.columns.flatMap((c) => c.cards.map((x) => x.id)));
+      return [ids.length, new Set(ids).size];
+    })
+    .toEqual([6, 6]);
+});

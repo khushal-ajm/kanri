@@ -283,7 +283,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
-import type { Board, Column } from "@/types/kanban-types";
+import type { Board } from "@/types/kanban-types";
 
 import emitter from "@/utils/emitter";
 import { ChevronDownIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/vue/24/outline";
@@ -340,10 +340,6 @@ const noResultsText = computed(() => {
   return result === key ? "No boards match your search." : result;
 });
 
-const handleCreateBoard = async ({ columns, title }: { columns?: Column[]; title: string }) => {
-  await createNewBoard(title, columns);
-};
-
 const visibleBoards = computed(() => {
   if (!boards) return;
 
@@ -357,8 +353,6 @@ const visibleBoards = computed(() => {
 });
 
 onMounted(async () => {
-  emitter.on("createBoard", handleCreateBoard);
-
   nextTick(async () => {
     console.log("Checking if changelog needs to be shown...");
     const showChangelog = await layoutSettings.shouldDisplayChangelog();
@@ -376,10 +370,6 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
-  // Make sure we properly remove our event listeners
-  emitter.off("createBoard", handleCreateBoard);
-  emitter.off("openChangelogModal");
-
   // show back arrow on sidebar for any other menu except home page
   layoutSettings.onHomePageLeave();
 });
@@ -392,18 +382,6 @@ const getSortedBoards = (boards: Board[], sortingOption: string, reverseSort: bo
 
   if (reverseSort) return sortedBoards.toReversed();
   else return sortedBoards;
-};
-
-const createNewBoard = async (title: string, columns?: Column[]) => {
-  const board: Board = {
-    columns: columns || exampleColumns.map((column) => ({ ...column, id: generateUniqueID() })),
-    id: generateUniqueID(),
-    lastEdited: new Date(),
-    createdAt: new Date(),
-    title: title,
-  };
-
-  boardsStore.upsertBoard(board);
 };
 
 const renameBoardModal = (id: string) => {

@@ -1,4 +1,4 @@
-<!-- SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, gitoak -->
+<!-- SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, PwshLab, gitoak -->
 <!-- -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
@@ -19,196 +19,35 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal :label="$t('modals.newBoard.title')" :blur-background="false" @closeModal="closeModal()">
+  <Modal :label="$t('modals.newBoard.title')" :blur-background="false" @closeModal="$emit('closeModal')">
     <template #content>
-      <main class="min-w-[32rem] max-w-3xl">
-        <form @submit.prevent="createNewBoard()">
-        <div class="flex flex-row items-start justify-between">
-          <h1 class="pointer-events-auto pr-5 text-2xl font-bold">
-            {{ $t("modals.newBoard.title") }}
-          </h1>
-          <XMarkIcon
-            class="text-accent-hover size-6 cursor-pointer"
-            @click="closeModal()"
-          />
-        </div>
-        <section id="inputs" class="mt-4 flex flex-col">
-          <label class="text-medium text-dim-1 mb-2 text-lg" for="boardName">{{
-            $t("modals.newBoard.name")
-          }}</label>
-          <input
-            id="boardName"
-            data-autofocus
-            v-model="newBoardName"
-            class="placeholder:text-dim-3-placeholder bg-elevation-2 border-elevation-3 border-accent-focus h-10 max-w-80 rounded-md border p-2 transition-colors duration-300 focus:border-2 focus:border-dotted focus:outline-none"
-            maxlength="500"
-            :placeholder="$t('modals.newBoard.placeholder')"
-            type="text"
-            @focus="boardNameEmptyError = false"
-            @blur="checkIfBoardNameEmpty"
-          >
-          <p v-if="boardNameEmptyError" class="mt-0.5 text-red-500">
-            {{ $t("modals.newBoard.boardNameEmptyError") }}
-          </p>
-
-          <div class="mt-3 flex flex-row gap-4">
-            <SwitchRoot
-              v-model:checked="exampleColumns"
-              class="bg-elevation-2 bg-accent-checked relative flex h-[24px] w-[42px] cursor-pointer rounded-full shadow-sm focus-within:outline focus-within:outline-black"
-            >
-              <SwitchThumb
-                class="bg-button-text my-auto block size-[18px] translate-x-0.5 rounded-full shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[19px]"
-              />
-            </SwitchRoot>
-            <p>{{ $t("modals.newBoard.exampleColumns") }}</p>
-          </div>
-        </section>
-        <section v-if="!exampleColumns" class="mt-6">
-          <div class="mb-2 flex items-center gap-2">
-            <h2 class="text-medium text-dim-1 text-lg">
-              {{ $t("modals.newBoard.columns") }}
-            </h2>
-            <div
-              class="bg-accent text-buttons flex cursor-pointer items-center justify-center rounded-full p-1 text-center transition-colors"
-              @click="addColumnAndScrollToEnd()"
-            >
-              <PhPlus class="size-4" />
-            </div>
-          </div>
-          <div class="flex max-w-xl flex-row items-center gap-2 overflow-auto">
-            <div
-              v-for="(column, index) in columns"
-              :key="column.id"
-              class="bg-elevation-2 column flex flex-row items-center gap-2 rounded-lg p-2"
-            >
-              <input
-                v-model="column.title"
-                class="bg-elevation-3 text-normal w-32 text-ellipsis rounded-md border-none px-2 py-1 focus:outline-none"
-                type="text"
-              >
-              <PhTrash
-                class="text-accent-hover size-5 cursor-pointer"
-                @click="columns.splice(index, 1)"
-              />
-            </div>
-          </div>
-        </section>
-        <section
-          id="buttons"
-          class="mt-6 flex w-full flex-row items-center justify-end gap-8"
-        >
-          <button
-            class="text-accent-hover transition-button"
-            type="button"
-            @click="closeModal()"
-          >
-            {{ $t("general.cancelAction") }}
-          </button>
-          <button
-            class="bg-accent text-buttons transition-button rounded-md px-4 py-2"
-            type="submit"
-          >
-            {{ $t("modals.newBoard.createBoardAction") }}
-          </button>
-        </section>
-        </form>
-      </main>
+      <div class="w-[32rem] max-w-full">
+        <h1 class="mb-5 text-2xl font-semibold">{{ $t("modals.newBoard.title") }}</h1>
+        <NewBoardForm @create="createBoard">
+          <template #actions>
+            <button class="quiet-button h-10 px-3" type="button" @click="$emit('closeModal')">
+              {{ $t("general.cancelAction") }}
+            </button>
+          </template>
+        </NewBoardForm>
+      </div>
     </template>
   </Modal>
 </template>
 
 <script setup lang="ts">
 import type { Column } from "@/types/kanban-types";
-import type { Ref } from "vue";
-
-import emitter from "@/utils/emitter";
-import { XMarkIcon } from "@heroicons/vue/24/outline";
-import { PhPlus, PhTrash } from "@phosphor-icons/vue";
-import { useI18n } from "vue-i18n";
-
-import { exampleColumns as staticExampleColumns } from "~/utils/exampleData";
 
 const emit = defineEmits<{
   (e: "closeModal"): void;
 }>();
 
-const { t } = useI18n();
+const router = useRouter();
+const boardsStore = useBoardsStore();
 
-const boardNameEmptyError = ref(false);
-
-const newBoardName = ref("");
-const exampleColumns = ref(false);
-const columns: Ref<Array<Column>> = ref(staticExampleColumns.map((column) => ({ title: column.title, id: generateUniqueID(), cards: [] })));
-
-const checkIfBoardNameEmpty = () => {
-  nextTick(() => {
-    if (newBoardName.value == null || !/\S/.test(newBoardName.value)) {
-      boardNameEmptyError.value = true;
-    } else {
-      boardNameEmptyError.value = false;
-    }
-  });
-};
-
-const addColumnAndScrollToEnd = () => {
-  columns.value.push({
-    cards: [],
-    id: generateUniqueID(),
-    title: t("modals.newBoard.newColumn"),
-  });
-  nextTick(() => {
-    const columnElements = document.querySelectorAll(".column");
-    const lastColumn = columnElements[columnElements.length - 1];
-    if (!lastColumn) return;
-
-    lastColumn.scrollIntoView({
-      behavior: "smooth",
-    });
-  });
-};
-
-const createNewBoard = () => {
-  if (newBoardName.value == null || !/\S/.test(newBoardName.value)) return;
-
-  if (exampleColumns.value === true) {
-    emitter.emit("createBoard", { title: newBoardName.value });
-  } else {
-    emitter.emit("createBoard", {
-      columns: columns.value,
-      title: newBoardName.value,
-    });
-  }
-
-  closeModal();
-};
-
-const closeModal = () => {
-  newBoardName.value = "";
-  boardNameEmptyError.value = false; // we do not want to show the error before the user clicks outside the input for the first time
-  exampleColumns.value = false;
-  columns.value = [
-    {
-      cards: [],
-      id: generateUniqueID(),
-      title: "Todo",
-    },
-    {
-      cards: [],
-      id: generateUniqueID(),
-      title: "Work in progress",
-    },
-    {
-      cards: [],
-      id: generateUniqueID(),
-      title: "Done",
-    },
-  ];
+const createBoard = async (title: string, columns: Column[]) => {
+  const id = boardsStore.createBoard(title, columns);
   emit("closeModal");
+  await router.push(`/kanban/${id}`);
 };
 </script>
-
-<style scoped>
-.force-flex {
-  display: flex !important;
-}
-</style>

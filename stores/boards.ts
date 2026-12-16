@@ -22,6 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { defineStore } from "pinia";
 import type { Board, Column, Card, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
+import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };
@@ -66,6 +67,12 @@ export const useBoardsStore = defineStore("boards", {
     },
 
     // Board CRUD
+    createBoard(title: string, columns: Column[]): string {
+      const now = new Date();
+      const id = generateUniqueID();
+      this.boards.push({ id, title, columns, createdAt: now, lastEdited: now });
+      return id;
+    },
     upsertBoard(board: Board) {
       const i = this.boards.findIndex(b => b.id === board.id);
       board.lastEdited = new Date();

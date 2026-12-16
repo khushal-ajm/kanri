@@ -244,7 +244,10 @@
       "newColumn": "New Column",
       "createBoardAction": "Create Board",
       "boardNameEmptyError": "Board name cannot be empty",
-      "placeholder": "Enter a name for the board"
+      "placeholder": "Enter a name for the board",
+      "addColumn": "Add column",
+      "columnName": "Column {number} name",
+      "removeColumn": "Remove column {columnName}"
     },
     "renameBoard": {
       "title": "Rename board",
