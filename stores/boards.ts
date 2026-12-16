@@ -36,6 +36,14 @@ export const useBoardsStore = defineStore("boards", {
   getters: {
     boardById: (state) => (id: string) => state.boards.find(b => b.id === id) ?? null,
     isPinned: (state) => (id: string) => !!state.pins.find(p => p.id === id),
+    recentBoards: (state): Board[] => {
+      const pinned = new Set(state.pins.map(p => p.id));
+      const editedAt = (b: Board) => (b.lastEdited ? new Date(b.lastEdited).getTime() : 0);
+      return state.boards
+        .filter(b => !pinned.has(b.id))
+        .sort((a, b) => editedAt(b) - editedAt(a))
+        .slice(0, 5);
+    },
   },
   actions: {
     async init() {

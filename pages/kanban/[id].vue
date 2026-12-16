@@ -98,7 +98,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
     <div class="bg-custom pointer-events-none absolute inset-0" :style="cssVars" />
 
-    <div class="absolute top-4 z-50 ml-8 w-[calc(100vw-112px)]">
+    <div class="absolute top-4 z-50 ml-8 w-[calc(100%-4rem)]">
       <h1
         v-if="!boardTitleEditing"
         class="mb-1 max-h-12 w-full overflow-hidden break-words rounded-md bg-transparent py-1 pr-8 text-4xl font-bold"

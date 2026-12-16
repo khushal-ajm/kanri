@@ -20,36 +20,19 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
   <ContextMenuRoot>
-    <ContextMenuTrigger>
-      <Tooltip v-if="isActive" :label="props.board.title">
-        <template #trigger>
-          <nuxt-link :to="'/kanban/' + props.board.id">
-            <div class="bg-elevation-3 transition-button rounded-md p-2">
-              <span
-                v-if="customChar"
-                class="flex size-7 items-center justify-center text-[20px] leading-none"
-                >{{ customChar }}</span
-              >
-              <component :is="selectedIcon" v-else class="size-7" />
-            </div>
-          </nuxt-link>
-        </template>
-      </Tooltip>
-
-      <Tooltip v-else :label="props.board.title">
-        <template #trigger>
-          <nuxt-link :to="'/kanban/' + props.board.id">
-            <div class="bg-elevation-2-hover transition-button rounded-md p-2">
-              <span
-                v-if="customChar"
-                class="flex size-7 items-center justify-center text-[20px] leading-none"
-                >{{ customChar }}</span
-              >
-              <component :is="selectedIcon" v-else class="size-7" />
-            </div>
-          </nuxt-link>
-        </template>
-      </Tooltip>
+    <ContextMenuTrigger as-child>
+      <div :class="collapsed ? '' : 'w-full'">
+        <SidebarItem
+          :to="`/kanban/${props.board.id}`"
+          :label="props.board.title"
+          :collapsed="collapsed"
+          :active="isActive"
+        >
+          <span v-if="customChar" class="text-base leading-none">{{ customChar }}</span>
+          <PhKanban v-else-if="!props.board.pinIcon" class="size-[18px]" />
+          <component :is="selectedIcon" v-else class="size-[18px]" />
+        </SidebarItem>
+      </div>
     </ContextMenuTrigger>
 
     <ContextMenuPortal to=".default-layout">
@@ -179,6 +162,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "radix-vue";
+import { PhKanban } from "@phosphor-icons/vue";
 import type { Component } from "vue";
 import {
   availableIcons,
@@ -190,6 +174,7 @@ import {
 const props = defineProps<{
   board: { id: string; title: string; pinIcon?: string; pinIconText?: string };
   isActive: boolean;
+  collapsed: boolean;
 }>();
 
 const emit = defineEmits([

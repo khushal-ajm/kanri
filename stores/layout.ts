@@ -26,8 +26,6 @@ export const useLayoutStore = defineStore("layout", {
   state: () => {
     /* Sidebar settings */
     const showSidebarHelpModal = ref(false);
-    const showSidebarBackArrow = ref(false);
-    const showSidebarAddButton = ref(true);
 
     // TODO: add logic for drag and drop disable (do this at some later point)
 
@@ -36,8 +34,6 @@ export const useLayoutStore = defineStore("layout", {
 
     return {
       showSidebarHelpModal,
-      showSidebarBackArrow,
-      showSidebarAddButton,
 
       lastInstalledVersion
     }
@@ -50,16 +46,6 @@ export const useLayoutStore = defineStore("layout", {
       const lastInstalledVersionSaved: string = await store.get("lastInstalledVersion") ?? currentVersionIdentifier;
       console.log("Loaded lastInstalledVersion from store:", lastInstalledVersionSaved);
       this.lastInstalledVersion = lastInstalledVersionSaved;
-    },
-
-    onHomePageLeave() {
-      this.showSidebarAddButton = false;
-      this.showSidebarBackArrow = true;
-    },
-
-    onHomePageEnter() {
-      this.showSidebarAddButton = true;
-      this.showSidebarBackArrow = false;
     },
 
     async shouldDisplayChangelog() {

@@ -361,17 +361,10 @@ onMounted(async () => {
     }
   });
 
-  layoutSettings.onHomePageEnter();
-
   await boardsStore.init();
   await settingsStore.loadBoardSortingOptions();
 
   loading.value = false;
-});
-
-onBeforeUnmount(() => {
-  // show back arrow on sidebar for any other menu except home page
-  layoutSettings.onHomePageLeave();
 });
 
 const getSortedBoards = (boards: Board[], sortingOption: string, reverseSort: boolean) => {

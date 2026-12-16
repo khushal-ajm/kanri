@@ -32,6 +32,7 @@ export const useSettingsStore = defineStore("settings", {
     const animationsEnabled = ref(true);
     const autostartEnabled = ref(false);
     const disableSpellcheck = ref(false);
+    const sidebarCollapsed = ref(false);
 
     /* Global board settings */
     const columnZoomLevel = ref(0);
@@ -44,6 +45,7 @@ export const useSettingsStore = defineStore("settings", {
   animationsEnabled,
   autostartEnabled,
   disableSpellcheck,
+  sidebarCollapsed,
 
   columnZoomLevel,
   addToTopOfColumnButtonEnabled,
@@ -63,6 +65,9 @@ export const useSettingsStore = defineStore("settings", {
       const animationsEnabledSaved: boolean = await store.get("animationsEnabled") ?? true;
       const autostartEnabledSaved: boolean = await isEnabled() ?? false;
 
+      const disableSpellcheckSaved: boolean = await store.get("disableSpellcheck") ?? false;
+      const sidebarCollapsedSaved: boolean = await store.get("sidebarCollapsed") ?? false;
+
       const columnZoomLevelSaved: number = await store.get("columnZoomLevel") ?? 0;
       const addToTopOfColumnButtonEnabledSaved: boolean = await store.get("addToTopOfColumnButtonEnabled") ?? false;
       const displayColumnCardCountEnabledSaved: boolean = await store.get("displayColumnCardCountEnabled") ?? false;
@@ -77,6 +82,8 @@ export const useSettingsStore = defineStore("settings", {
       this.locale = localeSaved;
       this.animationsEnabled = animationsEnabledSaved;
       this.autostartEnabled = autostartEnabledSaved;
+      this.disableSpellcheck = disableSpellcheckSaved;
+      this.sidebarCollapsed = sidebarCollapsedSaved;
       this.columnZoomLevel = columnZoomLevelSaved;
       this.addToTopOfColumnButtonEnabled = addToTopOfColumnButtonEnabledSaved;
       this.displayColumnCardCountEnabled = displayColumnCardCountEnabledSaved;
@@ -135,6 +142,11 @@ export const useSettingsStore = defineStore("settings", {
     async setDisableSpellcheck(value: boolean) {
       this.disableSpellcheck = value;
       await useTauriStore().store.set("disableSpellcheck", value);
+    },
+
+    async setSidebarCollapsed(value: boolean) {
+      this.sidebarCollapsed = value;
+      await useTauriStore().store.set("sidebarCollapsed", value);
     },
 
     async setColumnZoomLevel(value: number) {

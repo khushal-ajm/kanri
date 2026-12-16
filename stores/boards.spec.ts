@@ -34,4 +34,23 @@ describe("boards store", () => {
     expect(store.boardById(id)?.columns).toHaveLength(1);
     expect(store.boardById(id)?.createdAt).toBeInstanceOf(Date);
   });
+
+  it("lists recent boards newest first, without pinned ones", () => {
+    const store = useBoardsStore();
+    store.boards = [
+      { id: "old", title: "Old", columns: [], lastEdited: "2026-01-01T00:00:00Z" },
+      { id: "new", title: "New", columns: [], lastEdited: new Date("2026-03-01") },
+      { id: "pin", title: "Pin", columns: [], lastEdited: "2026-04-01T00:00:00Z" },
+      { id: "none", title: "No date", columns: [] },
+    ];
+    store.pins = [{ id: "pin", title: "Pin" }];
+
+    expect(store.recentBoards.map((b) => b.id)).toEqual(["new", "old", "none"]);
+  });
+
+  it("lists at most five recent boards", () => {
+    const store = useBoardsStore();
+    for (let i = 0; i < 7; i++) store.createBoard(`Board ${i}`, []);
+    expect(store.recentBoards).toHaveLength(5);
+  });
 });

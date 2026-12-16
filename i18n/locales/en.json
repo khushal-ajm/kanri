@@ -138,11 +138,15 @@
     },
     "sidebar": {
       "home": "Home",
-      "back": "Back",
-      "createNewBoard": "Create a new board",
-      "importExport": "Import/Export",
-      "help": "Help",
-      "settings": "Settings"
+      "importExport": "Import and export",
+      "help": "Help and shortcuts",
+      "settings": "Settings",
+      "label": "Main navigation",
+      "newBoard": "New board",
+      "pinned": "Pinned",
+      "recent": "Recent",
+      "collapse": "Collapse sidebar",
+      "expand": "Expand sidebar"
     },
     "kanban": {
       "column": {

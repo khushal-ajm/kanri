@@ -25,8 +25,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     class="default-layout flex h-screen overflow-hidden"
   >
     <template v-if="ready">
-      <Sidebar class="fixed left-0 w-8" />
-      <div class="custom-scrollbar ml-16 min-w-0 flex-1 overflow-auto">
+      <Sidebar />
+      <div class="custom-scrollbar min-w-0 flex-1 overflow-auto">
         <slot />
       </div>
     </template>

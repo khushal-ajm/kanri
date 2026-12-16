@@ -20,7 +20,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
   <nav
-    class="border-elevation-1 bg-sidebar z-10 mr-8 flex h-screen flex-col items-center justify-between overflow-hidden border-r-2 px-8 pb-6 pt-5 shadow-md"
+    class="sidebar"
+    :class="{ 'is-collapsed': collapsed }"
+    :aria-label="$t('components.sidebar.label')"
   >
     <Teleport to=".default-layout">
       <ModalNewBoard
@@ -33,122 +35,159 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       />
     </Teleport>
 
-    <section id="items-top" class="flex flex-col items-center gap-4">
-      <div id="logo" class="flex flex-row rounded-md">
-        <IconKanri
-          class="text-accent-logo-icon size-9 pl-1"
-          @click="$router.push('/')"
+    <div class="mb-3 flex h-8 shrink-0 items-center gap-2.5" :class="collapsed ? '' : 'w-full pl-2.5'">
+      <IconKanri class="text-accent-logo-icon size-[22px] shrink-0" aria-hidden="true" />
+      <template v-if="!collapsed">
+        <span class="flex-1 text-base font-semibold">Kanri</span>
+        <button
+          class="icon-button size-8"
+          :aria-label="$t('components.sidebar.collapse')"
+          :title="$t('components.sidebar.collapse')"
+          @click="settings.setSidebarCollapsed(true)"
+        >
+          <PhSidebarSimple class="size-[18px]" />
+        </button>
+      </template>
+    </div>
+
+    <button
+      class="primary-button mb-2 flex shrink-0 items-center justify-center gap-2"
+      :class="collapsed ? 'size-10' : 'h-[38px] w-full'"
+      :aria-label="collapsed ? $t('components.sidebar.newBoard') : undefined"
+      :title="collapsed ? $t('components.sidebar.newBoard') : undefined"
+      @click="newBoardModalVisible = true"
+    >
+      <PhPlus weight="bold" class="size-4" />
+      <span v-if="!collapsed">{{ $t("components.sidebar.newBoard") }}</span>
+    </button>
+
+    <SidebarItem to="/" :label="$t('components.sidebar.home')" :collapsed="collapsed" :active="route.path === '/'">
+      <PhHouse class="size-[18px]" />
+    </SidebarItem>
+
+    <div class="custom-scrollbar-hidden flex min-h-0 w-full flex-1 flex-col gap-0.5 overflow-y-auto" :class="collapsed ? 'items-center pt-2' : ''">
+      <template v-if="pins.length > 0">
+        <h2 v-if="!collapsed" class="sidebar-heading">{{ $t("components.sidebar.pinned") }}</h2>
+        <PinnedItem
+          v-for="pin in pins"
+          :key="pin.id"
+          :board="pin"
+          :collapsed="collapsed"
+          :is-active="pin.id === currentBoardId"
+          @setPinIcon="setPinIcon"
+          @setPinTextIcon="setPinTextIcon"
+          @clearPinIcon="clearPinIcon"
+          @unpin="boardsStore.togglePin"
         />
-      </div>
+      </template>
 
-      <Tooltip :label="$t('components.sidebar.home')">
-        <template #trigger>
-          <button
-            class="bg-elevation-2-hover transition-button rounded-md p-2"
-            @click="$router.push('/')"
-          >
-            <PhHouse class="size-7" />
-          </button>
-        </template>
-      </Tooltip>
+      <template v-if="!collapsed && recentBoards.length > 0">
+        <h2 class="sidebar-heading">{{ $t("components.sidebar.recent") }}</h2>
+        <SidebarItem
+          v-for="board in recentBoards"
+          :key="board.id"
+          :to="`/kanban/${board.id}`"
+          :label="board.title"
+          :collapsed="false"
+          :active="board.id === currentBoardId"
+        >
+          <PhKanban class="size-[18px]" />
+        </SidebarItem>
+      </template>
+    </div>
 
-      <Tooltip v-if="showSidebarBackArrow" :label="$t('components.sidebar.back')">
-        <template #trigger>
-          <button
-            class="bg-elevation-2-hover transition-button rounded-md p-2"
-            @click="$router.go(-1)"
-          >
-            <PhArrowBendUpLeft class="size-7" />
-          </button>
-        </template>
-      </Tooltip>
-
-      <Tooltip v-if="showSidebarAddButton" :label="$t('components.sidebar.createNewBoard')">
-        <template #trigger>
-          <button
-            class="bg-elevation-2-hover transition-button rounded-md p-2"
-            @click="newBoardModalVisible = true"
-          >
-            <IconPhPlusCircleDuotone class="text-accent size-7" />
-          </button>
-        </template>
-      </Tooltip>
-    </section>
-
-    <PinnedBar />
-
-    <section id="icons-bottom" class="flex flex-col items-center gap-4">
-      <Tooltip :label="$t('components.sidebar.importExport')">
-        <template #trigger>
-          <nuxt-link to="/import">
-            <div class="bg-elevation-2-hover transition-button rounded-md p-2">
-              <PhArrowsLeftRight class="size-7" />
-            </div>
-          </nuxt-link>
-        </template>
-      </Tooltip>
-
-      <Tooltip :label="$t('components.sidebar.help')">
-        <template #trigger>
-          <button
-            class="bg-elevation-2-hover transition-button rounded-md p-2"
-            @click="showSidebarHelpModal = true"
-          >
-            <PhQuestion class="size-7" />
-          </button>
-        </template>
-      </Tooltip>
-
-      <Tooltip :label="$t('components.sidebar.settings')">
-        <template #trigger>
-          <nuxt-link to="/settings">
-            <div class="bg-elevation-2-hover transition-button rounded-md p-2">
-              <PhGearSix class="size-7" />
-            </div>
-          </nuxt-link>
-        </template>
-      </Tooltip>
-    </section>
+    <SidebarItem
+      v-if="collapsed && !isNarrow"
+      :label="$t('components.sidebar.expand')"
+      collapsed
+      @click="settings.setSidebarCollapsed(false)"
+    >
+      <PhSidebarSimple class="size-[18px]" />
+    </SidebarItem>
+    <SidebarItem to="/import" :label="$t('components.sidebar.importExport')" :collapsed="collapsed" :active="route.path === '/import'">
+      <PhArrowsLeftRight class="size-[18px]" />
+    </SidebarItem>
+    <SidebarItem :label="$t('components.sidebar.help')" :collapsed="collapsed" @click="showSidebarHelpModal = true">
+      <PhQuestion class="size-[18px]" />
+    </SidebarItem>
+    <SidebarItem to="/settings" :label="$t('components.sidebar.settings')" :collapsed="collapsed" :active="route.path === '/settings'">
+      <PhGearSix class="size-[18px]" />
+    </SidebarItem>
   </nav>
 </template>
 
 <script setup lang="ts">
 import {
-  PhArrowBendUpLeft,
-  PhHouse,
   PhArrowsLeftRight,
   PhGearSix,
+  PhHouse,
+  PhKanban,
+  PhPlus,
   PhQuestion,
+  PhSidebarSimple,
 } from "@phosphor-icons/vue";
 
-const { showSidebarAddButton, showSidebarBackArrow, showSidebarHelpModal } = storeToRefs(useLayoutStore());
+const route = useRoute();
+const settings = useSettingsStore();
+const boardsStore = useBoardsStore();
+const { pins, recentBoards } = storeToRefs(boardsStore);
+const { showSidebarHelpModal } = storeToRefs(useLayoutStore());
+
+const isNarrow = useMediaQuery("(max-width: 899px)");
+const collapsed = computed(() => isNarrow.value || settings.sidebarCollapsed);
+const currentBoardId = computed(() =>
+  route.path.startsWith("/kanban/") ? String(route.params.id) : ""
+);
 
 const newBoardModalVisible = ref(false);
 
-onMounted(async () => {
-  document.addEventListener("keydown", keyDownListener);
-});
+const setPinIcon = (id: string, pinIcon: string) =>
+  boardsStore.mutateBoardPin(id, (pin) => {
+    pin.pinIcon = pinIcon;
+    pin.pinIconText = undefined;
+  });
 
-onBeforeUnmount(() => {
-  document.removeEventListener("keydown", keyDownListener);
-});
+const setPinTextIcon = (id: string, pinIconText: string) =>
+  boardsStore.mutateBoardPin(id, (pin) => {
+    pin.pinIcon = undefined;
+    pin.pinIconText = pinIconText;
+  });
 
-const keyDownListener = (e: KeyboardEvent) => {
-  if (e.key === "F1") {
-    showSidebarHelpModal.value = true;
-    return;
-  }
-};
+const clearPinIcon = (id: string) =>
+  boardsStore.mutateBoardPin(id, (pin) => {
+    pin.pinIcon = undefined;
+    pin.pinIconText = undefined;
+  });
+
+useEventListener(document, "keydown", (e: KeyboardEvent) => {
+  if (e.key === "F1") showSidebarHelpModal.value = true;
+});
 </script>
 
 <style scoped>
-.bg-sidebar {
-  background:
-    radial-gradient(
-      circle at top left,
-      var(--elevation-1) 10%,
-      transparent
-    ),
-    var(--bg-primary);
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+  width: 232px;
+  height: 100%;
+  padding: 16px 12px;
+  overflow: hidden;
+  background-color: var(--surface-sidebar);
+  border-right: 1px solid var(--border);
+  transition: width var(--motion-medium) ease;
+}
+
+.sidebar.is-collapsed {
+  width: 64px;
+  align-items: center;
+}
+
+.sidebar-heading {
+  padding: 16px 10px 4px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
 }
 </style>

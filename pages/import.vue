@@ -223,6 +223,7 @@ const exportJSON = async () => {
   const displayColumnCardCountEnabled = await store.get(
     "displayColumnCardCountEnabled"
   );
+  const sidebarCollapsed = await store.get("sidebarCollapsed");
 
   const fileContents = JSON.stringify(
     {
@@ -239,6 +240,7 @@ const exportJSON = async () => {
       defaultRelativeDueDatesEnabled,
       addToTopOfColumnButtonEnabled,
       displayColumnCardCountEnabled,
+      sidebarCollapsed,
     },
     null,
     2
@@ -362,6 +364,9 @@ const importFromKanriFull = async () => {
     "displayColumnCardCountEnabled",
     zodParsed.displayColumnCardCountEnabled
   );
+  if (typeof zodParsed.sidebarCollapsed === "boolean") {
+    store.set("sidebarCollapsed", zodParsed.sidebarCollapsed);
+  }
 
   globalSettingsStore.loadSettings();
   theme.loadThemeSettings();
