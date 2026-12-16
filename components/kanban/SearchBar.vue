@@ -18,67 +18,49 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 <template>
-  <div
-    class="bg-elevation-1 relative flex flex-row items-center gap-2 rounded-md px-2"
-  >
-    <span v-if="searchFilter" class="shrink-0 p-1 font-bold">{{
-      searchFilter
-    }}</span>
+  <div class="field relative flex h-9 w-56 items-center gap-2 px-2.5 focus-within:border-accent">
+    <PhMagnifyingGlass class="text-dim size-4 shrink-0" />
+    <span v-if="searchFilter" class="shrink-0 font-semibold">{{ searchFilter }}</span>
     <input
       v-model="displayModel"
+      :aria-label="$t('components.kanban.searchBar.placeholder')"
       :placeholder="$t('components.kanban.searchBar.placeholder')"
-      class="bg-elevation-1 w-full flex-1 py-1 focus:outline-none"
+      class="filter-input min-w-0 flex-1 bg-transparent"
       type="text"
       @focus="showSuggestions = true"
       @blur="handleBlur"
       @input="handleInput"
       @keydown.backspace="handleBackspace"
-    />
+    >
     <button
       v-if="(displayModel?.length ?? 0) > 0 || searchFilter"
-      class="bg-elevation-1 bg-elevation-2-hover absolute right-2 shrink-0 rounded-md p-1"
+      type="button"
+      class="icon-button -mr-1.5 size-7"
+      :aria-label="$t('components.kanban.searchBar.clear')"
       @click="clearSearch"
     >
-      <XMarkIcon class="size-4 shrink-0 grow-0" />
+      <PhX class="size-4" />
     </button>
-    <PhMagnifyingGlass v-else class="size-4" />
-    <div
-      v-if="showSuggestions"
-      class="bg-elevation-1 border-elevation-2 absolute left-0 top-10 z-10 -mr-2 w-full rounded-md border p-2"
-    >
-      <div>
-        <span class="text-dim-3 text-sm">search options</span>
-      </div>
-      <ul class="mt-0.5 text-sm">
-        <li
-          class="group/item bg-elevation-2-hover flex cursor-pointer items-center justify-between rounded-md p-1 py-1.5"
-          @mousedown="addFilter('name:')"
-        >
-          <span>name: search by name</span>
-          <span class="group/edit invisible group-hover/item:visible">+</span>
-        </li>
-        <li
-          class="group/item bg-elevation-2-hover flex cursor-pointer items-center justify-between rounded-md p-1 py-1.5"
-          @mousedown="addFilter('tag:')"
-        >
-          <span>tag: search by tag name</span>
-          <span class="group/edit invisible group-hover/item:visible">+</span>
-        </li>
-        <li
-          class="group/item bg-elevation-2-hover flex cursor-pointer items-center justify-between rounded-md p-1 py-1.5"
-          @mousedown="addFilter('description:')"
-        >
-          <span>description: search by description</span>
-          <span class="group/edit invisible group-hover/item:visible">+</span>
-        </li>
-      </ul>
+    <div v-if="showSuggestions && !displayModel && !searchFilter" class="menu-panel absolute right-0 top-11 w-full">
+      <p class="text-dim px-2.5 pb-1 pt-0.5 text-xs font-semibold">
+        {{ $t("components.kanban.searchBar.filterBy") }}
+      </p>
+      <button
+        v-for="filter in (['name', 'tag', 'description'] as const)"
+        :key="filter"
+        type="button"
+        tabindex="-1"
+        class="menu-item filter-option"
+        @mousedown.prevent="addFilter(`${filter}:`)"
+      >
+        {{ $t(`components.kanban.searchBar.${filter}`) }}
+      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { XMarkIcon } from "@heroicons/vue/24/solid";
-import { PhMagnifyingGlass } from "@phosphor-icons/vue";
+import { PhMagnifyingGlass, PhX } from "@phosphor-icons/vue";
 import { ref, computed, watch } from "vue";
 
 const showSuggestions = ref(false);
@@ -162,3 +144,17 @@ const searchFilter = computed(() => {
   return activeFilter.value || false;
 });
 </script>
+
+<style scoped>
+.filter-input:focus-visible {
+  outline: none;
+}
+
+.filter-input::placeholder {
+  color: var(--text-dim);
+}
+
+.filter-option:hover {
+  background-color: var(--menu-hover);
+}
+</style>

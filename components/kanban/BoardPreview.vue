@@ -44,19 +44,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           <div
             v-for="card in column.cards"
             :key="card.id"
-            :class="
-              card.color &&
-              card.color !== 'bg-elevation-2' &&
-              !card.color?.startsWith('#')
-                ? card.color
-                : 'bg-elevation-3'
-            "
-            class="text-no-overflow mb-0.5 rounded-[0.05rem] p-[2px] text-[2px]"
-            :style="[
-              card.color?.startsWith('#')
-                ? { 'background-color': card.color }
-                : {},
-            ]"
+            class="bg-elevation-3 text-no-overflow mb-0.5 rounded-[0.05rem] p-[2px] text-[2px]"
+            :style="savedColorToHex(card.color) ? { backgroundColor: cardColors(card.color, tokens).background } : {}"
           >
             {{ card.name }}
           </div>
@@ -85,6 +74,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 <script setup lang="ts">
 import type { Board } from "@/types/kanban-types";
 
+import { cardColors, savedColorToHex } from "@/utils/tint";
 import { useBackgroundImage } from "@/composables/useBackgroundImage";
 
 const props = defineProps<{
@@ -92,6 +82,7 @@ const props = defineProps<{
   isSimplePreviewMode: boolean;
 }>();
 
+const tokens = useThemeTokens();
 const boardRef = computed(() => props.board);
 const { cssVars, bgBlur, bgBrightness, initBackgroundImage } = useBackgroundImage(
   boardRef,

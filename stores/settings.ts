@@ -37,7 +37,7 @@ export const useSettingsStore = defineStore("settings", {
     /* Global board settings */
     const columnZoomLevel = ref(0);
     const addToTopOfColumnButtonEnabled = ref(false);
-    const displayColumnCardCountEnabled = ref(false);
+    const displayColumnCardCountEnabled = ref(true);
     const defaultRelativeDueDatesEnabled = ref(false);
 
     return {
@@ -69,7 +69,7 @@ export const useSettingsStore = defineStore("settings", {
 
       const columnZoomLevelSaved: number = await store.get("columnZoomLevel") ?? 0;
       const addToTopOfColumnButtonEnabledSaved: boolean = await store.get("addToTopOfColumnButtonEnabled") ?? false;
-      const displayColumnCardCountEnabledSaved: boolean = await store.get("displayColumnCardCountEnabled") ?? false;
+      const displayColumnCardCountEnabledSaved: boolean = await store.get("displayColumnCardCountEnabled") ?? true;
       const defaultRelativeDueDatesEnabledSaved: boolean = await store.get("defaultRelativeDueDatesEnabled") ?? false;
 
       const boardSortingOptionSaved: string = (await store.get("boardSortingOption")) ?? "createdAt";

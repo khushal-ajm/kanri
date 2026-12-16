@@ -29,6 +29,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       <div class="custom-scrollbar min-w-0 flex-1 overflow-auto">
         <slot />
       </div>
+      <ToastHost />
     </template>
     <div
       v-else-if="boardsFailed"
@@ -45,7 +46,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
-import { resolveTokens, tokensToCssVars } from "@/utils/themeTokens";
+import { tokensToCssVars } from "@/utils/themeTokens";
 
 const { setLocale, setLocaleCookie } = useI18n();
 
@@ -94,9 +95,8 @@ watch(systemPrefersDark, (isDark) => {
   if (theme.autoThemeEnabled) theme.toggleAutoTheme(isDark ? "dark" : "light");
 });
 
-const cssVars = computed(() =>
-  tokensToCssVars(resolveTokens(theme.activeTheme, theme.colors, systemPrefersDark.value))
-);
+const tokens = useThemeTokens();
+const cssVars = computed(() => tokensToCssVars(tokens.value));
 </script>
 
 <style>
@@ -246,6 +246,10 @@ const cssVars = computed(() =>
   overflow: hidden;
 }
 
+.text-dim {
+  color: var(--text-dim);
+}
+
 .text-danger {
   color: var(--danger);
 }
@@ -302,6 +306,59 @@ const cssVars = computed(() =>
 
 [role="switch"] > [data-state="unchecked"] {
   background-color: var(--bg-primary);
+}
+
+.menu-panel {
+  z-index: 99999;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-popup);
+  color: var(--text);
+  outline: none;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.menu-item > svg {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  color: var(--text-dim);
+}
+
+.menu-item[data-highlighted],
+.menu-item[data-state="open"] {
+  background-color: var(--menu-hover);
+}
+
+.menu-item[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.menu-item.is-danger,
+.menu-item.is-danger > svg {
+  color: var(--danger);
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 5px 4px;
+  background-color: var(--border);
 }
 
 .checkbox {

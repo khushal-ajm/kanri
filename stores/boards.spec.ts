@@ -71,4 +71,79 @@ describe("boards store", () => {
     store.togglePin("gone");
     expect(store.pins).toEqual([]);
   });
+
+  describe("deleting and undo", () => {
+    const setup = () => {
+      const store = useBoardsStore();
+      const card = (name: string) => ({ id: name, name });
+      const id = store.createBoard("Trip", [
+        { id: "todo", title: "Todo", cards: ["a", "b", "c"].map(card) },
+        { id: "done", title: "Done", cards: ["d"].map(card) },
+      ]);
+      const names = (column: string) =>
+        store.boardById(id)!.columns.find((c) => c.id === column)?.cards.map((c) => c.name);
+      return { store, id, names };
+    };
+
+    it("puts a deleted card back in the same place", () => {
+      const { store, id, names } = setup();
+      const removed = store.deleteCard(id, "todo", "b");
+      expect(names("todo")).toEqual(["a", "c"]);
+      expect(store.restoreCards(id, "todo", removed)).toBe(true);
+      expect(names("todo")).toEqual(["a", "b", "c"]);
+    });
+
+    it("puts all deleted cards back in order, next to newer ones", () => {
+      const { store, id, names } = setup();
+      const removed = store.deleteAllColumnCards(id, "todo");
+      store.createCard(id, "todo", { id: "new", name: "new" });
+      store.restoreCards(id, "todo", removed);
+      expect(names("todo")).toEqual(["a", "b", "c", "new"]);
+    });
+
+    it("uses the first column when the card's column is gone", () => {
+      const { store, id, names } = setup();
+      const removed = store.deleteCard(id, "todo", "b");
+      store.removeColumn(id, "todo");
+      expect(store.restoreCards(id, "todo", removed)).toBe(true);
+      expect(names("done")).toEqual(["d", "b"]);
+    });
+
+    it("says so when there is nowhere to put the card", () => {
+      const { store, id } = setup();
+      const removed = store.deleteCard(id, "todo", "b");
+      store.removeColumn(id, "todo");
+      store.removeColumn(id, "done");
+      expect(store.restoreCards(id, "todo", removed)).toBe(false);
+      store.removeBoard(id);
+      expect(store.restoreCards(id, "todo", removed)).toBe(false);
+    });
+
+    it("puts a deleted column back with its cards", () => {
+      const { store, id, names } = setup();
+      const removed = store.removeColumn(id, "todo")!;
+      expect(store.restoreColumn(id, removed)).toBe(true);
+      expect(store.boardById(id)!.columns.map((c) => c.id)).toEqual(["todo", "done"]);
+      expect(names("todo")).toEqual(["a", "b", "c"]);
+    });
+
+    it("ignores cards and columns that do not exist", () => {
+      const { store, id, names } = setup();
+      expect(store.deleteCard(id, "todo", "nope")).toEqual([]);
+      expect(store.removeColumn(id, "nope")).toBeNull();
+      store.moveCard(id, id, "todo", "done", "nope");
+      expect(names("todo")).toEqual(["a", "b", "c"]);
+      expect(names("done")).toEqual(["d"]);
+    });
+
+    it("duplicates a card without sharing its tasks", () => {
+      const { store, id } = setup();
+      store.mutateCard(id, "todo", "a", (c) => (c.tasks = [{ name: "x", finished: false }]));
+      store.duplicateCard(id, "todo", "a");
+      const cards = store.boardById(id)!.columns[0]!.cards;
+      cards[3]!.tasks![0]!.finished = true;
+      expect(cards[0]!.tasks![0]!.finished).toBe(false);
+      expect(cards[3]!.id).not.toBe("a");
+    });
+  });
 });

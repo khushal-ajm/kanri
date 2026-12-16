@@ -21,13 +21,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 <template>
 <ContextMenuSub>
   <ContextMenuSubTrigger
-    :class="contextMenuItemClass + ' pr-0'"
+    :class="contextMenuItemClass"
     value="Move to"
   >
-    <div>
-        {{ $t('general.moveTo') }}
-    </div>
-    <ChevronRightIcon class="size-4" />
+    <PhArrowRight />
+    <span class="flex-1">{{ $t("general.moveTo") }}</span>
+    <PhCaretRight />
   </ContextMenuSubTrigger>
   <ContextMenuSubContent
     :class="contextMenuClass"
@@ -36,13 +35,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   >
     <ContextMenuSub v-for="board in mappedBoards" :key="board.id">
       <ContextMenuSubTrigger
-        :class="contextMenuItemClass + ' pr-0'"
+        :class="contextMenuItemClass"
       >
-        <div>
+        <div class="max-w-64 flex-1 truncate">
           {{ board.title }}
-          {{ board.isCurrent ? ' (current)' : '' }}
+          {{ board.isCurrent ? $t('components.kanban.card.currentPlace') : '' }}
         </div>
-        <ChevronRightIcon class="size-4" />
+        <PhCaretRight />
       </ContextMenuSubTrigger>
       <ContextMenuPortal to=".default-layout">
         <ContextMenuSubContent
@@ -54,12 +53,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
             v-for="column in mappedColumns[board.id]"
             :key="column.id"
             :disabled="column.isCurrent"
-            :class="contextMenuItemClass + ` ${column.isCurrent ? 'opacity-50 cursor-not-allowed' : ''}`"
-            @click="handleMoveCard(board.id, column.id)"
+            :class="contextMenuItemClass"
+            @select="handleMoveCard(board.id, column.id)"
           >
-            <div>
+            <div class="max-w-64 truncate">
                 {{ column.title }}
-                {{ column.isCurrent ? ' (current)' : '' }}
+                {{ column.isCurrent ? $t('components.kanban.card.currentPlace') : '' }}
             </div>
           </ContextMenuItem>
         </ContextMenuSubContent>
@@ -71,7 +70,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <script setup lang="ts">
 import type { Card } from "@/types/kanban-types";
-import { ChevronRightIcon } from "@heroicons/vue/24/solid";
+import { PhArrowRight, PhCaretRight } from "@phosphor-icons/vue";
 
 import {
   ContextMenuItem,

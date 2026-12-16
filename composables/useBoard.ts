@@ -73,8 +73,8 @@ export function useBoard(id: string | Ref<string>) {
     store.addColumn(board.value.id, title);
   }
   function removeColumn(columnId: string) {
-    if (!board.value) return;
-    store.removeColumn(board.value.id, columnId);
+    if (!board.value) return null;
+    return store.removeColumn(board.value.id, columnId);
   }
   function reorderColumns(next: Column[]) {
     if (!board.value) return;
@@ -99,14 +99,13 @@ export function useBoard(id: string | Ref<string>) {
   }
 
   function deleteCard(columnId: string, cardId: string | undefined) {
-    if (!board.value) return;
-    if (!cardId) return;
-    store.deleteCard(board.value.id, columnId, cardId);
+    if (!board.value || !cardId) return [];
+    return store.deleteCard(board.value.id, columnId, cardId);
   }
   
   function deleteAllColumnCards(columnId: string) {
-    if (!board.value) return;
-    store.deleteAllColumnCards(board.value.id, columnId);
+    if (!board.value) return [];
+    return store.deleteAllColumnCards(board.value.id, columnId);
   }
 
   function mutateCard(columnId: string, cardId: string, mut: Parameters<typeof store.mutateCard>[3]) {

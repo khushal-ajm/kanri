@@ -29,6 +29,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         :align="align"
         :class="classes"
         :side-offset="sideOffset"
+        @close-auto-focus="$emit('closeAutoFocus', $event)"
       >
         <slot name="content" />
       </DropdownMenuContent>
@@ -48,11 +49,14 @@ withDefaults(
   }
 );
 
+// Sent as the menu closes, just before it gives focus back to its button
+defineEmits<{ closeAutoFocus: [event: Event] }>();
+
 const globalSettingsStore = useSettingsStore();
 
 const classes = computed(() => {
   let dropdownClasses =
-    "bg-primary-darker border-elevation-1 z-[99999] min-w-[100px] rounded-md border p-[5px] shadow-[0px_10px_38px_-10px_rgba(22,_23,_24,_0.35),_0px_10px_20px_-15px_rgba(22,_23,_24,_0.2)] outline-none will-change-[opacity,transform]";
+    "menu-panel";
 
   if (globalSettingsStore.animationsEnabled) {
     dropdownClasses +=

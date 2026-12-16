@@ -40,6 +40,12 @@ export const contrastRatio = (a: string, b: string): number => {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
 
+/** True when two colours are hard to tell apart side by side. */
+export const looksAlike = (a: string, b: string): boolean => {
+  const other = channels(b);
+  return channels(a).reduce((sum, c, i) => sum + Math.abs(c - other[i]!), 0) < 48;
+};
+
 /** Mixes `amount` (0 to 1) of `color` into `base`. */
 export const mixHex = (color: string, base: string, amount: number): string => {
   const from = channels(color);

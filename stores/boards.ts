@@ -27,6 +27,16 @@ import { generateUniqueID } from "@/utils/idGenerator";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };
 
+export interface RemovedCard {
+  card: Card;
+  index: number;
+}
+
+export interface RemovedColumn {
+  column: Column;
+  index: number;
+}
+
 export const useBoardsStore = defineStore("boards", {
   state: () => ({
     boards: [] as Board[],
@@ -257,11 +267,25 @@ export const useBoardsStore = defineStore("boards", {
       b.columns.push({ id: generateUniqueID(), title, cards: [] });
       b.lastEdited = new Date();
     },
-    removeColumn(boardId: string, columnId: string) {
+    /** Returns the column and its position, for `restoreColumn`. */
+    removeColumn(boardId: string, columnId: string): RemovedColumn | null {
       const b = this.boardById(boardId);
-      if (!b) return;
-      b.columns = b.columns.filter(c => c.id !== columnId);
+      if (!b) return null;
+      const index = b.columns.findIndex(c => c.id === columnId);
+      const column = b.columns[index];
+      if (!column) return null;
+
+      b.columns.splice(index, 1);
       b.lastEdited = new Date();
+      return { column, index };
+    },
+    /** Returns false when the board no longer exists. */
+    restoreColumn(boardId: string, { column, index }: RemovedColumn): boolean {
+      const b = this.boardById(boardId);
+      if (!b) return false;
+      b.columns.splice(index, 0, column);
+      b.lastEdited = new Date();
+      return true;
     },
     reorderColumns(boardId: string, nextColumns: Column[]) {
       const b = this.boardById(boardId);
@@ -308,44 +332,47 @@ export const useBoardsStore = defineStore("boards", {
       const card = col.cards.find(c => c.id === cardId);
       if (!card) return;
 
-      // Clone card while preserving Date objects and creating new array instances
-      let copy: Card;
-      if (typeof structuredClone === "function") {
-        // structuredClone preserves Date instances and performs a deep clone
-        copy = structuredClone(card);
-      } else {
-        // Fallback: shallow-copy primitives and explicitly copy arrays and Date-like fields
-        copy = {
-          ...card,
-          // Normalize dueDate to a Date if it was a string; keep null/undefined as is
-          dueDate: card.dueDate ? new Date(card.dueDate) : null,
-          tasks: card.tasks ? card.tasks.map(t => ({ ...t })) : undefined,
-          tags: card.tags ? card.tags.map(t => ({ ...t })) : undefined,
-        } as Card;
-      }
-
+      const copy: Card = JSON.parse(JSON.stringify(card));
       copy.id = generateUniqueID();
       copy.name = `${copy.name} (copy)`;
       col.cards.push(copy);
       b.lastEdited = new Date();
     },
-    deleteCard(boardId: string, columnId: string, cardId: string) {
+    /** Returns the card and its position, for `restoreCards`. */
+    deleteCard(boardId: string, columnId: string, cardId: string): RemovedCard[] {
       const b = this.boardById(boardId);
-      if (!b) return;
-      const col = b.columns.find(c => c.id === columnId);
-      if (!col) return;
+      const col = b?.columns.find(c => c.id === columnId);
+      if (!b || !col) return [];
+      const index = col.cards.findIndex(c => c.id === cardId);
+      const card = col.cards[index];
+      if (!card) return [];
 
-      col.cards = col.cards.filter(c => c.id !== cardId);
+      col.cards.splice(index, 1);
       b.lastEdited = new Date();
+      return [{ card, index }];
     },
-    deleteAllColumnCards(boardId: string, columnId: string) {
+    deleteAllColumnCards(boardId: string, columnId: string): RemovedCard[] {
       const b = this.boardById(boardId);
-      if (!b) return;
-      const col = b.columns.find(c => c.id === columnId);
-      if (!col) return;
+      const col = b?.columns.find(c => c.id === columnId);
+      if (!b || !col) return [];
 
+      const removed = col.cards.map((card, index) => ({ card, index }));
       col.cards = [];
       b.lastEdited = new Date();
+      return removed;
+    },
+    /**
+     * Puts cards back where they were, or in the first column when theirs is gone.
+     * Returns false when there is nowhere to put them.
+     */
+    restoreCards(boardId: string, columnId: string, removed: RemovedCard[]): boolean {
+      const b = this.boardById(boardId);
+      const col = b?.columns.find(c => c.id === columnId) ?? b?.columns[0];
+      if (!b || !col) return false;
+
+      for (const { card, index } of removed) col.cards.splice(index, 0, card);
+      b.lastEdited = new Date();
+      return true;
     },
     mutateCard(boardId: string, columnId: string, cardId: string, mut: (c: Card) => void) {
       const b = this.boardById(boardId);
@@ -366,7 +393,7 @@ export const useBoardsStore = defineStore("boards", {
       b.lastEdited = new Date();
     },
     moveCard(sourceBoardId: string, targetBoardId: string, sourceColumnId: string, targetColumnId: string, cardId: string) {
-      if (sourceColumnId === targetColumnId) return;
+      if (sourceBoardId === targetBoardId && sourceColumnId === targetColumnId) return;
 
       const sourceBoard = this.boardById(sourceBoardId);
       const targetBoard = this.boardById(targetBoardId);
@@ -377,6 +404,7 @@ export const useBoardsStore = defineStore("boards", {
       if (!sourceCol || !targetCol) return;
 
       const cardIndex = sourceCol.cards.findIndex(c => c.id === cardId);
+      if (cardIndex === -1) return;
 
       const [card] = sourceCol.cards.splice(cardIndex, 1);
       if (card === undefined) return;

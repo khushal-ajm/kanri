@@ -1,0 +1,47 @@
+/* SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, qunm00
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Kanri is an offline Kanban board app made using Tauri and Nuxt.
+Copyright (C) 2022-2026 trobonox <hello@trobo.dev>
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+import { describe, expect, it } from "vitest";
+import { formatCountdown, formatDueDate, isOverdue } from "./dueDate";
+
+const now = new Date(2026, 11, 16, 12, 0);
+
+describe("due dates", () => {
+  it("shows the year only when it is not this year", () => {
+    expect(formatDueDate(new Date(2026, 11, 18), "en", now)).toBe("Dec 18");
+    expect(formatDueDate(new Date(2027, 0, 2), "en", now)).toBe("Jan 2, 2027");
+  });
+
+  it("accepts saved strings and the app's locale names", () => {
+    expect(formatDueDate(new Date(2026, 11, 18).toISOString(), "pt_BR", now)).toContain("18");
+  });
+
+  it("counts down and up", () => {
+    expect(formatCountdown(new Date(2026, 11, 18, 12), "en", now)).toBe("in 2 days");
+    expect(formatCountdown(new Date(2026, 11, 16, 9), "en", now)).toBe("3 hours ago");
+    expect(formatCountdown(new Date(2026, 11, 16, 12, 5), "en", now)).toBe("in 5 minutes");
+  });
+
+  it("knows what is overdue", () => {
+    expect(isOverdue(new Date(2026, 11, 16, 11), now)).toBe(true);
+    expect(isOverdue(new Date(2026, 11, 16, 13), now)).toBe(false);
+  });
+});

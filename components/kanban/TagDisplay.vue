@@ -19,24 +19,23 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <div
-    class="bg-elevation-3 rounded-xl px-2 py-0.5 text-xs"
-    :class="getTagTextColor"
-    :style="props.tag.style"
+  <span
+    class="max-w-full truncate rounded-md px-[0.55em] text-[0.86em] font-semibold leading-[1.65]"
+    :style="{ backgroundColor: colors.background, color: colors.text }"
   >
-    {{ props.tag.text }}
-  </div>
+    {{ tag.text }}
+  </span>
 </template>
 
 <script setup lang="ts">
 import type { Tag } from "~/types/kanban-types";
+import { tagColors } from "@/utils/tint";
 
 const props = defineProps<{
   tag: Tag;
+  surface?: string;
 }>();
 
-const getTagTextColor = computed(() => {
-  if (!props.tag.color) return "text-normal";
-  return getContrast(props.tag.color);
-});
+const tokens = useThemeTokens();
+const colors = computed(() => tagColors(props.tag.color, tokens.value, props.surface));
 </script>

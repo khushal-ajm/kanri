@@ -19,205 +19,145 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <div
-    ref="columnDOMElement"
-    :class="[
-      'kanban-column bg-elevation-1 max-h-column flex flex-col rounded-lg p-2',
-      columnSizeClass,
-      columnSpacingClass,
-    ]"
-  >
-    <div
-      id="board-title"
-      :class="[
-        'flex flex-row justify-between gap-4',
-        titleTextClassZoom,
-      ]"
-    >
-      <div v-if="!titleEditing" class="flex flex-row items-center gap-1.5">
-        <h1
-          class="stop-text-overflow ml-1 font-bold text-lg"
-          @click="enableTitleEditing()"
-        >
-          {{ props.title }}
-        </h1>
-        <span
-          v-if="cardCountDisplayEnabled"
-          :class="['bg-elevation-2 rounded-2xl px-2 py-0.5', badgeSizeClass]"
-          >{{ cards.length }}</span
-        >
-      </div>
-
+  <section class="kanban-column" :class="columnWidth" :style="{ fontSize }" :aria-label="title">
+    <header class="flex min-h-[30px] shrink-0 items-start gap-1 pl-2">
       <input
         v-if="titleEditing"
         ref="titleInput"
-        v-model="titleNew"
+        v-model="newTitle"
         v-focus
-        :v-disable-spellcheck="settings.disableSpellcheck"
-        :class="[
-          'bg-elevation-2 border-accent text-no-overflow -m-2 mr-2 w-full rounded-sm border-2 border-dotted px-2 outline-none font-bold text-lg',
-          inputSizeClass,
-        ]"
+        class="no-drag field min-w-0 flex-1 px-2 py-0.5 font-semibold"
+        :aria-label="$t('components.kanban.column.name')"
+        :spellcheck="!settings.disableSpellcheck"
         maxlength="1000"
         type="text"
-        @blur="updateColumnTitle"
-        @keypress.enter="
-          updateColumnTitle();
-          emitter.emit('columnActionDone');
-        "
-      />
-      
-      <Dropdown align="end">
+        @blur="saveTitle"
+        @keydown.enter="saveTitle"
+        @keydown.esc.stop="stopTitleEditing"
+      >
+      <div v-else class="flex min-w-0 flex-1 items-baseline gap-2 py-[0.25em] leading-[1.43]">
+        <h2 class="min-w-0 font-semibold [overflow-wrap:anywhere]" @click="startTitleEditing">
+          {{ title }}
+        </h2>
+        <span v-if="cardCountDisplayEnabled" class="text-dim text-[0.93em]">{{ cardCount }}</span>
+      </div>
+
+      <button
+        v-if="addToTopButtonShown"
+        type="button"
+        class="icon-button no-drag text-dim size-7"
+        :aria-label="$t('components.kanban.column.addCardTop')"
+        :title="$t('components.kanban.column.addCardTop')"
+        @click="startAddingCard(true)"
+      >
+        <PhPlus class="size-4" />
+      </button>
+      <Dropdown align="end" @close-auto-focus="keepInputFocus">
         <template #trigger>
           <button
-          class="bg-elevation-1 bg-elevation-2-hover transition-button h-full rounded-md"
-          @click.prevent
+            type="button"
+            class="icon-button no-drag text-dim size-7"
+            :aria-label="$t('components.kanban.column.options', { columnName: title })"
           >
-          <EllipsisHorizontalIcon class="size-6" />
+            <PhDotsThree weight="bold" class="size-[18px]" />
           </button>
         </template>
         <template #content>
-            <DropdownMenuItem
-              class="bg-elevation-2-hover w-full cursor-pointer rounded-md px-4 py-1.5 pr-6 text-left flex items-center gap-2"
-              @click="enableCardAddMode(true)"
-            >
-                {{$t('components.kanban.column.addCardTop')}}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              class="bg-elevation-2-hover w-full cursor-pointer rounded-md px-4 py-1.5 pr-6 text-left flex items-center gap-2"
-              @click="$emit('removeAllColumnCards', id)"
-            >
-                 {{$t('components.kanban.card.deleteAllColumnCardsAction')}}               
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              class="bg-elevation-2-hover w-full cursor-pointer rounded-md px-4 py-1.5 pr-6 text-left flex items-center gap-2"
-              @click="$emit('removeColumn', id)"
-            >
-                {{$t('components.kanban.column.deleteColumnAction')}}
-            </DropdownMenuItem>
+          <DropdownMenuItem class="menu-item" @select="startTitleEditing">
+            <PhPencilSimple />{{ $t("general.renameAction") }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="menu-item" @select="startAddingCard(true)">
+            <PhPlus />{{ $t("components.kanban.column.addCardTop") }}
+          </DropdownMenuItem>
+          <div class="menu-separator" />
+          <DropdownMenuItem
+            class="menu-item is-danger"
+            :disabled="cardsList.length === 0"
+            @select="$emit('removeAllColumnCards', id)"
+          >
+            <PhStack />{{ $t("components.kanban.card.deleteAllColumnCardsAction") }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="menu-item is-danger" @select="$emit('removeColumn', id)">
+            <PhTrash />{{ $t("components.kanban.column.deleteColumnAction") }}
+          </DropdownMenuItem>
         </template>
       </Dropdown>
-    </div>
+    </header>
 
     <Container
+      ref="cardContainer"
       :get-child-payload="getChildPayload"
-      :class="[
-        'max-h-65vh custom-scrollbar mt-2 overflow-y-auto rounded-sm',
-        containerSpacingClass,
-      ]"
+      class="column-cards custom-scrollbar"
       drag-class="cursor-grabbing"
       drag-handle-selector=".kanbancard-drag"
+      non-drag-area-selector=".no-drag"
       group-name="cards"
       orientation="vertical"
       :get-ghost-parent="getGhostParent"
       @drop="onDrop"
     >
       <Draggable
-        v-for="(card, index) in filteredCards"
+        v-for="card in filteredCards"
         :key="card.id"
-        :class="[
-          draggingEnabled ? 'kanbancard-drag' : 'nomoredragging',
-          cardSpacingClass,
-        ]"
-        :index="index"
+        :class="draggingEnabled ? 'kanbancard-drag' : 'nomoredragging'"
       >
-        <KanbanCard
-          :card="card"
-          :index="index"
-          :zoom-level="zoomLevel"
-          @disable-dragging="disableDragging"
-          @enable-dragging="enableDragging"
-          @open-edit-card-modal="openEditCardModal"
-          @remove-card="removeCard"
-          @remove-card-with-confirmation="removeCardWithConfirmation"
-          @set-card-name="setCardName"
-          @update-card-tags="updateCardTags"
-          @duplicate-card="duplicateCard"
-        />
+        <div class="pb-2">
+          <KanbanCard
+            :card="card"
+            @disable-dragging="disableDragging"
+            @enable-dragging="enableDragging"
+            @open-edit-card-modal="openEditCardModal"
+            @remove-card="(cardId) => $emit('removeCard', id, cardId)"
+            @set-card-name="(cardId, name) => $emit('setCardName', id, cardId, name)"
+            @duplicate-card="(cardId) => $emit('duplicateCard', id, cardId)"
+          />
+        </div>
       </Draggable>
     </Container>
 
-    <div
-      v-if="cardAddMode"
-      :class="['mt-2 flex flex-col', addCardFormSpacingClass]"
+    <form
+      v-if="addingCard"
+      class="new-card no-drag"
+      :class="{ 'is-at-top': addToTop }"
+      @submit.prevent="addCard"
     >
       <textarea
-        id="newCardInput"
         ref="newCardInput"
         v-model="newCardName"
         v-focus
-        v-resizable
-        :class="[
-          'bg-elevation-2 border-accent-focus border-2 border-transparent mb-2 overflow-hidden rounded-sm p-1 focus:border-dotted focus:outline-none',
-          textAreaSizeClass,
-        ]"
-        maxlength="5000"
+        class="w-full resize-none overflow-hidden bg-transparent font-medium leading-[1.43] outline-none"
+        :aria-label="$t('components.kanban.column.addCardPlaceholder')"
         :placeholder="$t('components.kanban.column.addCardPlaceholder')"
-        type="text"
-        @keypress.enter="
-          addCard();
-          emitter.emit('columnActionDone');
-        "
+        :spellcheck="!settings.disableSpellcheck"
+        maxlength="5000"
+        rows="1"
+        @keydown.enter.prevent="!$event.isComposing && addCard()"
       />
-      <div class="flex w-full flex-row justify-start gap-2">
-        <button
-          id="submitButton"
-          :class="[
-            'text-buttons transition-button bg-accent rounded-md px-2 py-1',
-            buttonSizeClass,
-          ]"
-          @click="
-            addCard();
-            emitter.emit('columnActionDone');
-          "
-        >
-          {{ $t("general.addAction") }}
+      <div class="flex items-center gap-1.5 text-[0.93em]">
+        <button class="primary-button px-3 py-1" type="submit">
+          {{ $t("components.kanban.column.addCard") }}
         </button>
-        <button
-          :class="[
-            'bg-elevation-3-hover transition-button rounded-md px-2 py-1',
-            buttonSizeClass,
-          ]"
-          @click="
-            cardAddMode = !cardAddMode;
-            cardAddModeAddToTopOfColumn = false;
-            newCardName = '';
-            draggingEnabled = true;
-            emit('enableDragging');
-            emitter.emit('columnActionDone');
-          "
-        >
+        <button class="quiet-button px-2.5 py-1" type="button" @click="stopAddingCard">
           {{ $t("general.cancelAction") }}
         </button>
       </div>
-    </div>
-
-    <div
-      v-if="!cardAddMode"
-      :class="[
-        'text-dim-1 bg-elevation-3-hover mt-2 flex cursor-pointer flex-row items-center gap-1 rounded-md py-1 font-medium',
-        addCardButtonSpacingClass,
-      ]"
-      @click="enableCardAddMode()"
-    >
-      <PlusIcon :class="['p-0.5', addCardIconSizeClass]" />
-      <h2 :class="addCardTextSizeClass">
-        {{ $t("components.kanban.column.addCard") }}
-      </h2>
-    </div>
-  </div>
+    </form>
+    <button v-else type="button" class="add-card no-drag" @click="startAddingCard()">
+      <PhPlus class="size-[1.15em]" />
+      {{ $t("components.kanban.column.addCard") }}
+    </button>
+  </section>
 </template>
 
 <script setup lang="ts">
-import type { Card, Tag } from "@/types/kanban-types";
-import type { Ref } from "vue";
+import type { Card } from "@/types/kanban-types";
 
-import { applyDrag } from "@/utils/drag-n-drop";
 import emitter from "@/utils/emitter";
-import { PlusIcon, EllipsisHorizontalIcon } from "@heroicons/vue/24/solid";
+import { generateUniqueID } from "@/utils/idGenerator";
+import { PhDotsThree, PhPencilSimple, PhPlus, PhStack, PhTrash } from "@phosphor-icons/vue";
+import { DropdownMenuItem } from "radix-vue";
 //@ts-expect-error, sadly this library does not have ts typings
 import { Container, Draggable } from "vue3-smooth-dnd";
-import { useI18n } from "vue-i18n";
 
 const props = defineProps<{
   cardsList: Array<Card>;
@@ -240,319 +180,200 @@ const emit = defineEmits<{
   (e: "addCard", columnId: string, card: Card, addToTop: boolean | undefined): void;
   (e: "removeCard", columnId: string, cardId: string | undefined): void;
   (e: "removeAllColumnCards", columnId: string): void;
-  (
-    e: "removeCardWithConfirmation",
-    columnId: string,
-    cardId: string | undefined,
-    cardRef: Ref<HTMLDivElement | null>
-  ): void;
-  (
-    e: "updateCardTags",
-    columnId: string,
-    cardId: string | undefined,
-    tags: Array<Tag>
-  ): void;
+  (e: "setCardName", columnId: string, cardId: string | undefined, name: string): void;
+  (e: "duplicateCard", columnId: string, cardId: string | undefined): void;
+  (e: "reorderCards", columnId: string, newCardsOrder: Array<Card>): void;
 
   // column actions
   (e: "updateColumnTitle", columnId: string, title: string): void;
   (e: "removeColumn", columnId: string): void;
-  (e: "removeColumnNoConfirmation", columnId: string): void;
   (e: "setColumnEditIndex", columnIndex: number, eventType: string): void;
-  (e: "setCardName", columnId: string, cardId: string | undefined, name: string): void;
-  (e: "duplicateCard", columnId: string, cardId: string | undefined): void;
-  (e: "reorderCards", columnId: string, newCardsOrder: Array<Card>): void;
 }>();
-
-const { t } = useI18n();
 
 const settings = useSettingsStore();
 
-const titleInput: Ref<HTMLInputElement | null> = ref(null);
-const newCardInput: Ref<HTMLInputElement | null> = ref(null);
+provide("columnId", props.id);
 
-const cards = ref<Card[]>(props.cardsList);
-const newCardName = ref("");
-const cardAddMode = ref(false);
-const cardAddModeAddToTopOfColumn = ref(false);
+// Everything inside is sized in em, so the font size scales the whole column
+const ZOOM_LEVELS: Record<number, { width: string; fontSize: string }> = {
+  [-1]: { width: "w-48", fontSize: "12.5px" },
+  0: { width: "w-64", fontSize: "14px" },
+  1: { width: "w-96", fontSize: "18px" },
+  2: { width: "w-[560px]", fontSize: "22px" },
+};
+const columnWidth = computed(() => (ZOOM_LEVELS[props.zoomLevel] ?? ZOOM_LEVELS[0]!).width);
+const fontSize = computed(() => (ZOOM_LEVELS[props.zoomLevel] ?? ZOOM_LEVELS[0]!).fontSize);
 
-const titleNew = ref(props.title);
-const titleEditing = ref(false);
+const cardCount = computed(() => props.cardsList.filter((card) => card.name !== "---").length);
 
-provide('columnId', props.id);
+/* Dragging */
 
 const draggingEnabled = ref(true);
 
-const columnDOMElement = ref<HTMLDivElement | null>(null);
+const enableDragging = () => {
+  draggingEnabled.value = true;
+  emit("enableDragging");
+};
+
+const disableDragging = () => {
+  draggingEnabled.value = false;
+  emit("disableDragging");
+};
+
+interface DropResult {
+  removedIndex: number | null;
+  addedIndex: number | null;
+  payload: Card;
+}
+
+const onDrop = ({ removedIndex, addedIndex, payload }: DropResult) => {
+  // Every column hears about every drop, including those it has no part in
+  if (removedIndex === null && addedIndex === null) return;
+
+  const cards = [...props.cardsList];
+  // The positions count only the cards that match the filter, so find the cards themselves
+  const visible = [...filteredCards.value];
+  if (removedIndex !== null) {
+    const [removed] = visible.splice(removedIndex, 1);
+    if (!removed) return;
+    cards.splice(cards.indexOf(removed), 1);
+  }
+  if (addedIndex !== null) {
+    const next = visible[addedIndex];
+    const previous = visible[addedIndex - 1];
+    let position = cards.length;
+    if (next) position = cards.indexOf(next);
+    else if (previous) position = cards.indexOf(previous) + 1;
+    cards.splice(position, 0, payload);
+  }
+  emit("reorderCards", props.id, cards);
+};
+
+const getChildPayload = (index: number) => filteredCards.value[index];
+
+const getGhostParent = () => document.getElementById("kanban-cols-container");
+
+const openEditCardModal = (card: Card) => {
+  disableDragging();
+  emit("openEditCardModal", props.id, card);
+};
+
+/* Column name */
+
+const titleEditing = ref(false);
+const newTitle = ref("");
+const titleInput = ref<HTMLInputElement | null>(null);
+
+// The closing menu would give focus to its button, away from the field it just opened
+const keepInputFocus = (event: Event) => {
+  const input = titleEditing.value ? titleInput.value : newCardInput.value;
+  if (!input) return;
+  event.preventDefault();
+  input.focus();
+};
+
+const startTitleEditing = () => {
+  emit("setColumnEditIndex", props.colIndex, "title-edit");
+  disableDragging();
+  newTitle.value = props.title;
+  titleEditing.value = true;
+};
+
+const stopTitleEditing = () => {
+  titleEditing.value = false;
+  enableDragging();
+  emitter.emit("columnActionDone");
+};
+
+const saveTitle = () => {
+  if (!titleEditing.value) return;
+  if (/\S/.test(newTitle.value)) emit("updateColumnTitle", props.id, newTitle.value);
+  stopTitleEditing();
+};
+
+/* New cards */
+
+const addingCard = ref(false);
+const addToTop = ref(false);
+const { textarea: newCardInput, input: newCardName } = useTextareaAutosize();
+const cardContainer = ref<{ $el: HTMLElement } | null>(null);
+
+const startAddingCard = (atTop = false) => {
+  emit("setColumnEditIndex", props.colIndex, "card-add");
+  disableDragging();
+  newCardName.value = "";
+  addToTop.value = atTop;
+  addingCard.value = true;
+  nextTick(() => newCardInput.value?.focus());
+};
+
+const stopAddingCard = () => {
+  addingCard.value = false;
+  newCardName.value = "";
+  enableDragging();
+  emitter.emit("columnActionDone");
+};
+
+// The form stays open, so several cards can be typed in a row
+const addCard = async () => {
+  newCardInput.value?.focus();
+  if (!/\S/.test(newCardName.value)) return;
+
+  const card: Card = {
+    id: generateUniqueID(),
+    name: newCardName.value.trim(),
+    description: "",
+    color: "",
+    tasks: [],
+    dueDate: null,
+    isDueDateCounterRelative: false,
+    isDueDateCompleted: false,
+    tags: [],
+  };
+  emit("addCard", props.id, card, addToTop.value);
+  newCardName.value = "";
+
+  await nextTick();
+  const list = cardContainer.value?.$el;
+  list?.scrollTo({ top: addToTop.value ? 0 : list.scrollHeight });
+};
+
+/* Signals from the board page */
+
+const onTitleShortcut = (columnId: string) => {
+  if (columnId === props.id) startTitleEditing();
+};
+
+const onAddCardShortcut = (columnId: string) => {
+  if (columnId === props.id) startAddingCard();
+  else if (addingCard.value) {
+    addingCard.value = false;
+    draggingEnabled.value = true;
+  }
+};
+
+useEventListener(document, "keydown", (e: KeyboardEvent) => {
+  if (e.key === "Escape" && addingCard.value) stopAddingCard();
+});
 
 onMounted(() => {
-  document.addEventListener("keydown", keyDownListener);
+  emitter.on("enableColumnTitleEditing", onTitleShortcut);
+  emitter.on("enableColumnCardAddMode", onAddCardShortcut);
+  emitter.on("columnDraggingOn", enableDragging);
+  emitter.on("columnDraggingOff", disableDragging);
 
-  emitter.on("enableColumnTitleEditing", (columnID) => {
-    if (columnID === props.id) {
-      enableTitleEditing();
-    }
-  });
-
-  emitter.on("enableColumnCardAddMode", (columnID) => {
-    if (columnID === props.id) {
-      enableCardAddMode();
-    } else {
-      cardAddMode.value = false;
-      newCardName.value = "";
-      draggingEnabled.value = true;
-    }
-  });
-
-  emitter.on("resetColumnInputs", () => {
-    cardAddMode.value = false;
-    newCardName.value = "";
-    titleEditing.value = false;
-  });
-
-  emitter.on("columnDraggingOn", () => {
-    enableDragging();
-  });
-
-  emitter.on("columnDraggingOff", () => {
-    disableDragging();
-  });
-
-  /**
-   * Enforce adding IDs to all cards
-   * TODO: Potentially remove later on in a version with breaking change to make ID non-optional
-   */
-  if (cards.value.length > 0) {
-    cards.value.forEach((card) => {
-      if (!card.id) {
-        card.id = generateUniqueID();
-      }
-    });
-  }
+  // Cards saved by old versions can lack an ID
+  for (const card of props.cardsList) card.id ||= generateUniqueID();
 });
 
-// TODO: get rid of this watcher by using props.cardsList directly
-watch(
-  () => props.cardsList,
-  (newCards) => {
-    cards.value = newCards;
-  }
-);
-
-// enhanced scaling classes based on zoom level
-const titleTextClassZoom = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "text-md";
-    case 0:
-      return "text-lg";
-    case 1:
-      return "text-xl";
-    case 2:
-      return "text-2xl";
-    default:
-      return "";
-  }
+onBeforeUnmount(() => {
+  emitter.off("enableColumnTitleEditing", onTitleShortcut);
+  emitter.off("enableColumnCardAddMode", onAddCardShortcut);
+  emitter.off("columnDraggingOn", enableDragging);
+  emitter.off("columnDraggingOff", disableDragging);
 });
 
-const columnSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "w-48";
-    case 0:
-      return "w-64";
-    case 1:
-      return "w-96";
-    case 2:
-      return "w-[560px]";
-    default:
-      return "";
-  }
-});
-
-// new scaled classes for other elements
-const badgeSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "text-xs";
-    case 0:
-      return "text-xs";
-    case 1:
-      return "text-sm";
-    case 2:
-      return "text-base";
-    default:
-      return "text-xs";
-  }
-});
-
-const inputSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "text-sm py-0.5";
-    case 0:
-      return "text-base py-1";
-    case 1:
-      return "text-lg py-1.5";
-    case 2:
-      return "text-xl py-2";
-    default:
-      return "text-base py-1";
-  }
-});
-
-const iconSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "size-4";
-    case 0:
-      return "size-4";
-    case 1:
-      return "size-5";
-    case 2:
-      return "size-6";
-    default:
-      return "size-4";
-  }
-});
-
-const columnSpacingClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "p-1.5";
-    case 0:
-      return "p-2";
-    case 1:
-      return "p-3";
-    case 2:
-      return "p-4";
-    default:
-      return "p-2";
-  }
-});
-
-const containerSpacingClass = computed(() => {
-  if (cards.value.length === 0) {
-    return "p-6";
-  }
-
-  switch (props.zoomLevel) {
-    case -1:
-      return "mt-1.5";
-    case 0:
-      return "mt-2";
-    case 1:
-      return "mt-3";
-    case 2:
-      return "mt-4";
-    default:
-      return "mt-2";
-  }
-});
-
-const cardSpacingClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "mb-1.5";
-    case 0:
-      return "mb-2";
-    case 1:
-      return "mb-3";
-    case 2:
-      return "mb-4";
-    default:
-      return "mb-2";
-  }
-});
-
-const textAreaSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "h-10 text-sm";
-    case 0:
-      return "h-12 text-base";
-    case 1:
-      return "h-16 text-lg";
-    case 2:
-      return "h-20 text-xl";
-    default:
-      return "h-12 text-base";
-  }
-});
-
-const buttonSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "text-sm px-1.5 py-0.5";
-    case 0:
-      return "text-base px-2 py-1";
-    case 1:
-      return "text-lg px-3 py-1.5";
-    case 2:
-      return "text-xl px-4 py-2";
-    default:
-      return "text-base px-2 py-1";
-  }
-});
-
-const addCardFormSpacingClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "mt-1.5";
-    case 0:
-      return "mt-2";
-    case 1:
-      return "mt-3";
-    case 2:
-      return "mt-4";
-    default:
-      return "mt-2";
-  }
-});
-
-const addCardButtonSpacingClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "mt-1.5 py-0.5";
-    case 0:
-      return "mt-2 py-1";
-    case 1:
-      return "mt-3 py-1.5";
-    case 2:
-      return "mt-4 py-2";
-    default:
-      return "mt-2 py-1";
-  }
-});
-
-const addCardIconSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "size-4";
-    case 0:
-      return "size-6";
-    case 1:
-      return "size-8";
-    case 2:
-      return "size-10";
-    default:
-      return "size-6";
-  }
-});
-
-const addCardTextSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "text-sm";
-    case 0:
-      return "text-base";
-    case 1:
-      return "text-lg";
-    case 2:
-      return "text-xl";
-    default:
-      return "text-base";
-  }
-});
+/* Filtering */
 
 const fuzzyMatch = (input: string, str: string) => {
   const inputWords = input.toLowerCase().split(/\s+/);
@@ -587,7 +408,7 @@ const fuzzyMatch = (input: string, str: string) => {
 
 const filteredCards = computed(() => {
   if (props.cardSearchQuery == null || !/\S/.test(props.cardSearchQuery)) {
-    return cards.value;
+    return props.cardsList;
   }
 
   const searchQuery = props.cardSearchQuery.trim();
@@ -595,9 +416,9 @@ const filteredCards = computed(() => {
   // check for name: filter
   if (searchQuery.startsWith("name:")) {
     const nameQuery = searchQuery.substring(5).trim().toLowerCase();
-    if (!nameQuery) return cards.value;
+    if (!nameQuery) return props.cardsList;
 
-    return cards.value.filter((card) => {
+    return props.cardsList.filter((card) => {
       const cardName = card.name || "";
       return cardName.toLowerCase().includes(nameQuery);
     });
@@ -606,9 +427,9 @@ const filteredCards = computed(() => {
   // check for tag: filter
   if (searchQuery.startsWith("tag:")) {
     const tagQuery = searchQuery.substring(4).trim().toLowerCase();
-    if (!tagQuery) return cards.value;
+    if (!tagQuery) return props.cardsList;
 
-    return cards.value.filter((card) => {
+    return props.cardsList.filter((card) => {
       const cardTags = card.tags || [];
       return cardTags.some((tag) => tag.text.toLowerCase().includes(tagQuery));
     });
@@ -617,16 +438,16 @@ const filteredCards = computed(() => {
   // check for description: filter
   if (searchQuery.startsWith("description:")) {
     const descriptionQuery = searchQuery.substring(12).trim().toLowerCase();
-    if (!descriptionQuery) return cards.value;
+    if (!descriptionQuery) return props.cardsList;
 
-    return cards.value.filter((card) => {
+    return props.cardsList.filter((card) => {
       const cardDescription = card.description || "";
       return cardDescription.toLowerCase().includes(descriptionQuery);
     });
   }
 
   // default search (name or tags)
-  return cards.value.filter((card) => {
+  return props.cardsList.filter((card) => {
     const cardName = card.name;
     const cardTags = card.tags || [];
 
@@ -636,180 +457,73 @@ const filteredCards = computed(() => {
     );
   });
 });
-
-onBeforeUnmount(() => {
-  document.removeEventListener("keydown", keyDownListener);
-
-  emitter.off("enableColumnTitleEditing");
-  emitter.off("enableColumnCardAddMode");
-  emitter.off("resetColumnInputs");
-  emitter.off("columnDraggingOn");
-  emitter.off("columnDraggingOff");
-});
-
-const keyDownListener = (e: { key: string }) => {
-  if (e.key === "Escape") {
-    cardAddMode.value = false;
-    newCardName.value = "";
-    titleEditing.value = false;
-
-    emitter.emit("columnActionDone");
-  }
-};
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const onDrop = (dropResult: any) => {
-  cards.value = applyDrag(cards.value, dropResult);
-  emit("reorderCards", props.id, cards.value);
-};
-
-const getChildPayload = (index: number) => {
-  // if we have search query, re-calculate the index
-  if (props.cardSearchQuery) {
-    console.log("Filtering cards, using relative index");
-    return filteredCards.value[index];
-  }
-
-  return cards.value[index];
-};
-
-const enableDragging = () => {
-  draggingEnabled.value = true;
-  emit("enableDragging");
-};
-
-const disableDragging = () => {
-  draggingEnabled.value = false;
-  emit("disableDragging");
-};
-
-const enableTitleEditing = () => {
-  emit("setColumnEditIndex", props.colIndex, "title-edit");
-  disableDragging();
-
-  titleEditing.value = true;
-  titleNew.value = props.title;
-};
-
-const enableCardAddMode = (addToTopOfColumn?: boolean) => {
-  emit("setColumnEditIndex", props.colIndex, "card-add");
-  disableDragging();
-
-  newCardName.value = "";
-  cardAddMode.value = true;
-  cardAddModeAddToTopOfColumn.value = addToTopOfColumn || false;
-};
-
-const updateColumnTitle = () => {
-  enableDragging();
-
-  if (titleNew.value == null || !/\S/.test(titleNew.value)) {
-    titleNew.value = "";
-    titleEditing.value = false;
-    return;
-  }
-
-  emit("updateColumnTitle", props.id, titleNew.value);
-  titleNew.value = "";
-
-  titleEditing.value = false;
-};
-
-const updateCardTags = (cardId: string | undefined, tags: Array<Tag>) => {
-  emit("updateCardTags", props.id, cardId, tags);
-};
-
-const addCard = () => {
-  enableDragging();
-
-  if (newCardName.value == null || !/\S/.test(newCardName.value)) return;
-
-  const card: Card = {
-    id: generateUniqueID(),
-    name: newCardName.value,
-    description: "",
-    color: "",
-    tasks: [],
-    dueDate: null,
-    isDueDateCounterRelative: false,
-    isDueDateCompleted: false,
-    tags: [],
-  };
-
-  emit("addCard", props.id, card, cardAddModeAddToTopOfColumn.value);
-  if (!cardAddModeAddToTopOfColumn.value) {
-    // scroll to the new card only if adding to bottom
-    scrollCardIntoView();
-  }
-
-  newCardName.value = "";
-  cardAddMode.value = false;
-  cardAddModeAddToTopOfColumn.value = false;
-};
-
-const duplicateCard = (cardId: string | undefined) => {
-  emit("duplicateCard", props.id, cardId);
-};
-
-const scrollCardIntoView = () => {
-  // only get elements that are inside this column
-  if (!columnDOMElement.value) return;
-  const cards = columnDOMElement.value.getElementsByClassName("kanban-card");
-
-  if (!cards || cards.length === 0) return;
-
-  const lastCard = cards.item(cards.length - 1) as HTMLElement | null;
-  if (!lastCard) return;
-
-  lastCard.scrollIntoView({ behavior: "smooth" });
-};
-
-const removeCardWithConfirmation = (
-  cardId: string | undefined,
-  cardRef: Ref<HTMLDivElement | null>
-) => {
-  emit("removeCardWithConfirmation", props.id, cardId, cardRef);
-};
-
-const removeCard = (id: string | undefined) => {
-  emit("removeCard", props.id, id);
-};
-
-const setCardName = (cardId: string | undefined, name: string) => {
-  emit("setCardName", props.id, cardId, name);
-};
-
-const openEditCardModal = (el: Card) => {
-  disableDragging();
-
-  emit("openEditCardModal", props.id, el);
-};
-
-const getGhostParent = () => {
-  return document.getElementById("kanban-cols-container");
-};
 </script>
 
 <style scoped>
-.max-h-column {
-  max-height: calc(90vh - 100px);
+.kanban-column {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  padding: 8px;
+  border-radius: 14px;
+  background-color: var(--surface-column);
 }
 
-.stop-text-overflow {
-  /* These are technically the same, but use both */
-  overflow-wrap: break-word;
-  word-wrap: break-word;
+.column-cards {
+  flex: 0 1 auto;
+  /* Room for the outline of a card, which the scroll area would cut off */
+  margin: 6px -8px 0;
+  padding: 2px 8px 0;
+  overflow-y: auto;
+}
 
-  -ms-word-break: break-all;
-  /* This is the dangerous one in WebKit, as it breaks things wherever */
-  word-break: break-all;
-  /* Instead use this non-standard one: */
-  word-break: break-word;
+/* The drag library cuts off whatever sticks out, including the card outline */
+.column-cards.smooth-dnd-container.vertical > :deep(.smooth-dnd-draggable-wrapper) {
+  overflow: visible;
+}
 
-  /* Adds a hyphen where the word breaks, if supported (No Blink) */
-  -ms-hyphens: auto;
-  -moz-hyphens: auto;
-  -webkit-hyphens: auto;
-  hyphens: auto;
+.new-card {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 0.7em;
+  margin: 2px 0 4px;
+  padding: 0.78em 0.86em;
+  border-radius: 10px;
+  background-color: var(--surface-card);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.new-card textarea:focus-visible {
+  outline: none;
+}
+
+.new-card textarea::placeholder {
+  color: var(--text-dim);
+}
+
+.new-card.is-at-top {
+  order: 1;
+  margin: 8px 0 2px;
+}
+
+.new-card.is-at-top ~ *,
+.kanban-column:has(.is-at-top) .column-cards {
+  order: 2;
+}
+
+.add-card {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0.5em;
+  padding: 0.45em 0.6em;
+  border-radius: 9px;
+  color: var(--text-dim);
+  transition: background-color var(--motion-fast);
+}
+
+.add-card:hover {
+  background-color: var(--surface-hover);
 }
 </style>

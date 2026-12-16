@@ -77,7 +77,7 @@ test("the date picker works inside the card editor", async ({ page, pageErrors }
 test("deleting a board asks first and Enter confirms", async ({ page }) => {
   await page.goto("/kanban/reading");
   await page.locator("#kanban-cols-container").waitFor();
-  await page.locator(".absolute.top-4 button").last().click();
+  await page.getByRole("button", { name: "Board options" }).click();
   await page.getByRole("menuitem", { name: "Delete Board" }).click();
   await expect(page.getByRole("dialog")).toContainText("Reading List");
   await page.keyboard.press("Enter");

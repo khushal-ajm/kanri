@@ -33,15 +33,18 @@
       "deleteActionConfirmationText": "Are you sure you want to delete the board {boardName}? This action is irreversible."
     },
     "kanban": {
-      "changeBackground": "Change Background",
-      "editTags": "Edit Tags",
+      "changeBackground": "Change background",
+      "editTags": "Edit tags",
       "renameBoardAction": "Rename Board",
       "duplicateBoardAction": "Duplicate Board",
       "exportBoardAction": "Export Board",
-      "pinBoardAction": "Pin Board",
-      "unpinBoardAction": "Unpin Board",
-      "deleteBoardAction": "Delete Board",
-      "deleteBoardConfirmation": "Are you sure you want to delete the board '{boardName}'? This action is irreversible."
+      "pinBoardAction": "Pin to sidebar",
+      "unpinBoardAction": "Unpin from sidebar",
+      "deleteBoardAction": "Delete board",
+      "deleteBoardConfirmation": "Are you sure you want to delete the board '{boardName}'? This action is irreversible.",
+      "boardOptions": "Board options",
+      "zoom": "Zoom",
+      "addColumn": "Add column"
     },
     "settings": {
       "deleteAllDataConfirmationAction": "Delete Data",
@@ -158,24 +161,45 @@
         "addCard": "Add card",
         "addCardTop": "Add card to the top",
         "deleteColumnAction": "Delete column",
-        "deleteColumnConfirmation": "Are you sure you want to delete the column '{columnName}'? This action is irreversible.",
-        "addCardPlaceholder": "Enter a card name..."
+        "deleteColumnConfirmation": "Delete the column '{columnName}' and all its cards?",
+        "addCardPlaceholder": "Enter a card name...",
+        "name": "Column name",
+        "options": "{columnName} options",
+        "deletedColumn": "Deleted column “{columnName}”"
       },
       "card": {
         "deleteCardAction": "Delete card",
         "deleteCardConfirmation": "Are you sure you want to delete the card '{cardName}'? This action is irreversible.",
         "deleteAllColumnCardsAction": "Delete all cards",
-        "deleteAllColumnCardsConfirmation": "Are you sure you want to delete all the cards in column '{columnName}'? This action is irreversible.",
-        "deleteAllColumnCardsConfirmationTitle": "Delete all cards in this column"
+        "deleteAllColumnCardsConfirmation": "Delete all the cards in the column '{columnName}'?",
+        "deleteAllColumnCardsConfirmationTitle": "Delete all cards in this column",
+        "rename": "Rename card",
+        "more": "More card actions",
+        "divider": "Divider",
+        "hasDescription": "Has a description",
+        "overdue": "Overdue, {date}",
+        "currentPlace": "(current)",
+        "deletedCard": "Deleted “{cardName}”",
+        "deletedDivider": "Deleted the divider",
+        "deletedAllCards": "Deleted all cards in “{columnName}”"
       },
       "searchBar": {
-        "placeholder": "Search for cards..."
+        "placeholder": "Filter cards",
+        "clear": "Clear filter",
+        "filterBy": "Filter by",
+        "name": "Name",
+        "tag": "Tag",
+        "description": "Description"
       },
       "zoomAdjustment": {
         "reset": "Reset zoom level",
         "increaseLevel": "Increase zoom level",
         "decreaseLevel": "Decrease zoom level"
       }
+    },
+    "toast": {
+      "undo": "Undo",
+      "restoreFailed": "This could not be restored, because the board has changed."
     }
   },
   "modals": {

@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <div v-if="boardContent" class="relative">
+  <div v-if="boardContent" class="relative flex h-full flex-col overflow-hidden">
     <ModalCustomBackground
       v-if="bgImageLoaded"
       :open="showCustomBgModal"
@@ -79,15 +79,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @confirmAction="columnRemoveDialog.confirm(true)"
     />
     <ModalConfirmation
-      :open="removeCardModalVisible"
-      close-button-text="Cancel"
-      confirm-button-text="Delete"
-      description="Are you sure you want to delete this card? This action is irreverisble."
-      :title="$t('components.kanban.card.deleteCardAction') + '?'"
-      @closeModal="cardRemoveDialog.cancel()"
-      @confirmAction="cardRemoveDialog.confirm(true)"
-    />
-    <ModalConfirmation
       :open="removeAllColumnCardsModalVisible"
       :close-button-text="$t('general.cancelAction')"
       :confirm-button-text="$t('general.deleteAction')"
@@ -98,193 +89,124 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
     <div class="bg-custom pointer-events-none absolute inset-0" :style="cssVars" />
 
-    <div class="absolute top-4 z-50 ml-8 w-[calc(100%-4rem)]">
-      <h1
-        v-if="!boardTitleEditing"
-        class="mb-1 max-h-12 w-full overflow-hidden break-words rounded-md bg-transparent py-1 pr-8 text-4xl font-bold"
-        :class="[boardTitleColor]"
-        @click="enableBoardTitleEditing()"
-      >
-        {{ boardContent?.title }}
-      </h1>
-      <input
-        v-if="boardTitleEditing"
-        :value="boardContent.title"
-        v-focus
-        class="bg-elevation-2 border-accent text-no-overflow -ml-2 mb-1 mr-2 h-12 w-min rounded-sm border-2 border-dotted px-2 text-4xl font-bold outline-none"
-        maxlength="500"
-        type="text"
-        @blur="
-          boardTitleEditing = false;
-          board.renameBoard(($event.target as HTMLInputElement).value);
-        "
-        @keypress.enter="
-          boardTitleEditing = false;
-          board.renameBoard(($event.target as HTMLInputElement).value);
-        "
-      >
-
-      <div class="flex w-full flex-row justify-between gap-6 xl:gap-0">
-        <div class="flex flex-row gap-2">
-          <div class="flex flex-row gap-2">
-            <button
-              class="bg-elevation-1 bg-elevation-2-hover transition-button flex flex-row gap-1 rounded-md px-4 py-1"
-              @click="showCustomBgModal = true"
-            >
-              <PhotoIcon class="my-auto size-6" />
-              <span class="my-auto ml-0.5 hidden lg:block">
-                {{ $t("pages.kanban.changeBackground") }}
-              </span>
-            </button>
-          </div>
-          <div class="flex flex-row gap-2">
-            <button
-              class="bg-elevation-1 bg-elevation-2-hover transition-button flex flex-row gap-1 rounded-md px-4 py-1"
-              @click="editTagModalVisible = true"
-            >
-              <PhHashStraight class="my-auto size-6" />
-              <span class="my-auto ml-0.5 hidden lg:block">
-                {{ $t("pages.kanban.editTags") }}
-              </span>
-            </button>
-          </div>
-
-          <KanbanSearchBar v-model="searchQuery" />
-        </div>
-
-        <div class="flex flex-row items-center gap-4">
-          <KanbanZoomAdjustment />
-
-          <Dropdown align="end">
-            <template #trigger>
-              <button
-              class="bg-elevation-1 bg-elevation-2-hover transition-button h-full rounded-md p-2"
-              @click.prevent
-              >
-              <EllipsisHorizontalIcon class="size-6" />
-              </button>
-            </template>
-
-            <template #content>
-              <div class="flex flex-col">
-              <!-- Group 1: Board actions -->
-              <DropdownMenuItem
-                class="bg-elevation-2-hover flex w-full cursor-pointer items-center gap-2 rounded-md px-4 py-1.5 pr-6 text-left"
-                @click="renameBoardModal(boardContent?.id)"
-              >
-                <span class="text-dim-2"><PhPencil class="size-5" /></span>
-                <span>{{ $t("pages.kanban.renameBoardAction") }}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                class="bg-elevation-2-hover flex w-full cursor-pointer items-center gap-2 rounded-md px-4 py-1.5 pr-6 text-left"
-                @click="duplicateBoard"
-              >
-                <span class="text-dim-2"><PhCopy class="size-5" /></span>
-                <span>{{ $t("pages.kanban.duplicateBoardAction") }}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                class="bg-elevation-2-hover flex w-full cursor-pointer items-center gap-2 rounded-md px-4 py-1.5 pr-6 text-left"
-                @click="exportBoardToJson"
-              >
-                <span class="text-dim-2"><PhExport class="size-5" /></span>
-                <span>{{ $t("pages.kanban.exportBoardAction") }}</span>
-              </DropdownMenuItem>
-              <div class="border-elevation-3 my-1 border-t"/>
-              <!-- Group 2: Pin/unpin -->
-              <DropdownMenuItem
-                class="bg-elevation-2-hover flex w-full cursor-pointer items-center gap-2 rounded-md px-4 py-1.5 pr-6 text-left"
-                @click="toggleBoardPin"
-              >
-                <span class="text-dim-2">
-                  <PhPushPin class="size-5" />
-                </span>
-
-                <span v-if="board.isPinned.value">{{ $t("pages.kanban.unpinBoardAction") }}</span>
-                <span v-else>{{ $t("pages.kanban.pinBoardAction") }}</span>
-              </DropdownMenuItem>
-              <div class="border-elevation-3 my-1 border-t"/>
-              <!-- Group 3: Danger zone -->
-              <DropdownMenuItem
-                class="bg-elevation-2-hover flex w-full cursor-pointer items-center gap-2 rounded-md px-4 py-1.5 pr-6 text-left text-red-500"
-                @click="deleteBoardModal(boardContent?.id)"
-              >
-                <span>
-                  <PhTrash class="size-5" />
-                </span>
-                <span>{{ $t("pages.kanban.deleteBoardAction") }}</span>
-              </DropdownMenuItem>
-              </div>
-            </template>
-          </Dropdown>
-        </div>
+    <header class="relative z-10 flex h-16 shrink-0 items-center gap-2.5 px-6">
+      <div class="min-w-0 flex-1">
+        <input
+          v-if="boardTitleEditing"
+          v-model="newBoardTitle"
+          v-focus
+          class="field board-title-field h-10 w-full max-w-xl px-2 text-[21px] font-semibold"
+          :aria-label="$t('modals.newBoard.name')"
+          maxlength="500"
+          type="text"
+          @blur="saveBoardTitle"
+          @keydown.enter="saveBoardTitle"
+          @keydown.esc="boardTitleEditing = false"
+        >
+        <h1 v-else class="truncate text-[21px] font-semibold tracking-tight" :class="boardTitleColor">
+          <button
+            type="button"
+            class="max-w-full truncate rounded-md align-bottom"
+            :title="$t('modals.renameBoard.title')"
+            @click="startBoardTitleEditing"
+          >
+            {{ boardContent.title }}
+          </button>
+        </h1>
       </div>
-    </div>
+
+      <KanbanSearchBar v-model="searchQuery" />
+
+      <Dropdown align="end">
+        <template #trigger>
+          <button type="button" class="board-options" :aria-label="$t('pages.kanban.boardOptions')">
+            <PhDotsThree weight="bold" class="size-5" />
+          </button>
+        </template>
+
+        <template #content>
+          <DropdownMenuItem class="menu-item min-w-60" @select="renameBoardModal(boardContent?.id)">
+            <PhPencilSimple />{{ $t("general.renameAction") }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="menu-item" @select="editTagModalVisible = true">
+            <PhTag />{{ $t("pages.kanban.editTags") }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="menu-item" @select="showCustomBgModal = true">
+            <PhImage />{{ $t("pages.kanban.changeBackground") }}
+          </DropdownMenuItem>
+          <KanbanZoomMenuRow />
+          <div class="menu-separator" />
+          <DropdownMenuItem class="menu-item" @select="toggleBoardPin">
+            <PhPushPin />
+            {{ board.isPinned.value ? $t("pages.kanban.unpinBoardAction") : $t("pages.kanban.pinBoardAction") }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="menu-item" @select="duplicateBoard">
+            <PhCopy />{{ $t("general.duplicateAction") }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="menu-item" @select="exportBoardToJson">
+            <PhExport />{{ $t("general.exportAction") }}
+          </DropdownMenuItem>
+          <div class="menu-separator" />
+          <DropdownMenuItem class="menu-item is-danger" @select="deleteBoardModal(boardContent?.id)">
+            <PhTrash />{{ $t("pages.kanban.deleteBoardAction") }}
+          </DropdownMenuItem>
+        </template>
+      </Dropdown>
+    </header>
 
     <div
       id="kanban-cols-container"
       v-dragscroll:nochilddrag
-      class="custom-scrollbar-horizontal flex max-h-screen flex-col overflow-y-hidden"
+      class="custom-scrollbar-horizontal relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
     >
-    <div class="pointer-events-none h-full w-max min-w-full pt-28">
-        <div class="pointer-events-auto z-50 pl-8">
-          <div class="pt-4">
-            <Container
-              non-drag-area-selector="nodrag"
-              orientation="horizontal"
-              class="flex-row gap-2"
-              drag-handle-selector=".dragging-handle"
-              group-name="columns"
-              :get-ghost-parent="getGhostParent"
-              :get-child-payload="(index: number) => boardContent?.columns[index]"
-              @drop="onDrop"
-            >
-              <Draggable
-                v-for="(column, index) in boardContent?.columns"
-                :key="column.id"
-              >
-                <KanbanColumn
-                  :id="column.id"
-                  :cards-list="column.cards"
-                  :class="
-                    draggingEnabled ? 'dragging-handle' : 'nomoredragging'
-                  "
-                  :col-index="index"
-                  :title="column.title"
-                  :zoom-level="columnZoomLevel"
-                  :add-to-top-button-shown="addToTopOfColumnButtonEnabled"
-                  :card-count-display-enabled="displayColumnCardCountEnabled"
-                  :card-search-query="searchQuery"
-                  @disableDragging="draggingEnabled = false"
-                  @enableDragging="draggingEnabled = true"
-                  @openEditCardModal="openEditCardModal"
-                  @addCard="board.createCard"
-                  @removeCard="board.deleteCard"
-                  @removeCardWithConfirmation="removeCardWithConfirmation"
-                  @removeAllColumnCards="removeAllColumnCards"
-                  @removeColumn="openColumnRemoveDialog(column.id)"
-                  @removeColumnNoConfirmation="board.removeColumn"
-                  @setColumnEditIndex="setColumnEditIndex"
-                  @updateCardTags="board.setCardTags"
-                  @updateColumnTitle="board.setColumnTitle"
-                  @setCardName="board.setCardName"
-                  @duplicateCard="board.duplicateCard"
-                  @reorderCards="board.reorderCards"
-                />
-              </Draggable>
-              <div class="pr-8">
-                <div
-                  class="nodrag bg-elevation-1 bg-elevation-2-hover mr-8 flex h-min cursor-pointer flex-row items-center gap-2 rounded-md p-2"
-                  @click="board.addColumn()"
-                >
-                  <PlusIcon class="text-accent size-6" />
-                  <span :class="boardContent?.columns.length === 0 ? '' : 'hidden'"
-                    >Add Column</span
-                  >
-                </div>
-              </div>
-            </Container>
-          </div>
-        </div>
+      <div class="pointer-events-none h-full w-max min-w-full px-6 pb-5 pt-1">
+        <Container
+          non-drag-area-selector=".no-drag"
+          orientation="horizontal"
+          class="columns"
+          drag-handle-selector=".dragging-handle"
+          group-name="columns"
+          :get-ghost-parent="getGhostParent"
+          :get-child-payload="(index: number) => boardContent?.columns[index]"
+          @drop="onDrop"
+        >
+          <Draggable v-for="(column, index) in boardContent.columns" :key="column.id">
+            <KanbanColumn
+              :id="column.id"
+              :cards-list="column.cards"
+              class="pointer-events-auto"
+              :class="draggingEnabled ? 'dragging-handle' : 'nomoredragging'"
+              :col-index="index"
+              :title="column.title"
+              :zoom-level="columnZoomLevel"
+              :add-to-top-button-shown="addToTopOfColumnButtonEnabled"
+              :card-count-display-enabled="displayColumnCardCountEnabled"
+              :card-search-query="searchQuery"
+              @disableDragging="draggingEnabled = false"
+              @enableDragging="draggingEnabled = true"
+              @openEditCardModal="openEditCardModal"
+              @addCard="board.createCard"
+              @removeCard="removeCard"
+              @removeAllColumnCards="removeAllColumnCards"
+              @removeColumn="removeColumn"
+              @setColumnEditIndex="setColumnEditIndex"
+              @updateColumnTitle="board.setColumnTitle"
+              @setCardName="board.setCardName"
+              @duplicateCard="board.duplicateCard"
+              @reorderCards="board.reorderCards"
+            />
+          </Draggable>
+          <button
+            type="button"
+            class="add-column no-drag pointer-events-auto"
+            :aria-label="$t('pages.kanban.addColumn')"
+            :title="$t('pages.kanban.addColumn')"
+            @click="board.addColumn()"
+          >
+            <PhPlus class="size-[18px]" />
+            <span v-if="boardContent.columns.length === 0">{{ $t("pages.kanban.addColumn") }}</span>
+          </button>
+        </Container>
       </div>
     </div>
   </div>
@@ -292,15 +214,22 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
-import type { Card, Column } from "@/types/kanban-types";
-import type { Ref } from "vue";
-
+import type { Card } from "@/types/kanban-types";
 import { applyDrag } from "@/utils/drag-n-drop";
 import emitter from "@/utils/emitter";
 
-import { PhotoIcon } from "@heroicons/vue/24/outline";
-import { EllipsisHorizontalIcon, PlusIcon } from "@heroicons/vue/24/solid";
-import { PhHashStraight, PhTrash, PhCopy, PhPencil, PhExport, PhPushPin } from "@phosphor-icons/vue";
+import {
+  PhCopy,
+  PhDotsThree,
+  PhExport,
+  PhImage,
+  PhPencilSimple,
+  PhPlus,
+  PhPushPin,
+  PhTag,
+  PhTrash,
+} from "@phosphor-icons/vue";
+import { DropdownMenuItem } from "radix-vue";
 
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
@@ -343,7 +272,6 @@ const currentlyActiveCardInfo: {
 } = reactive({ card: null, columnId: "" });
 
 const removeColumnModalVisible = ref(false);
-const removeCardModalVisible = ref(false);
 const removeAllColumnCardsModalVisible = ref(false);
 const deleteBoardModalVisible = ref(false);
 const renameBoardModalVisible = ref(false);
@@ -351,7 +279,6 @@ const renameBoardModalVisible = ref(false);
 const editTagModalVisible = ref(false);
 
 const columnRemoveDialog = useConfirmDialog(removeColumnModalVisible);
-const cardRemoveDialog = useConfirmDialog(removeCardModalVisible);
 const allColumnCardsRemoveDialog = useConfirmDialog(removeAllColumnCardsModalVisible);
 
 const board = useBoard(computed(() => route.params.id as string));
@@ -388,10 +315,7 @@ onMounted(async () => {
   columnEditIndex.value =
     boardContent.value.columns.length !== 0 ? boardContent.value.columns.length - 1 : -1;
 
-  emitter.on("columnActionDone", () => {
-    columnCardAddMode.value = false;
-    columnTitleEditing.value = false;
-  });
+  emitter.on("columnActionDone", onColumnActionDone);
 });
 
 /**
@@ -401,8 +325,13 @@ onMounted(async () => {
 onBeforeUnmount(async () => {
   document.removeEventListener("keydown", keyDownListener);
 
-  emitter.off("columnActionDone");
+  emitter.off("columnActionDone", onColumnActionDone);
 });
+
+const onColumnActionDone = () => {
+  columnCardAddMode.value = false;
+  columnTitleEditing.value = false;
+};
 
 enum shortcutKeys {
   "ArrowLeft",
@@ -517,7 +446,7 @@ const keyDownListener = (e: KeyboardEvent) => {
       boardContent.value.columns.length !== 0 ? boardContent.value.columns.length - 1 : -1;
     const lastColumnID = boardContent.value.columns[columnEditIndex.value].id;
 
-    openColumnRemoveDialog(lastColumnID);
+    removeColumn(lastColumnID);
     return;
   }
 
@@ -578,90 +507,77 @@ const closeEditCardModal = () => {
   emitter.emit("columnDraggingOn");
 };
 
-const removeCardWithConfirmation = async (
-  columnId: string,
-  cardId: string | undefined,
-  cardRef: Ref<HTMLElement | null>
-) => {
-  const cards = boardContent.value?.columns.filter((obj: Column) => {
-    return obj.id === columnId;
-  })[0].cards;
+/**
+ * Deleting. Everything here can be undone until the message goes away.
+ */
 
-  const cardIndex = cards.findIndex((c) => c.id === cardId);
-  if (cardIndex === -1) {
-    return;
-  }
+const { show: showMessage } = useToast();
 
-  const card = cards[cardIndex];
-
-  emitter.emit("openModalWithCustomDescription", {
-    description: t("components.kanban.card.deleteCardConfirmation", {
-      cardName: card.name,
-    }),
+// The board ID is fixed at deletion, so Undo still works after opening another board
+const offerUndo = (message: string, restore: () => boolean) => {
+  showMessage(message, {
+    label: t("components.toast.undo"),
+    run: () => {
+      if (!restore()) showMessage(t("components.toast.restoreFailed"));
+    },
   });
-
-  const { isCanceled } = await cardRemoveDialog.reveal();
-  if (!isCanceled) {
-    if (!cardRef.value) return;
-
-    const oldClasses = cardRef.value.classList.value;
-    cardRef.value.classList.value = oldClasses + " card-hidden";
-
-    setTimeout(() => {
-      board.deleteCard(columnId, cardId);
-
-      if (!cardRef.value) return;
-      cardRef.value.classList.value = oldClasses;
-    }, 250);
-  }
-
-  draggingEnabled.value = true;
-  emitter.emit("columnDraggingOn");
 };
 
-const removeAllColumnCards = async (
-    columnID: string
-) => {
-  const column = boardContent.value?.columns.filter((obj: Column) => {
-    return obj.id === columnID;
-  })[0];
-  
+const removeCard = (columnId: string, cardId: string | undefined) => {
+  const boardId = boardContent.value.id;
+  const removed = board.deleteCard(columnId, cardId);
+  if (!removed[0]) return;
+
+  const { name } = removed[0].card;
+  offerUndo(
+    name === "---"
+      ? t("components.kanban.card.deletedDivider")
+      : t("components.kanban.card.deletedCard", { cardName: name }),
+    () => boardsStore.restoreCards(boardId, columnId, removed)
+  );
+};
+
+const removeAllColumnCards = async (columnId: string) => {
+  const boardId = boardContent.value.id;
+  const column = boardContent.value.columns.find((c) => c.id === columnId);
+  if (!column) return;
+
   emitter.emit("openModalWithCustomDescription", {
     description: t("components.kanban.card.deleteAllColumnCardsConfirmation", {
       columnName: column.title,
     }),
   });
-  
+
   const { isCanceled } = await allColumnCardsRemoveDialog.reveal();
-  if (!isCanceled) {
-    setTimeout(() => {
-      board.deleteAllColumnCards(columnID);
-    }, 250);
-  }
-}
+  if (isCanceled) return;
 
-/**
- * Utility methods for creating, deleting and updating columns
- * Also includes methods to open modals which are used
- */
+  const removed = board.deleteAllColumnCards(columnId);
+  offerUndo(t("components.kanban.card.deletedAllCards", { columnName: column.title }), () =>
+    boardsStore.restoreCards(boardId, columnId, removed)
+  );
+};
 
-const openColumnRemoveDialog = async (columnID: string) => {
-  const column = boardContent.value.columns.filter((obj: Column) => {
-    return obj.id === columnID;
-  })[0];
-  emitter.emit("openModalWithCustomDescription", {
-    description: t("components.kanban.column.deleteColumnConfirmation", {
-      columnName: column.title,
-    }),
-  });
+const removeColumn = async (columnId: string) => {
+  const boardId = boardContent.value.id;
+  const column = boardContent.value.columns.find((c) => c.id === columnId);
+  if (!column) return;
 
-  const { isCanceled } = await columnRemoveDialog.reveal();
-  if (!isCanceled) {
-    board.removeColumn(columnID);
+  if (column.cards.length > 0) {
+    emitter.emit("openModalWithCustomDescription", {
+      description: t("components.kanban.column.deleteColumnConfirmation", {
+        columnName: column.title,
+      }),
+    });
+
+    const { isCanceled } = await columnRemoveDialog.reveal();
+    if (isCanceled) return;
   }
 
-  draggingEnabled.value = true;
-  emitter.emit("columnDraggingOn");
+  const removed = board.removeColumn(columnId);
+  if (!removed) return;
+  offerUndo(t("components.kanban.column.deletedColumn", { columnName: column.title }), () =>
+    boardsStore.restoreColumn(boardId, removed)
+  );
 };
 
 /**
@@ -737,8 +653,17 @@ const deleteBoard = async (boardId: string | undefined) => {
   router.push("/");
 };
 
-const enableBoardTitleEditing = () => {
+const newBoardTitle = ref("");
+
+const startBoardTitleEditing = () => {
+  newBoardTitle.value = boardContent.value.title;
   boardTitleEditing.value = true;
+};
+
+const saveBoardTitle = () => {
+  if (!boardTitleEditing.value) return;
+  boardTitleEditing.value = false;
+  if (/\S/.test(newBoardTitle.value)) board.renameBoard(newBoardTitle.value);
 };
 
 const toggleBoardPin = () => {
@@ -751,21 +676,60 @@ const getGhostParent = () => {
 </script>
 
 <style scoped>
-.smooth-dnd-container.horizontal {
+/* The drag library lays columns out as a table, which ignores the height limit */
+.columns.smooth-dnd-container.horizontal {
   display: flex;
   z-index: 1;
+  align-items: flex-start;
+  gap: 12px;
+  height: 100%;
 }
 
-#kanban-cols-container {
-  height: 100vh;
+.columns.smooth-dnd-container.horizontal > :deep(.smooth-dnd-draggable-wrapper) {
+  display: block;
+  flex-shrink: 0;
+  height: 100%;
+}
+
+.add-column {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 12px;
+  background-color: var(--surface-column);
+  color: var(--text-dim);
+  transition: background-color var(--motion-fast);
+}
+
+.add-column:hover {
+  background-color: var(--surface-hover);
+}
+
+.board-options {
+  display: grid;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background-color: var(--bg-primary);
+  color: var(--text-mid);
+  place-items: center;
+}
+
+.board-options:hover,
+.board-options[data-state="open"] {
+  background-color: var(--surface-hover);
+  color: var(--text);
 }
 
 .bg-custom {
-  filter:
-    blur(var(--blur-intensity))
-    brightness(var(--bg-brightness));
-    
-    transition: filter 0.5s cubic-bezier(0.17, 0.67, 0.83, 0.67);
+  filter: blur(var(--blur-intensity)) brightness(var(--bg-brightness));
+  transition: filter 0.5s cubic-bezier(0.17, 0.67, 0.83, 0.67);
   background-image: var(--bg-custom-image);
   background-repeat: no-repeat;
   background-size: cover;

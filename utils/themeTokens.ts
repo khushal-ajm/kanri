@@ -148,6 +148,14 @@ export const tokensToCssVars = (t: ThemeTokens): Record<string, string> => ({
   "--accent-ink": t.accentInk,
   "--on-accent": t.onAccent,
   "--danger": t.danger,
+  // Menus sit on the card colour, where the hover colour would be hard to see
+  "--menu-hover": mixHex(t.text, t.card, 0.08),
+  "--shadow-card": isLightColor(t.background)
+    ? "0 1px 2px rgb(27 27 35 / 9%)"
+    : "0 1px 2px rgb(0 0 0 / 35%)",
+  "--shadow-popup": isLightColor(t.background)
+    ? "0 16px 44px rgb(27 27 35 / 20%), 0 2px 6px rgb(27 27 35 / 8%)"
+    : "0 16px 44px rgb(0 0 0 / 55%)",
 
   // Names used by classes that later phases replace
   "--accent-darker": t.accentHover,

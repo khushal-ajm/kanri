@@ -19,145 +19,103 @@ limitations under the License.
   <ContextMenuRoot>
     <ContextMenuTrigger as-child>
       <div
-        ref="cardRef"
-        :class="[
-          name === '---' ? 'separator-card' : zoomClass,
-          cardBackgroundColor.startsWith('#') ? '' : cardBackgroundColor,
-          cardTextColor,
-        ]"
-        :style="[
-          cardBackgroundColor.startsWith('#')
-            ? { 'background-color': cardBackgroundColor }
-            : {},
-        ]"
-        class="kanban-card border-elevation-3 flex min-h-[30px] w-full cursor-pointer flex-col items-start gap-1 rounded-[3px] border p-3"
-        @click.self="$emit('openEditCardModal', card)"
+        ref="cardElement"
+        class="kanban-card"
+        :class="isDivider ? 'is-divider' : 'is-card'"
+        :style="cardStyle"
+        :aria-label="isDivider ? $t('components.kanban.card.divider') : card.name"
+        role="group"
+        tabindex="0"
+        @click="open"
+        @keydown.enter.self.prevent="open"
       >
-        <div
-          :class="{ 'pb-1': cardHasNoExtraProperties }"
-          class="flex w-full flex-row items-start justify-between"
-        >
-          <p class="text-no-overflow mr-2 w-full min-w-[28px]">
-            <ClickCounter
-              v-if="!cardNameEditMode"
-              @double-click="enableCardEditMode"
-              @single-click="$emit('openEditCardModal', card)"
-            >
-              <hr v-if="name === '---'" class="mt-0.5" />
-              <p v-else ref="cardNameText">
-                {{ name }}
-              </p>
-            </ClickCounter>
-            <textarea
-              v-else
-              ref="cardNameInput"
-              v-model="name"
-              v-focus
-              v-resizable
-              class="bg-elevation-3 text-normal m-0 size-full resize-none rounded-sm p-0 focus:outline-none"
-              maxlength="1000"
-              type="text"
-              @blur="updateCardName"
-              @keypress.enter="updateCardName"
-            />
-          </p>
+        <textarea
+          v-if="isRenaming"
+          ref="nameInput"
+          v-model="newName"
+          v-focus
+          class="no-drag w-full resize-none overflow-hidden bg-transparent font-medium outline-none"
+          :aria-label="$t('components.kanban.card.rename')"
+          :spellcheck="!settings.disableSpellcheck"
+          maxlength="1000"
+          rows="1"
+          @click.stop
+          @blur="saveName"
+          @keydown.enter.prevent="saveName"
+          @keydown.esc.stop="stopRenaming"
+        />
+        <hr v-else-if="isDivider" class="w-full">
+        <p v-else class="card-name">{{ card.name }}</p>
 
-          <ClickCounter
-            v-if="name !== '---'"
-            class="cursor-pointer"
-            @double-click="deleteCardWithAnimation(card.id)"
-            @single-click="deleteCardWithConfirmation(card.id)"
-          >
-            <XMarkIcon
-              class="text-accent-hover mt-[4px] size-4"
-              :class="[cardTextColor, iconSizeClass]"
-            />
-          </ClickCounter>
+        <div v-if="card.tags?.length" class="flex w-full flex-wrap gap-[0.35em]">
+          <KanbanTagDisplay v-for="tag in card.tags" :key="tag.id" :tag="tag" :surface="colors.background" />
         </div>
 
-        <div
-          v-if="cardTags && cardTags?.length > 0"
-          class="-ml-0.5 -mt-0.5 mb-1 flex flex-row flex-wrap items-center gap-1"
-          @click="$emit('openEditCardModal', card)"
-        >
-          <div v-for="tag in cardTags" :key="tag.id">
-            <KanbanTagDisplay :tag="tag" :zoom-level="zoomLevel" />
-          </div>
-        </div>
-
-        <div
-          class="flex flex-row flex-wrap items-center gap-2"
-          @click="$emit('openEditCardModal', card)"
-        >
+        <div v-if="hasDetails" class="card-details">
           <PhTextAlignLeft
-            v-if="!isDescriptionEmpty"
-            :class="[cardTextColorDim, iconSizeClass]"
+            v-if="hasDescription"
+            class="size-[1.2em]"
+            role="img"
+            :aria-label="$t('components.kanban.card.hasDescription')"
           />
 
-          <div
-            v-if="tasks && taskCompletionStatus !== '0/0'"
-            :class="{
-              'bg-accent text-buttons rounded-sm px-1': allTasksCompleted,
-            }"
-            class="flex flex-row items-center gap-1"
-          >
-            <PhChecks
-              v-if="allTasksCompleted"
-              class="text-buttons"
-              :class="iconSizeClass"
-            />
-            <PhListChecks v-else :class="[cardTextColorDim, iconSizeClass]" />
-            <span
-              :class="[
-                allTasksCompleted ? 'text-buttons' : cardTextColorDim,
-                taskTextClass,
-              ]"
-              >{{ taskCompletionStatus }}</span
-            >
-          </div>
+          <span v-if="taskCount > 0" class="card-detail">
+            <PhCheck v-if="finishedCount === taskCount" weight="bold" class="size-[1.15em]" />
+            <svg v-else aria-hidden="true" class="size-[1.15em]" viewBox="0 0 16 16" fill="none" stroke-width="2.4">
+              <circle cx="8" cy="8" r="6" stroke="currentColor" opacity="0.3" />
+              <circle
+                v-if="finishedCount > 0"
+                cx="8"
+                cy="8"
+                r="6"
+                class="stroke-accent-ink"
+                pathLength="100"
+                :stroke-dasharray="`${(finishedCount / taskCount) * 100} 100`"
+                transform="rotate(-90 8 8)"
+              />
+            </svg>
+            {{ finishedCount }}/{{ taskCount }}
+          </span>
 
-          <div
-            v-if="dueDate"
-            class="flex flex-row items-center gap-1"
-            :class="{
-              'text-buttons rounded-sm bg-accent px-1': isDueDateCompleted,
-              'text-buttons rounded-sm bg-red-600 px-1': dueDateOverdue && !isDueDateCompleted,
-            }"
+          <span v-if="card.dueDate" class="card-detail" :class="{ 'is-overdue': overdue }">
+            <PhCheck v-if="card.isDueDateCompleted" weight="bold" class="size-[1.15em]" />
+            <PhClock v-else class="size-[1.15em]" />
+            {{ overdue ? $t("components.kanban.card.overdue", { date: dueDateText }) : dueDateText }}
+          </span>
+        </div>
+
+        <div v-if="!isDivider && !isRenaming" class="card-actions no-drag" @click.stop>
+          <button
+            type="button"
+            :aria-label="$t('components.kanban.card.rename')"
+            :title="$t('components.kanban.card.rename')"
+            @click="startRenaming"
           >
-            <PhCheckCircle
-              v-if="isDueDateCompleted"
-              class="text-buttons"
-              :class="iconSizeClass"
-            />
-            <PhClock v-else :class="iconSizeClass" />
-            <span :class="taskTextClass">{{ getFormattedDueDate }}</span>
-          </div>
+            <PhPencilSimple class="size-4" />
+          </button>
+          <button
+            type="button"
+            :aria-label="$t('components.kanban.card.more')"
+            :title="$t('components.kanban.card.more')"
+            @click="openMenu"
+          >
+            <PhDotsThree weight="bold" class="size-[18px]" />
+          </button>
         </div>
       </div>
     </ContextMenuTrigger>
     <ContextMenuPortal to=".default-layout">
-      <ContextMenuContent :class="contextMenuClass">
-        <ContextMenuItem
-          value="Edit Name"
-          class="bg-elevation-2-hover flex w-full cursor-pointer flex-row items-center rounded-md px-4 py-1.5"
-          @click="enableCardEditMode()"
-        >
-          {{ $t("general.editNameAction") }}
+      <ContextMenuContent :class="contextMenuClass" @close-auto-focus="keepRenameFocus">
+        <ContextMenuItem v-if="!isDivider" class="menu-item" @select="startRenaming">
+          <PhPencilSimple />{{ $t("general.renameAction") }}
         </ContextMenuItem>
         <KanbanMoveTo :card="card" />
-        <ContextMenuItem
-          value="Duplicate"
-          class="bg-elevation-2-hover flex w-full cursor-pointer flex-row items-center rounded-md px-4 py-1.5"
-          @click="$emit('duplicateCard', card.id)"
-        >
-          {{ $t("general.duplicateAction") }}
+        <ContextMenuItem class="menu-item" @select="$emit('duplicateCard', card.id)">
+          <PhCopy />{{ $t("general.duplicateAction") }}
         </ContextMenuItem>
-        <ContextMenuItem
-          value="Delete"
-          class="bg-elevation-2-hover flex w-full cursor-pointer flex-row items-center rounded-md px-4 py-1.5"
-          @click="deleteCardWithConfirmation(card.id)"
-        >
-          {{ $t("general.deleteAction") }}
+        <div class="menu-separator" />
+        <ContextMenuItem class="menu-item is-danger" @select="$emit('removeCard', card.id)">
+          <PhTrash />{{ $t("general.deleteAction") }}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenuPortal>
@@ -165,18 +123,18 @@ limitations under the License.
 </template>
 
 <script setup lang="ts">
-import type { Card, Tag } from "@/types/kanban-types";
-
-import { getContrast } from "~/utils/colorUtils";
-import { XMarkIcon } from "@heroicons/vue/24/solid";
+import type { Card } from "@/types/kanban-types";
+import { formatCountdown, formatDueDate, isOverdue } from "@/utils/dueDate";
+import { cardColors } from "@/utils/tint";
 import {
-  PhCheckCircle,
-  PhChecks,
+  PhCheck,
   PhClock,
-  PhListChecks,
+  PhCopy,
+  PhDotsThree,
+  PhPencilSimple,
   PhTextAlignLeft,
+  PhTrash,
 } from "@phosphor-icons/vue";
-
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -187,7 +145,6 @@ import {
 
 const props = defineProps<{
   card: Card;
-  zoomLevel: number;
 }>();
 
 const emit = defineEmits<{
@@ -195,334 +152,193 @@ const emit = defineEmits<{
   (e: "enableDragging"): void;
   (e: "openEditCardModal", card: Card): void;
   (e: "removeCard", id: string | undefined): void;
-  (
-    e: "removeCardWithConfirmation",
-    cardId: string | undefined,
-    cardRef: Ref<HTMLDivElement | null>
-  ): void;
   (e: "setCardName", cardId: string | undefined, name: string): void;
-  (e: "updateCardTags", cardId: string | undefined, tags: Array<Tag>): void;
   (e: "duplicateCard", cardId: string | undefined): void;
 }>();
 
 const { locale } = useI18n();
+const settings = useSettingsStore();
+const tokens = useThemeTokens();
+const { contextMenuClass } = useContextMenuClasses();
 
-const globalSettingsStore = useSettingsStore();
+const cardElement = ref<HTMLElement | null>(null);
 
-const cardRef: Ref<HTMLDivElement | null> = ref(null);
+const isDivider = computed(() => props.card.name === "---");
 
-const name = ref(props.card.name);
-const description = ref(props.card.description);
-const tasks = ref(props.card.tasks);
-const dueDate = ref(props.card.dueDate);
-const isDueDateRelative = ref(props.card.isDueDateCounterRelative);
-const isDueDateCompleted = ref(props.card.isDueDateCompleted ?? false);
-const cardTags = ref(props.card.tags);
+const colors = computed(() => cardColors(props.card.color, tokens.value));
+const cardStyle = computed(() => ({
+  "--card-background": isDivider.value ? "transparent" : colors.value.background,
+  "--card-details": colors.value.textMid,
+  color: colors.value.text,
+}));
 
-const cardNameEditMode = ref(false);
-const cardNameInput: Ref<HTMLTextAreaElement | null> = ref(null);
-const cardNameText: Ref<HTMLParagraphElement | null> = ref(null);
-
-watch(
-  props,
-  (_, newData) => {
-    name.value = newData.card.name;
-    description.value = newData.card.description;
-    tasks.value = newData.card.tasks;
-    dueDate.value = newData.card.dueDate;
-    isDueDateRelative.value = newData.card.isDueDateCounterRelative;
-    cardTags.value = newData.card.tags;
-    isDueDateCompleted.value = newData.card.isDueDateCompleted ?? false;
-  },
-  { deep: true }
+const hasDescription = computed(() =>
+  /\S/.test((props.card.description ?? "").replace(/<\/?p[^>]*>|<br[^>]*>/g, ""))
 );
 
-const cardHasNoExtraProperties = computed(() => {
-  return (
-    (!tasks.value || tasks.value.length === 0) &&
-    isDescriptionEmpty &&
-    !dueDate.value &&
-    (props.card.tags || []).length === 0 &&
-    !props.card.name.startsWith("---")
+const taskCount = computed(() => props.card.tasks?.length ?? 0);
+const finishedCount = computed(() => props.card.tasks?.filter((task) => task.finished).length ?? 0);
+
+// Keeps "in 5 minutes" and overdue dates right while the board stays open
+const now = useNow({ interval: 60_000 });
+const overdue = computed(
+  () => !!props.card.dueDate && !props.card.isDueDateCompleted && isOverdue(props.card.dueDate, now.value)
+);
+const dueDateText = computed(() => {
+  if (!props.card.dueDate) return "";
+  const format = props.card.isDueDateCounterRelative ? formatCountdown : formatDueDate;
+  return format(props.card.dueDate, locale.value, now.value);
+});
+
+const hasDetails = computed(
+  () => !isDivider.value && (hasDescription.value || taskCount.value > 0 || !!props.card.dueDate)
+);
+
+const open = () => {
+  if (!isRenaming.value && !isDivider.value) emit("openEditCardModal", props.card);
+};
+
+// Opens the right-click menu, so both ways lead to the same one
+const openMenu = (event: MouseEvent) => {
+  const { left, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  cardElement.value?.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: left, clientY: bottom + 4 })
   );
-});
-
-const isDescriptionEmpty = computed(() => {
-  if (!description.value) return true;
-  if (description.value == "<p></p>" || !/\S/.test(description.value))
-    return true;
-
-  return false;
-});
-
-const taskCompletionStatus = computed(() => {
-  if (!tasks.value) return "0/0";
-
-  const totalTasks = tasks.value.length;
-  const completedTasks = tasks.value.filter((task) => task.finished).length;
-
-  return `${completedTasks}/${totalTasks}`;
-});
-
-const allTasksCompleted = computed(() => {
-  if (!tasks.value) return false;
-
-  const totalTasks = tasks.value.length;
-  const completedTasks = tasks.value.filter((task) => task.finished).length;
-
-  if (totalTasks === completedTasks) return true;
-
-  return false; //default return
-});
-
-// New computed properties for scaling elements
-const zoomClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "zoom-down text-sm";
-    case 0:
-      return "zoom-normal";
-    case 1:
-      return "zoom-up text-xl";
-    case 2:
-      return "zoom-up-2x text-2xl";
-    default:
-      return "zoom-normal";
-  }
-});
-
-const iconSizeClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "size-3";
-    case 0:
-      return "size-4";
-    case 1:
-      return "size-5";
-    case 2:
-      return "size-8";
-    default:
-      return "size-4";
-  }
-});
-
-const taskTextClass = computed(() => {
-  switch (props.zoomLevel) {
-    case -1:
-      return "text-xs";
-    case 0:
-      return "text-sm";
-    case 1:
-      return "text-base";
-    case 2:
-      return "text-lg";
-    default:
-      return "text-sm";
-  }
-});
-
-const cardBackgroundColor = computed(() => {
-  if (!props.card.color) return "bg-elevation-2";
-
-  return props.card.color;
-});
-
-const cardTextColor = computed(() => {
-  if (cardBackgroundColor.value === "bg-elevation-2") return "text-normal";
-
-  if (cardBackgroundColor.value.startsWith("#")) {
-    return getContrast(cardBackgroundColor.value);
-  }
-
-  return "text-gray-50";
-});
-
-const cardTextColorDim = computed(() => {
-  if (cardBackgroundColor.value === "bg-elevation-2") return "text-dim-3";
-
-  if (cardBackgroundColor.value.startsWith("#")) {
-    if (getContrast(cardBackgroundColor.value) === "text-gray-50") {
-      return "text-gray-300";
-    }
-    return "text-gray-700";
-  }
-
-  return "text-gray-300";
-});
-
-const contextMenuClass = computed(() => {
-  let contextMenuClasses =
-    "bg-primary-darker border-elevation-1 z-[99999] min-w-[100px] rounded-md border p-[5px] shadow-[0px_10px_38px_-10px_rgba(22,_23,_24,_0.35),_0px_10px_20px_-15px_rgba(22,_23,_24,_0.2)] outline-none will-change-[opacity,transform]";
-
-  if (globalSettingsStore.animationsEnabled) {
-    contextMenuClasses +=
-      " data-[side=bottom]:animate-slideUpAndFade data-[side=left]:animate-slideRightAndFade data-[side=right]:animate-slideLeftAndFade data-[side=top]:animate-slideDownAndFade";
-  }
-
-  return contextMenuClasses;
-});
-
-const getFormattedDueDate = computed(() => {
-  if (!dueDate.value) return "";
-
-  //relative countdown showing in 2 days in 2 hours etc
-  if (isDueDateRelative.value) {
-    const now = new Date();
-    const dueDateTimestamp = new Date(dueDate.value).getTime();
-    const timeDifference = dueDateTimestamp - now.getTime();
-
-    if (timeDifference <= 0) {
-      const secondsPast = Math.floor(-timeDifference / 1000);
-      const minutesPast = Math.floor(secondsPast / 60);
-      const hoursPast = Math.floor(minutesPast / 60);
-      const daysPast =
-        hoursPast % 24 > 12
-          ? Math.ceil(hoursPast / 24)
-          : Math.floor(hoursPast / 24);
-
-      const seconds = secondsPast % 60;
-      const minutes = minutesPast % 60;
-      const hours = hoursPast % 24;
-      const days = daysPast;
-
-      const daysAgo = days > 0 ? `${days} day${days > 1 ? "s" : ""} ago` : "";
-      const hoursAgo = hours > 0 ? `${hours}h ago` : "";
-      const minutesAgo =
-        minutes > 0 ? `${minutes}min${minutes > 1 ? "s" : ""} ago` : "";
-      const secondsAgo = seconds > 0 ? `${seconds}s ago` : "";
-
-      return daysAgo || hoursAgo || minutesAgo || secondsAgo;
-    }
-
-    const seconds = Math.floor(timeDifference / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    const days =
-      hours % 24 > 12 ? Math.ceil(hours / 24) : Math.floor(hours / 24);
-
-    if (days > 0) {
-      return `in ${days} day${days > 1 ? "s" : ""}`;
-    } else if (hours > 0) {
-      return `in ${hours}h`;
-    } else if (minutes > 0) {
-      return `in ${minutes}min${minutes > 1 ? "s" : ""}`;
-    } else {
-      return `in ${seconds}s}`;
-    }
-  }
-
-  const jsLocaleIdentifier = locale.value.replace("_", "-")
-  return new Date(dueDate.value).toLocaleDateString(jsLocaleIdentifier);
-});
-
-const dueDateOverdue = computed(() => {
-  if (!dueDate.value) return false;
-
-  const now = new Date();
-  const dueDateTimestamp = new Date(dueDate.value).getTime();
-  const timeDifference = dueDateTimestamp - now.getTime();
-
-  if (timeDifference <= 0) return true;
-
-  return false;
-});
-
-const deleteCardWithConfirmation = (id: string | undefined) => {
-  /*
-    TODO: rewrite this, we are passing a ref through an emit which works for this usecase of DOM manipulation but might break reactivity
-    need to figure out a better way to handle this, especially because we go back and forth between the card component and the parent
-    (how this works at the moment: click x -> emit removeCardWithConfirmation -> parent component opens confirmation modal and checks if we actually want the deletion -> if yes, manipulate the DOM of the card component and then delete the card)
-  */
-
-  if (id) {
-    // eslint-disable-next-line vue/no-ref-as-operand
-    emit("removeCardWithConfirmation", id, cardRef);
-  }
 };
 
-const deleteCardWithAnimation = (id: string | undefined) => {
-  if (!cardRef.value) return;
+const isRenaming = ref(false);
+const { textarea: nameInput, input: newName } = useTextareaAutosize();
 
-  const oldClasses = cardRef.value.classList.value;
-  cardRef.value.classList.value = oldClasses + " card-hidden";
-
-  setTimeout(() => {
-    emit("removeCard", id);
-
-    if (!cardRef.value) return;
-    cardRef.value.classList.value = oldClasses;
-  }, 250);
-};
-
-const enableCardEditMode = () => {
+const startRenaming = () => {
+  newName.value = props.card.name;
+  isRenaming.value = true;
   emit("disableDragging");
-
-  cardNameEditMode.value = true;
-
-  if (cardNameText.value == null) return;
-
-  const textAreaHeight = `height: ${cardNameText.value.scrollHeight}px`;
-
-  nextTick(() => {
-    if (cardNameInput.value == null) return;
-    cardNameInput.value.setAttribute("style", textAreaHeight);
-  });
 };
 
-const updateCardName = () => {
-  if (name.value == null || !/\S/.test(name.value)) {
-    name.value = props.card.name;
-    cardNameEditMode.value = false;
-    return;
-  }
+// The closing menu holds focus until now and would then give it to the card
+const keepRenameFocus = (event: Event) => {
+  if (!isRenaming.value) return;
+  event.preventDefault();
+  nameInput.value?.focus();
+};
 
-  // TODO: clean up logic and just pass card as prop; fix reactivity issues!
-  emit("setCardName", props.card?.id, name.value);
-  cardNameEditMode.value = false;
+const stopRenaming = () => {
+  isRenaming.value = false;
   emit("enableDragging");
+};
+
+const saveName = () => {
+  if (!isRenaming.value) return;
+  if (/\S/.test(newName.value)) emit("setCardName", props.card.id, newName.value);
+  stopRenaming();
 };
 </script>
 
 <style scoped>
 .kanban-card {
-  transition-duration: 550ms;
-  transition-timing-function: ease-out;
-  transition-property: opacity, text-decoration;
-  opacity: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5em;
+  width: 100%;
+  border-radius: 10px;
+  background-color: var(--card-background);
+  line-height: 1.43;
+  cursor: pointer;
 }
 
-.kanban-card.card-hidden {
-  opacity: 0%;
-  text-decoration: line-through;
+.is-card {
+  padding: 0.78em 0.86em;
+  box-shadow: var(--shadow-card);
 }
 
-.separator-card {
-  margin-bottom: 0 !important;
-  gap: 0.25rem !important;
+.is-card:hover,
+.is-card:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
-/* Zoom level classes for scaling */
-.zoom-down {
-  padding: 0.5rem !important;
-  margin-bottom: 0.45rem !important;
-  gap: 0.25rem !important;
+.is-card:focus-visible {
+  outline: none;
 }
 
-.zoom-normal {
-  padding: 0.75rem !important;
-  margin-bottom: 0.1rem !important;
-  gap: 0.25rem !important;
+.is-divider {
+  padding: 0.5em 0.3em;
+  cursor: grab;
 }
 
-.zoom-up {
-  padding: 1rem !important;
-  margin-bottom: 1rem !important;
-  gap: 0.375rem !important;
+.is-divider hr {
+  border-color: var(--text-dim);
+  opacity: 0.45;
 }
 
-.zoom-up-2x {
-  padding: 1.25rem !important;
-  margin-bottom: 1.25rem !important;
-  gap: 0.5rem !important;
+textarea:focus-visible {
+  outline: none;
+}
+
+.card-name {
+  width: 100%;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+.card-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15em 0.85em;
+  color: var(--card-details);
+  font-size: 0.9em;
+  line-height: 1.75;
+}
+
+.card-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.card-detail.is-overdue {
+  padding: 0 0.55em;
+  border-radius: 6px;
+  background-color: #b42318;
+  color: #fff;
+  font-weight: 600;
+}
+
+.stroke-accent-ink {
+  stroke: var(--accent-ink);
+}
+
+.card-actions {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: flex;
+  gap: 2px;
+  border-radius: 8px;
+  background-color: var(--card-background);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kanban-card:hover .card-actions,
+.kanban-card:focus-within .card-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.card-actions button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--card-details);
+  place-items: center;
+}
+
+.card-actions button:hover {
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
 }
 </style>
