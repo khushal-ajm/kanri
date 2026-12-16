@@ -44,6 +44,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       :open="editCardModalVisible"
       :card="currentlyActiveCardInfo.card"
       :column-id="currentlyActiveCardInfo.columnId"
+      :columns="boardContent.columns"
       :global-tags="boardContent?.globalTags ?? []"
       @closeModal="closeEditCardModal"
       @setCardColor="board.setCardColor"
@@ -54,6 +55,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @setCardTags="board.setCardTags"
       @addGlobalTag="board.addGlobalTag"
       @openTagEdit="editTagModalVisible = true"
+      @moveCard="moveActiveCard"
+      @duplicateCard="duplicateActiveCard"
+      @deleteCard="deleteActiveCard"
     />
     <ModalRenameBoard
       :open="renameBoardModalVisible"
@@ -505,6 +509,27 @@ const closeEditCardModal = () => {
   editCardModalVisible.value = false;
   draggingEnabled.value = true;
   emitter.emit("columnDraggingOn");
+};
+
+const moveActiveCard = (columnId: string) => {
+  const { card, columnId: currentColumnId } = currentlyActiveCardInfo;
+  if (!card?.id) return;
+  const { id } = boardContent.value;
+  boardsStore.moveCard(id, id, currentColumnId, columnId, card.id);
+  currentlyActiveCardInfo.columnId = columnId;
+};
+
+const duplicateActiveCard = () => {
+  const { card, columnId } = currentlyActiveCardInfo;
+  if (!card) return;
+  board.duplicateCard(columnId, card.id);
+  showMessage(t("components.kanban.card.duplicatedCard", { cardName: card.name }));
+};
+
+const deleteActiveCard = () => {
+  const { card, columnId } = currentlyActiveCardInfo;
+  closeEditCardModal();
+  removeCard(columnId, card?.id);
 };
 
 /**

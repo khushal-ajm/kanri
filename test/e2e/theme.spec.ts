@@ -70,7 +70,10 @@ for (const activeTheme of ["light", "dark", "catppuccin"]) {
   test.describe(`in the ${activeTheme} theme`, () => {
     const saved = sampleData();
     const [launch] = saved.boards as { columns: { cards: { tasks: object[] }[] }[] }[];
-    launch!.columns[0]!.cards[0]!.tasks = [{ id: "t1", name: "Check totals", finished: false }];
+    Object.assign(launch!.columns[0]!.cards[0]!, {
+      tasks: [{ id: "t1", name: "Check totals", finished: false }],
+      dueDate: "2030-01-15T09:00:00.000Z",
+    });
     test.use({ saved: { ...saved, activeTheme } });
 
     test("switches that are off are visible in settings", async ({ page }) => {
@@ -81,16 +84,29 @@ for (const activeTheme of ["light", "dark", "catppuccin"]) {
       for (const offSwitch of await offSwitches.all()) await expectSwitchVisible(offSwitch, background);
     });
 
-    test("empty task boxes and the countdown switch are visible in the card editor", async ({ page }) => {
+    test("the calendar uses the theme's colours", async ({ page }) => {
       await page.goto("/kanban/launch");
       await page.getByText("Write pricing page copy").click();
       const dialog = page.getByRole("dialog");
-      const border = await colour(dialog.getByRole("checkbox"), "border-top-color");
-      expect(contrastRatio(border, await colour(dialog, "background-color"))).toBeGreaterThanOrEqual(3);
+      await dialog.getByRole("button", { name: /^Due date/ }).click();
+      const calendar = dialog.locator(".vc-container");
+      expect(await colour(calendar, "background-color")).toBe(await colour(dialog, "background-color"));
+      const selected = dialog.locator(".vc-highlight-bg-solid");
+      const accent = page.getByRole("navigation").getByRole("button", { name: "New board" });
+      expect(await colour(selected, "background-color")).toBe(await colour(accent, "background-color"));
+    });
 
-      await dialog.locator("button", { hasText: /date/i }).first().click();
-      const picker = page.locator(".vc-container");
-      await expectSwitchVisible(page.getByRole("switch"), await colour(picker, "background-color"));
+    test("empty checkboxes are visible in the card editor", async ({ page }) => {
+      await page.goto("/kanban/launch");
+      await page.getByText("Write pricing page copy").click();
+      const dialog = page.getByRole("dialog");
+      for (const [label, behind] of [
+        ["Check totals", dialog],
+        ["Mark as complete", dialog.locator("aside")],
+      ] as const) {
+        const border = await colour(dialog.getByRole("checkbox", { name: label }), "border-top-color");
+        expect(contrastRatio(border, await colour(behind, "background-color"))).toBeGreaterThanOrEqual(3);
+      }
     });
   });
 }

@@ -362,9 +362,29 @@ const cssVars = computed(() => tokensToCssVars(tokens.value));
 }
 
 .checkbox {
+  display: inline-grid;
+  flex-shrink: 0;
   width: 17px;
   height: 17px;
-  accent-color: var(--accent);
+  border: 1.5px solid var(--text-dim);
+  border-radius: 4px;
+  background-color: transparent;
+  appearance: none;
+  cursor: pointer;
+  place-items: center;
+}
+
+.checkbox:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+}
+
+.checkbox:checked::before {
+  width: 12px;
+  height: 12px;
+  background-color: var(--on-accent);
+  clip-path: polygon(13% 48%, 1% 60%, 37% 93%, 99% 22%, 86% 10%, 36% 68%);
+  content: "";
 }
 
 .page-enter-active,

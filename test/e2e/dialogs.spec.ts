@@ -43,7 +43,7 @@ test("the card editor opens, edits and closes", async ({ page }) => {
   await page.goto("/kanban/launch");
   await page.getByText("Write pricing page copy").click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("Add Task").click();
+  await dialog.getByText("Add task").click();
   await dialog.getByPlaceholder("Enter").first().fill("Check totals");
   await page.keyboard.press("Enter");
   await expect(dialog.getByText("Check totals")).toBeVisible();
@@ -51,27 +51,30 @@ test("the card editor opens, edits and closes", async ({ page }) => {
   await expect(dialog).toHaveCount(0);
 });
 
-test("the date picker works inside the card editor", async ({ page, pageErrors }) => {
+test("the date picker works inside the card editor", async ({ page }) => {
   await page.goto("/kanban/launch");
   await page.getByText("Write pricing page copy").click();
   const dialog = page.getByRole("dialog");
-  await dialog.locator("button", { hasText: /date/i }).first().click();
-  await page.locator(".vc-day-content", { hasText: /^15$/ }).first().click();
-  // Choosing a day closes the picker, so reopen it to set the hour
-  await expect(page.locator(".vc-day-content")).toHaveCount(0);
-  await dialog.getByRole("button", { name: /^Due/ }).click();
-  await page.locator(".vc-time-select-group select").first().selectOption("9");
+  await dialog.getByRole("button", { name: "Set due date" }).click();
+  await dialog.locator(".vc-day-content", { hasText: /^15$/ }).first().click();
+  await dialog.locator(".vc-time-select-group select").first().selectOption("9");
+
+  type SavedCard = { dueDate?: string | null; isDueDateCompleted?: boolean; isDueDateCounterRelative?: boolean };
+  const card = async () =>
+    ((await savedData(page)).boards as { columns: { cards: SavedCard[] }[] }[])[0]!.columns[0]!.cards[0]!;
   await expect
     .poll(async () => {
-      const boards = (await savedData(page)).boards as { columns: { cards: { dueDate?: string }[] }[] }[];
-      const due = boards[0]!.columns[0]!.cards[0]!.dueDate;
+      const due = (await card()).dueDate;
       return due ? [new Date(due).getDate(), new Date(due).getHours()] : null;
     })
     .toEqual([15, 9]);
 
-  // v-calendar throws these in version 0.8.2 too. Anything else is a new problem.
-  const known = /dayIndex|Maximum call stack/;
-  pageErrors.splice(0, pageErrors.length, ...pageErrors.filter((message) => !known.test(message)));
+  await dialog.getByLabel("Mark as complete").check();
+  await dialog.getByLabel("Show as countdown").check();
+  await expect.poll(card).toMatchObject({ isDueDateCompleted: true, isDueDateCounterRelative: true });
+  await dialog.getByRole("button", { name: "Remove due date" }).click();
+  await expect.poll(card).toMatchObject({ dueDate: null, isDueDateCompleted: false });
+  await expect(dialog.getByLabel("Mark as complete")).toHaveCount(0);
 });
 
 test("deleting a board asks first and Enter confirms", async ({ page }) => {
@@ -107,8 +110,7 @@ test.describe("text still being typed in the card editor is saved", () => {
 
   test("a title, on Escape", async ({ page }) => {
     const dialog = await openEditor(page);
-    await dialog.getByRole("heading", { name: "Write pricing page copy" }).click();
-    await dialog.locator("textarea").fill("Write the pricing page");
+    await dialog.getByRole("textbox", { name: "Card name" }).fill("Write the pricing page");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect.poll(async () => (await firstCard(page)).name).toBe("Write the pricing page");
@@ -120,7 +122,7 @@ test.describe("text still being typed in the card editor is saved", () => {
   ] as const) {
     test(`a tag, on ${how}`, async ({ page }) => {
       const dialog = await openEditor(page);
-      await dialog.getByPlaceholder("Add tag...").click();
+      await dialog.getByRole("button", { name: "Add tag" }).click();
       await page.keyboard.type("urgent");
       await close(page);
       await expect(dialog).toHaveCount(0);

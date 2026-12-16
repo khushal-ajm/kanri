@@ -31,14 +31,9 @@ type Events = {
   enableColumnCardAddMode: string;
   enableColumnTitleEditing: string;
 
-  modalEnableClickOutsideClose: void;
-  modalPreventClickOutsideClose: void;
-
   openBoardDeleteModal: { description: string; id: string };
   openBoardRenameModal: { board: Board };
   openModalWithCustomDescription: { description: string };
-
-  resetColumnInputs: void;
 };
 
 const emitter = mitt<Events>();

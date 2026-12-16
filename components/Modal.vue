@@ -25,7 +25,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       ref="overlay"
       :class="blurBackground ? 'backdrop-blur-sm' : ''"
       class="modal z-huge inset-0 flex items-center justify-center p-4"
-      @pointerdown.self="clickOutsideClose && close()"
+      @pointerdown.self="clickOutsideToClose && close()"
     >
       <FocusScope trapped loop as-child @mount-auto-focus="focusFirstField">
         <div
@@ -33,7 +33,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           aria-modal="true"
           :aria-label="label"
           tabindex="-1"
-          class="modal-panel bg-elevation-1 max-h-full overflow-auto py-5 pl-8 pr-6"
+          :class="panelClass"
+          class="modal-panel custom-scrollbar max-h-full overflow-auto"
         >
           <slot name="content" />
         </div>
@@ -43,7 +44,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
-import emitter from "@/utils/emitter";
 import { FocusScope } from "radix-vue";
 
 const props = withDefaults(
@@ -52,12 +52,14 @@ const props = withDefaults(
     label?: string;
     blurBackground?: boolean;
     clickOutsideToClose?: boolean;
+    panelClass?: string;
   }>(),
   {
     open: false,
     label: undefined,
     blurBackground: true,
     clickOutsideToClose: true,
+    panelClass: "bg-elevation-1 py-5 pl-8 pr-6",
   }
 );
 
@@ -67,7 +69,6 @@ const emit = defineEmits<{
 }>();
 
 const modalStack = useModalStack();
-const clickOutsideClose = ref(props.clickOutsideToClose);
 const overlay = ref<HTMLElement | null>(null);
 
 // Fields save when they lose focus, which must happen before closing unmounts them
@@ -75,13 +76,6 @@ const close = () => {
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && overlay.value?.contains(focused)) focused.blur();
   emit("closeModal");
-};
-
-const preventOutsideClose = () => {
-  clickOutsideClose.value = false;
-};
-const allowOutsideClose = () => {
-  clickOutsideClose.value = true;
 };
 
 // Focus the field marked with data-autofocus, or the dialog itself
@@ -109,7 +103,6 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      clickOutsideClose.value = props.clickOutsideToClose;
       modalStack.add();
     } else {
       modalStack.remove();
@@ -120,15 +113,11 @@ watch(
 
 onMounted(() => {
   document.addEventListener("keydown", keyDownListener);
-  emitter.on("modalPreventClickOutsideClose", preventOutsideClose);
-  emitter.on("modalEnableClickOutsideClose", allowOutsideClose);
 });
 
 onBeforeUnmount(() => {
   modalStack.remove();
   document.removeEventListener("keydown", keyDownListener);
-  emitter.off("modalPreventClickOutsideClose", preventOutsideClose);
-  emitter.off("modalEnableClickOutsideClose", allowOutsideClose);
 });
 </script>
 

@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <div role="status" class="pointer-events-none fixed inset-x-0 bottom-7 z-[9999] flex justify-center px-4">
+  <div role="status" class="pointer-events-none fixed inset-x-0 bottom-7 z-[10000001] flex justify-center px-4">
     <Transition name="toast">
       <div
         v-if="toast"

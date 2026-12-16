@@ -173,7 +173,7 @@ export function useBoard(id: string | Ref<string>) {
   const setCardDueDate = (
     columnId: string,
     cardId: string | undefined,
-    dueDate: Date | null,
+    dueDate: Date | string | null,
     isCounterRelative: boolean,
     isCompleted: boolean
   ) => {

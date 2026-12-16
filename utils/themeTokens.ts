@@ -134,6 +134,8 @@ export const resolveTokens = (
 };
 
 export const tokensToCssVars = (t: ThemeTokens): Record<string, string> => ({
+  // Lists that open from native select boxes follow this
+  "color-scheme": isLightColor(t.background) ? "light" : "dark",
   "--bg-primary": t.background,
   "--surface-sidebar": t.sidebar,
   "--surface-column": t.column,
