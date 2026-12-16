@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal :click-outside-to-close="true" @closeModal="$emit('closeModal')">
+  <Modal :label="$t('modals.customBackground.title')" :click-outside-to-close="true" @closeModal="$emit('closeModal')">
     <template #content>
       <main class="min-h-[36rem] min-w-[32rem] max-w-3xl">
         <div class="flex flex-row items-start justify-between">

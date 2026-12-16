@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal :blur-background="false" @closeModal="closeModal()">
+  <Modal :label="$t('modals.newBoard.title')" :blur-background="false" @closeModal="closeModal()">
     <template #content>
       <main class="min-w-[32rem] max-w-3xl">
         <form @submit.prevent="createNewBoard()">
@@ -38,7 +38,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           }}</label>
           <input
             id="boardName"
-            ref="boardNameInput"
+            data-autofocus
             v-model="newBoardName"
             class="placeholder:text-dim-3-placeholder bg-elevation-2 border-elevation-3 border-accent-focus h-10 max-w-80 rounded-md border p-2 transition-colors duration-300 focus:border-2 focus:border-dotted focus:outline-none"
             maxlength="500"
@@ -134,19 +134,11 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-const boardNameInput: Ref<HTMLInputElement | null> = ref(null);
 const boardNameEmptyError = ref(false);
 
 const newBoardName = ref("");
 const exampleColumns = ref(false);
 const columns: Ref<Array<Column>> = ref(staticExampleColumns.map((column) => ({ title: column.title, id: generateUniqueID(), cards: [] })));
-
-onUpdated(() => {
-  nextTick(() => {
-    if (boardNameInput.value == null) return;
-    boardNameInput.value.focus();
-  });
-});
 
 const checkIfBoardNameEmpty = () => {
   nextTick(() => {

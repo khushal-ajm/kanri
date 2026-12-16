@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal :blur-background="false" @closeModal="$emit('closeModal')">
+  <Modal :label="$t('modals.changelog.title', { major: versionInfo.buildMajor, minor: versionInfo.buildMinor, revision: versionInfo.buildRevision })" :blur-background="false" @closeModal="$emit('closeModal')">
     <template #content>
       <main class="max-w-3xl">
         <div class="flex flex-row items-start justify-between">

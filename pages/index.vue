@@ -21,13 +21,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 <template>
   <div class="overflow-auto pl-8 pt-5">
     <ModalRenameBoard
-      v-show="renameBoardModalVisible"
+      :open="renameBoardModalVisible"
       @closeModal="renameBoardModalVisible = false"
       @renameBoard="renameBoard"
     />
 
     <ModalConfirmation
-      v-show="deleteBoardModalVisible"
+      :open="deleteBoardModalVisible"
       :close-button-text="$t('general.cancelAction')"
       :confirm-button-text="$t('general.deleteAction')"
       :description="
@@ -44,7 +44,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     />
 
     <ModalChangelog
-      v-show="changelogModalVisible"
+      :open="changelogModalVisible"
       @closeModal="changelogModalVisible = false"
     />
 

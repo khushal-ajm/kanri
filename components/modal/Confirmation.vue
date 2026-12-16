@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
   <Modal
+    :label="title || $t('modal.confirmation.sure')"
     :blur-background="false"
     @closeModal="closeModal()"
     @enterKeyPressed="
@@ -52,6 +53,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
             {{ closeButtonText || $t("modal.confirmation.negative") }}
           </button>
           <button
+            data-autofocus
             class="bg-accent text-buttons transition-button rounded-md px-4 py-2"
             @click="
               $emit('confirmAction', boardId);

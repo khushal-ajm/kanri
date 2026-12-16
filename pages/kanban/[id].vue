@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   <div v-if="boardContent" class="relative">
     <ModalCustomBackground
       v-if="bgImageLoaded"
-      v-show="showCustomBgModal"
+      :open="showCustomBgModal"
       :background="bgCustom"
       :bg-blur-prop="bgBlur"
       :bg-brightness-prop="bgBrightness"
@@ -33,7 +33,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @setBrightness="setBrightness"
     />
     <ModalCardTags
-      v-show="editTagModalVisible"
+      :open="editTagModalVisible"
       :tags="boardContent?.globalTags ?? []"
       @closeModal="editTagModalVisible = false"
       @setTagColor="board.setGlobalTagColor"
@@ -41,7 +41,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @updateTagName="board.updateGlobalTagName"
     />
     <ModalEditCard
-      v-show="editCardModalVisible"
+      :open="editCardModalVisible"
       :card="currentlyActiveCardInfo.card"
       :column-id="currentlyActiveCardInfo.columnId"
       :global-tags="boardContent?.globalTags ?? []"
@@ -56,12 +56,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @openTagEdit="editTagModalVisible = true"
     />
     <ModalRenameBoard
-      v-show="renameBoardModalVisible"
+      :open="renameBoardModalVisible"
       @closeModal="renameBoardModalVisible = false"
       @renameBoard="(_, title) => board.renameBoard(title)"
     />
     <ModalConfirmation
-      v-show="deleteBoardModalVisible"
+      :open="deleteBoardModalVisible"
       close-button-text="Cancel"
       confirm-button-text="Delete"
       description="Are you sure you want to delete the board? This action is irreverisble."
@@ -70,7 +70,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @confirmAction="deleteBoard"
     />
     <ModalConfirmation
-      v-show="removeColumnModalVisible"
+      :open="removeColumnModalVisible"
       close-button-text="Cancel"
       confirm-button-text="Delete"
       description="Are you sure you want to delete this column? This action is irreverisble."
@@ -79,7 +79,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @confirmAction="columnRemoveDialog.confirm(true)"
     />
     <ModalConfirmation
-      v-show="removeCardModalVisible"
+      :open="removeCardModalVisible"
       close-button-text="Cancel"
       confirm-button-text="Delete"
       description="Are you sure you want to delete this card? This action is irreverisble."
@@ -88,7 +88,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @confirmAction="cardRemoveDialog.confirm(true)"
     />
     <ModalConfirmation
-      v-show="removeAllColumnCardsModalVisible"
+      :open="removeAllColumnCardsModalVisible"
       :close-button-text="$t('general.cancelAction')"
       :confirm-button-text="$t('general.deleteAction')"
       :title="$t('components.kanban.card.deleteAllColumnCardsConfirmationTitle') + '?'"

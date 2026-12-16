@@ -17,6 +17,7 @@ limitations under the License.
 
 <template>
   <Modal
+    :label="title"
     :blur-background="false"
     @closeModal="
       $emit('closeModal', columnID);

@@ -24,11 +24,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   >
     <Teleport to=".default-layout">
       <ModalNewBoard
-        v-show="newBoardModalVisible"
+        :open="newBoardModalVisible"
         @closeModal="newBoardModalVisible = false"
       />
       <ModalHelp
-        v-show="showSidebarHelpModal"
+        :open="showSidebarHelpModal"
         @closeModal="showSidebarHelpModal = false"
       />
     </Teleport>

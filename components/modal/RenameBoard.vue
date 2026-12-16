@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal :blur-background="false" @closeModal="closeModal()">
+  <Modal :label="$t('modals.renameBoard.title')" :blur-background="false" @closeModal="closeModal()">
     <template #content>
       <main class="min-w-[32rem] max-w-3xl" @keypress.enter="renameBoard()">
         <div class="flex flex-row items-start justify-between">
@@ -37,13 +37,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           }}</label>
           <input
             id="boardName"
-            ref="boardNameInput"
             v-model="newBoardName"
             class="placeholder:text-dim-3-placeholder bg-elevation-2 border-elevation-3 border-accent-focus h-10 max-w-80 rounded-md border p-2 transition-colors duration-300 focus:border-2 focus:border-dotted focus:outline-none"
             maxlength="500"
             :placeholder="$t('modals.renameBoard.placeholder')"
             type="text"
-            autofocus
+            data-autofocus
           />
         </section>
         <section
@@ -70,7 +69,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <script setup lang="ts">
 import type { Board } from "@/types/kanban-types";
-import type { Ref } from "vue";
 
 import emitter from "@/utils/emitter";
 import { XMarkIcon } from "@heroicons/vue/24/outline";
@@ -79,8 +77,6 @@ const emit = defineEmits<{
   (e: "closeModal"): void;
   (e: "renameBoard", boardId: string, newBoardName: string): void;
 }>();
-
-const boardNameInput: Ref<HTMLInputElement | null> = ref(null);
 
 const newBoardName = ref("");
 const boardId = ref("");
@@ -91,20 +87,8 @@ onMounted(() => {
     (params: { board: Board }) => {
       newBoardName.value = params.board.title;
       boardId.value = params.board.id;
-
-      setTimeout(() => {
-        if (boardNameInput.value == null) return;
-        boardNameInput.value.focus();
-      }, 200);
     }
   );
-});
-
-onUpdated(() => {
-  nextTick(() => {
-    if (boardNameInput.value == null) return;
-    boardNameInput.value.focus();
-  });
 });
 
 const renameBoard = () => {
