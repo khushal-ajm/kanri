@@ -19,18 +19,15 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal :label="$t('modals.newBoard.title')" :blur-background="false" @closeModal="$emit('closeModal')">
+  <Modal :title="$t('modals.newBoard.title')" panel-class="modal-default w-[35rem]" @closeModal="$emit('closeModal')">
     <template #content>
-      <div class="w-[32rem] max-w-full">
-        <h1 class="mb-5 text-2xl font-semibold">{{ $t("modals.newBoard.title") }}</h1>
-        <NewBoardForm @created="$emit('closeModal')">
-          <template #actions>
-            <button class="quiet-button h-10 px-3" type="button" @click="$emit('closeModal')">
-              {{ $t("general.cancelAction") }}
-            </button>
-          </template>
-        </NewBoardForm>
-      </div>
+      <NewBoardForm @created="$emit('closeModal')">
+        <template #actions>
+          <button class="quiet-button h-10 px-3" type="button" @click="$emit('closeModal')">
+            {{ $t("general.cancelAction") }}
+          </button>
+        </template>
+      </NewBoardForm>
     </template>
   </Modal>
 </template>

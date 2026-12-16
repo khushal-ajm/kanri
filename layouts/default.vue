@@ -107,10 +107,6 @@ const cssVars = computed(() => tokensToCssVars(tokens.value));
   overscroll-behavior: none;
 }
 
-.bg-primary {
-  background-color: var(--bg-primary);
-}
-
 .bg-primary-darker {
   background-color: color-mix(in srgb, var(--bg-primary) 100%, black 10%);
 }
@@ -131,120 +127,24 @@ const cssVars = computed(() => tokensToCssVars(tokens.value));
   background-color: var(--surface-hover);
 }
 
-.bg-elevation-3 {
-  background-color: var(--elevation-3);
-}
-
-.bg-elevation-3-hover:hover {
-  background-color: var(--elevation-3);
-}
-
-.bg-elevation-4 {
-  background-color: color-mix(in srgb, var(--elevation-3) 95%, white);
-}
-
-.bg-button-text {
-  background-color: var(--text-buttons);
-}
-
-.bg-accent {
-  background-color: var(--accent);
-}
-
-.bg-accent:hover {
-  background-color: var(--accent-darker);
-}
-
-.bg-accent-no-hover {
-  background-color: var(--accent);
-}
-
-.border-b-bg-primary {
-  border-bottom-color: var(--bg-primary);
-}
-
 .border-elevation-1 {
   border-color: var(--elevation-1);
-}
-
-.border-elevation-2 {
-  border-color: var(--elevation-2);
 }
 
 .border-elevation-3 {
   border-color: var(--elevation-3);
 }
 
-.border-dim {
-  border-color: var(--text-dim);
-}
-
 .border-accent {
   border-color: var(--accent);
-}
-
-.border-accent-focus:focus {
-  border-color: var(--accent);
-}
-
-.text-accent-lighter {
-  color: color-mix(in srgb, var(--accent) 70%, white);
 }
 
 .text-accent-logo-icon {
   color: var(--logo-accent);
 }
 
-.text-accent {
-  color: var(--accent);
-}
-
-.text-accent-hover:hover {
-  color: var(--accent);
-}
-
-.text-accent-darker-hover:hover {
-  color: var(--accent-darker);
-}
-
-.text-normal {
-  color: var(--text);
-}
-
-.text-dim-1 {
-  color: var(--text-dim-1);
-}
-
 .text-dim-2 {
   color: var(--text-dim-2);
-}
-
-.text-dim-3 {
-  color: var(--text-dim-3);
-}
-
-.text-dim-3-placeholder::placeholder {
-  color: var(--text-dim-3);
-}
-
-.text-dim-4 {
-  color: var(--text-dim-4);
-}
-
-.text-buttons {
-  color: var(--text-buttons);
-}
-
-.text-no-overflow {
-  overflow-wrap: break-word;
-  white-space: normal;
-  overflow: hidden;
-}
-
-.text-no-overflow-task {
-  overflow-wrap: anywhere;
-  white-space: normal;
-  overflow: hidden;
 }
 
 .text-dim {
@@ -253,10 +153,6 @@ const cssVars = computed(() => tokensToCssVars(tokens.value));
 
 .text-danger {
   color: var(--danger);
-}
-
-.transition-button {
-  transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 
 .primary-button {
@@ -290,6 +186,65 @@ const cssVars = computed(() => tokensToCssVars(tokens.value));
   background-color: var(--surface-hover);
 }
 
+.danger-button {
+  border-radius: 9px;
+  background-color: #b42318;
+  color: #fff;
+  font-weight: 600;
+  transition: background-color var(--motion-fast);
+}
+
+.danger-button:hover {
+  background-color: #932015;
+}
+
+.outline-button {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  font-weight: 550;
+  transition: background-color var(--motion-fast);
+}
+
+.outline-button:hover:not(:disabled) {
+  background-color: var(--menu-hover);
+}
+
+.outline-button:disabled {
+  opacity: 0.5;
+}
+
+.text-link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.color-input {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.color-input::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.color-input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 5px;
+}
+
 .field {
   border: 1px solid var(--border);
   border-radius: 9px;
@@ -299,14 +254,6 @@ const cssVars = computed(() => tokensToCssVars(tokens.value));
 
 .field::placeholder {
   color: var(--text-dim);
-}
-
-[role="switch"][data-state="unchecked"] {
-  background-color: var(--text-dim);
-}
-
-[role="switch"] > [data-state="unchecked"] {
-  background-color: var(--bg-primary);
 }
 
 .menu-panel {

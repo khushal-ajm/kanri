@@ -80,7 +80,7 @@ for (const activeTheme of ["light", "dark", "catppuccin"]) {
       await page.goto("/settings");
       const offSwitches = page.getByRole("switch", { checked: false });
       await expect(offSwitches.first()).toBeVisible();
-      const background = await colour(page.locator(".default-layout"), "background-color");
+      const background = await colour(page.locator(".setting-group").first(), "background-color");
       for (const offSwitch of await offSwitches.all()) await expectSwitchVisible(offSwitch, background);
     });
 

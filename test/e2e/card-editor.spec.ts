@@ -132,7 +132,7 @@ test("tags are found, created and removed", async ({ page }) => {
   await expect.poll(() => tagNames(page)).toEqual(["Backend", "Bac", "Bug"]);
 
   await dialog.getByRole("button", { name: "Edit board tags" }).click();
-  await expect(page.getByRole("dialog").getByText("Your tags:")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("list", { name: "Board tags" })).toBeVisible();
 });
 
 test("typed text is kept and the click still lands when it is on something else", async ({ page }) => {

@@ -19,102 +19,42 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal :label="$t('modals.customBackground.title')" :click-outside-to-close="true" @closeModal="$emit('closeModal')">
+  <Modal :title="$t('modals.customBackground.title')" @closeModal="$emit('closeModal')">
     <template #content>
-      <main class="min-h-[36rem] min-w-[32rem] max-w-3xl">
-        <div class="flex flex-row items-start justify-between">
-          <h1 class="pointer-events-auto pr-5 text-2xl font-bold">
-            {{ $t("modals.customBackground.title") }}
-          </h1>
-          <XMarkIcon
-            class="text-accent-hover size-6 cursor-pointer"
-            @click="$emit('closeModal')"
-          />
-        </div>
-        <div class="mt-4 flex flex-col gap-4">
-          <section id="bg-selection">
-            <h2 class="mb-2 text-lg font-semibold">
-              {{ $t("modals.customBackground.imageTitle") }}
-            </h2>
-            <div
-              v-if="background.length > 0"
-              class="img-container relative inline-block max-w-56"
-              @click="getCustomBg"
-            >
-              <img
-                :src="customBg"
-                alt="bg image preview"
-                class="aspect-[16/10] h-auto w-56 rounded-md"
-              />
-              <div class="img-overlay">
-                {{ $t("modals.customBackground.imageEdit") }}
-              </div>
-            </div>
-            <button
-              v-else
-              class="bg-elevation-2 bg-elevation-3-hover transition-button aspect-[16/10] w-56 rounded-md"
-              @click="getCustomBg"
-            >
-              {{ $t("modals.customBackground.imageAdd") }}
-            </button>
-          </section>
-          <section v-if="background.length > 0" id="bg-blur" class="w-full">
-            <h2 class="mb-2">
-              <span class="text-lg font-semibold">{{
-                $t("modals.customBackground.imageBlur")
-              }}</span>
-              {{ bgBlurString }}
-            </h2>
-            <div class="slider">
-              <input
-                v-model="bgBlur"
-                class="w-full"
-                max="20"
-                min="0"
-                type="range"
-              />
-            </div>
-          </section>
-          <section
-            v-if="background.length > 0"
-            id="bg-brightness"
-            class="w-full"
-          >
-            <h2 class="mb-2">
-              <span class="text-lg font-semibold">{{
-                $t("modals.customBackground.brightnessTitle")
-              }}</span>
-              {{ bgBrightnessString }}%
-            </h2>
-            <div class="slider">
-              <input
-                v-model="bgBrightness"
-                class="w-full"
-                max="100"
-                min="0"
-                type="range"
-              />
-            </div>
-          </section>
-        </div>
-        <button
-          v-if="background.length > 0"
-          class="bg-elevation-2 bg-elevation-3-hover transition-button mt-8 flex flex-row gap-2 rounded-md px-4 py-1.5"
-          @click="resetSettings()"
-        >
-          <XMarkIcon class="size-6" />
+      <button type="button" class="picture" :class="{ 'is-empty': !background }" @click="getCustomBg">
+        <img v-if="background" :src="background" alt="" class="size-full object-cover">
+        <span class="picture-label">
+          <PhImage class="size-[18px]" />
+          {{ background ? $t("modals.customBackground.imageEdit") : $t("modals.customBackground.imageAdd") }}
+        </span>
+      </button>
+
+      <template v-if="background">
+        <label class="slider">
+          <span class="flex justify-between font-semibold">
+            {{ $t("modals.customBackground.imageBlur") }}
+            <span class="text-dim font-normal">{{ bgBlur }}</span>
+          </span>
+          <input v-model="bgBlur" max="20" min="0" type="range">
+        </label>
+        <label class="slider">
+          <span class="flex justify-between font-semibold">
+            {{ $t("modals.customBackground.brightnessTitle") }}
+            <span class="text-dim font-normal">{{ bgBrightness }}%</span>
+          </span>
+          <input v-model="bgBrightness" max="100" min="0" type="range">
+        </label>
+        <button type="button" class="outline-button mt-6 h-9 px-3" @click="resetSettings()">
           {{ $t("modals.customBackground.reset") }}
         </button>
-      </main>
+      </template>
     </template>
   </Modal>
 </template>
 
 <script setup lang="ts">
-import { XMarkIcon } from "@heroicons/vue/24/solid";
+import { PhImage } from "@phosphor-icons/vue";
 import { open } from "@tauri-apps/plugin-dialog";
-import { convertFileSrc } from "@tauri-apps/api/core";
-import { ref } from "vue";
 
 const emit = defineEmits([
   "closeModal",
@@ -129,8 +69,6 @@ const props = defineProps<{
   bgBlurProp: string;
   bgBrightnessProp: string;
 }>();
-
-const customBg = ref(props.background);
 
 const bgBlur = ref(props.bgBlurProp.replace(/[^0-9]/g, ""));
 const bgBrightness = ref(props.bgBrightnessProp.replace(/[^0-9]/g, ""));
@@ -148,14 +86,6 @@ watch(bgBrightnessDebounced, (newVal, oldVal) => {
   if (newVal != oldVal) {
     emit("setBrightness", `${newVal}%`);
   }
-});
-
-const bgBlurString = computed(() => {
-  return `${bgBlur.value}`;
-});
-
-const bgBrightnessString = computed(() => {
-  return `${bgBrightness.value}`;
 });
 
 const resetSettings = () => {
@@ -179,32 +109,56 @@ const getCustomBg = async () => {
   });
   if (selected == null) return;
 
-  const resourcePath = convertFileSrc(selected as string);
-  customBg.value = resourcePath;
   emit("setBackground", selected);
 };
 </script>
 
 <style scoped>
-.img-container:hover .img-overlay {
-  opacity: 100%;
+.picture {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
+  border-radius: 12px;
 }
 
-.img-overlay {
-  position: absolute;
-  left: 0;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  opacity: 0;
-  transition: 0.3s ease-in-out;
-  background-color: #008cba80;
-  border-radius: 8px;
+.picture.is-empty {
+  border: 1.5px dashed var(--text-dim);
+}
 
+.picture.is-empty:hover {
+  background-color: var(--menu-hover);
+}
+
+.picture-label {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
+  color: var(--text-mid);
+  font-weight: 550;
+}
 
-  cursor: pointer;
+.picture:not(.is-empty) .picture-label {
+  inset: auto 10px 10px auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background-color: var(--surface-card);
+  color: var(--text);
+}
+
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.slider input {
+  width: 100%;
+  accent-color: var(--accent);
 }
 </style>

@@ -19,146 +19,77 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <main id="settings" class="overflow-auto pl-8 pt-6">
-    <h1 class="text-4xl font-bold">
-      {{ $t("pages.import.importExportHeading") }}
-    </h1>
-    <span class="text-dim-3">{{ $t("pages.import.importExportSubtext") }}</span>
+  <main class="mx-auto max-w-[768px] px-6 pb-4 pt-8">
+    <h1 class="mb-6 text-[28px] font-semibold tracking-tight">{{ $t("pages.import.importExportHeading") }}</h1>
 
-    <TabsRoot class="mt-4 flex w-1/2 flex-col" default-value="tab1">
-      <TabsList
-        class="bg-elevation-1 relative flex shrink-0 rounded-md"
-        aria-label="Manage your account"
+    <SettingGroup :title="$t('general.importAction')">
+      <div class="px-5 py-4">
+        <h3 class="font-medium">{{ $t("pages.import.importTabPartialHeading") }}</h3>
+        <p class="text-dim text-[13px]">{{ $t("pages.import.importTabPartialSubtext") }}</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button type="button" class="outline-button h-9 px-3" @click="importFromKanriBoard">
+            {{ $t("pages.import.importOptionKanri") }}
+          </button>
+          <button type="button" class="outline-button h-9 px-3" @click="importFromTrelloBoard">
+            {{ $t("pages.import.importOptionTrello") }}
+          </button>
+          <button type="button" class="outline-button h-9 px-3" @click="importFromGithubProject">
+            {{ $t("pages.import.importOptionGithub") }}
+          </button>
+        </div>
+      </div>
+      <div class="px-5 py-4">
+        <h3 class="font-medium">{{ $t("pages.import.importTabFullHeading") }}</h3>
+        <p class="text-danger flex items-start gap-1.5 text-[13px]">
+          <PhWarning weight="bold" class="mt-[3px] size-3.5 shrink-0" />
+          {{ $t("pages.import.importTabFullSubtext") }}
+        </p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button type="button" class="outline-button h-9 px-3" @click="importFromKanriFull">
+            {{ $t("pages.import.importOptionKanri") }}
+          </button>
+          <button type="button" class="outline-button h-9 px-3" @click="importFromKanbanElectronFull">
+            {{ $t("pages.import.importOptionKanbanElectron") }}
+          </button>
+        </div>
+      </div>
+    </SettingGroup>
+
+    <SettingGroup :title="$t('general.exportAction')">
+      <SettingRow
+        :label="$t('pages.import.exportTabPartialHeading')"
+        :description="$t('pages.import.exportTabPartialSubtext')"
       >
-        <TabsIndicator
-          class="bg-elevation-2 absolute bottom-0 left-0 h-full w-[--radix-tabs-indicator-size] translate-x-[--radix-tabs-indicator-position] rounded-md transition-[width,transform] duration-300"
-        />
-        <TabsTrigger
-          class="tab-active-text z-10 flex h-[45px] flex-1 cursor-pointer select-none items-center justify-center rounded-md px-2 text-[16px] leading-none outline-none transition-colors duration-300"
-          value="tab1"
-        >
-          {{ $t("general.importAction") }}
-        </TabsTrigger>
-        <TabsTrigger
-          class="tab-active-text z-10 flex h-[45px] flex-1 cursor-pointer select-none items-center justify-center rounded-md px-2 text-[16px] leading-none outline-none transition-colors duration-300"
-          value="tab2"
-        >
-          {{ $t("general.exportAction") }}
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent class="grow rounded-b-md pt-8 outline-none" value="tab1">
-        <div>
-          <h2 class="mb-0.5 text-2xl font-bold">
-            {{ $t("pages.import.importTabHeading") }}
-          </h2>
-          <p class="text-dim-2 mb-2">
-            {{ $t("pages.import.importTabSubtext") }}
-          </p>
-          <h3 class="mt-4 text-lg font-semibold tracking-tight">
-            {{ $t("pages.import.importTabPartialHeading") }}
-          </h3>
-          <span class="text-dim-2">{{
-            $t("pages.import.importTabPartialSubtext")
-          }}</span>
-          <div class="mt-2 flex flex-row gap-4">
-            <button
-              class="bg-elevation-1 bg-elevation-2-hover border-accent cursor-pointer rounded-md border border-dotted p-4 font-semibold"
-              @click="importFromKanriBoard"
-            >
-              {{ $t("pages.import.importOptionKanri") }}
+        <Dropdown align="end">
+          <template #trigger>
+            <button type="button" class="outline-button h-9 px-3" :disabled="boards.length === 0">
+              {{ $t("pages.import.exportTabPartialSelectButton") }}
+              <PhCaretDown class="size-3.5" />
             </button>
-            <button
-              class="bg-elevation-1 bg-elevation-2-hover border-accent cursor-pointer rounded-md border border-dotted p-4 font-semibold"
-              @click="importFromTrelloBoard"
-            >
-              {{ $t("pages.import.importOptionTrello") }}
-            </button>
-            <button
-              class="bg-elevation-1 bg-elevation-2-hover border-accent cursor-pointer rounded-md border border-dotted p-4 font-semibold"
-              @click="importFromGithubProject"
-            >
-              {{ $t("pages.import.importOptionGithub") }}
-            </button>
-          </div>
-          <h3 class="mt-4 text-lg font-semibold tracking-tight">
-            {{ $t("pages.import.importTabFullHeading") }}
-          </h3>
-          <span class="text-red-500">{{
-            $t("pages.import.importTabFullSubtext")
-          }}</span>
-          <div class="mt-2 flex flex-row gap-4">
-            <button
-              class="bg-elevation-1 bg-elevation-2-hover border-accent cursor-pointer rounded-md border border-dotted p-4 font-semibold"
-              @click="importFromKanriFull"
-            >
-              {{ $t("pages.import.importOptionKanri") }}
-            </button>
-            <button
-              class="bg-elevation-1 bg-elevation-2-hover border-accent cursor-pointer rounded-md border border-dotted p-4 font-semibold"
-              @click="importFromKanbanElectronFull"
-            >
-              {{ $t("pages.import.importOptionKanbanElectron") }}
-            </button>
-          </div>
-        </div>
-      </TabsContent>
-      <TabsContent class="grow rounded-b-md pt-8 outline-none" value="tab2">
-        <div class="flex flex-col gap-4">
-          <h2 class="mb-2 text-2xl font-bold">
-            {{ $t("pages.import.exportTabHeading") }}
-          </h2>
-          <div>
-            <h3 class="text-lg font-semibold tracking-tight">
-              {{ $t("pages.import.exportTabPartialHeading") }}
-            </h3>
-            <p class="text-dim-1">
-              {{ $t("pages.import.exportTabPartialSubtext") }}
-            </p>
-            <DropdownMenuRoot>
-              <DropdownMenuTrigger
-                class="bg-elevation-1 bg-elevation-2-hover border-accent mt-4 cursor-pointer rounded-md border border-dotted p-2 px-8 font-semibold"
+          </template>
+          <template #content>
+            <div class="custom-scrollbar max-h-80 w-72 overflow-y-auto">
+              <DropdownMenuItem
+                v-for="board in boards"
+                :key="board.id"
+                class="menu-item"
+                @select="exportSingleBoard(board.id)"
               >
-                {{ $t("pages.import.exportTabPartialSelectButton") }}
-              </DropdownMenuTrigger>
-              <DropdownMenuPortal to=".default-layout">
-                <DropdownMenuContent
-                  align="start"
-                  :side-offset="5"
-                  class="bg-elevation-1 border-elevation-2 w-96 rounded-md border p-2"
-                >
-                  <DropdownMenuLabel class="text-dim-3 mb-1 px-2 text-sm">
-                    {{ $t("pages.import.exportTabPartialSelectPrompt") }}
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    v-for="board in boards"
-                    :key="board.id"
-                    class="bg-elevation-3-hover cursor-pointer rounded-md px-2 py-0.5"
-                    @select="exportSingleBoard(board.id)"
-                  >
-                    {{ board.title }}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenuPortal>
-            </DropdownMenuRoot>
-          </div>
-          <div>
-            <h3 class="text-lg font-semibold tracking-tight">
-              {{ $t("pages.import.exportTabFullHeading") }}
-            </h3>
-            <p class="text-dim-1">
-              {{ $t("pages.import.exportTabFullSubtext") }}
-            </p>
-            <button
-              class="bg-elevation-1 bg-elevation-2-hover border-accent mt-4 cursor-pointer rounded-md border border-dotted p-2 px-8 font-semibold"
-              @click="exportJSON()"
-            >
-              {{ $t("pages.import.exportTabFullButton") }}
-            </button>
-          </div>
-        </div>
-      </TabsContent>
-    </TabsRoot>
+                <span class="truncate">{{ board.title }}</span>
+              </DropdownMenuItem>
+            </div>
+          </template>
+        </Dropdown>
+      </SettingRow>
+      <SettingRow
+        :label="$t('pages.import.exportTabFullHeading')"
+        :description="$t('pages.import.exportTabFullSubtext')"
+      >
+        <button type="button" class="outline-button h-9 px-3" @click="exportJSON()">
+          {{ $t("pages.import.exportTabFullButton") }}
+        </button>
+      </SettingRow>
+    </SettingGroup>
   </main>
 </template>
 
@@ -172,6 +103,7 @@ import {
   kanriJsonSchema,
   trelloJsonSchema,
 } from "@/types/json-schemas";
+import { PhCaretDown, PhWarning } from "@phosphor-icons/vue";
 import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { useI18n } from "vue-i18n";
@@ -866,9 +798,3 @@ const importFromGithubProject = async () => {
   router.go(0);
 };
 </script>
-
-<style>
-.tab-active-text[data-state="active"] {
-  color: color-mix(in srgb, var(--accent) 80%, white);
-}
-</style>

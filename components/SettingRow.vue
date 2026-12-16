@@ -1,4 +1,4 @@
-<!-- SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev> -->
+<!-- SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, PwshLab, gitoak -->
 <!-- -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
@@ -17,41 +17,19 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
+
 <template>
-  <div @click="(e) => handleClick(e)">
-    <slot />
+  <div class="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3.5">
+    <div class="min-w-[220px] flex-1">
+      <h3 :id="id" class="font-medium">{{ label }}</h3>
+      <p v-if="description" :id="`${id}-description`" class="text-dim text-[13px]">{{ description }}</p>
+    </div>
+    <slot :id="id" />
   </div>
 </template>
 
 <script setup lang="ts">
-const props = withDefaults(
-  defineProps<{
-    delay?: number;
-  }>(),
-  {
-    delay: 250,
-  }
-);
+defineProps<{ label: string; description?: string }>();
 
-const emit = defineEmits(["single-click", "double-click"]);
-
-const clickCount = ref(0);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const clickTimer: Ref<any | null> = ref(null);
-
-const handleClick = (e: MouseEvent) => {
-  e.preventDefault();
-  clickCount.value++;
-
-  if (clickCount.value === 1) {
-    clickTimer.value = setTimeout(() => {
-      clickCount.value = 0;
-      emit("single-click");
-    }, props.delay);
-  } else if (clickCount.value === 2) {
-    clearTimeout(clickTimer.value);
-    clickCount.value = 0;
-    emit("double-click");
-  }
-};
+const id = useId();
 </script>

@@ -23,7 +23,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     <div
       v-if="open"
       ref="overlay"
-      :class="blurBackground ? 'backdrop-blur-sm' : ''"
       class="modal z-huge inset-0 flex items-center justify-center p-4"
       @pointerdown.self="clickOutsideToClose && close()"
     >
@@ -31,11 +30,22 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         <div
           role="dialog"
           aria-modal="true"
-          :aria-label="label"
+          :aria-label="label ?? title"
           tabindex="-1"
           :class="panelClass"
           class="modal-panel custom-scrollbar max-h-full overflow-auto"
         >
+          <header v-if="title" class="mb-4 flex items-start justify-between gap-4">
+            <h1 class="min-w-0 text-xl font-semibold leading-8 [overflow-wrap:anywhere]">{{ title }}</h1>
+            <button
+              type="button"
+              class="icon-button -mr-1.5 size-8"
+              :aria-label="$t('general.closeAction')"
+              @click="close"
+            >
+              <PhX class="size-[18px]" />
+            </button>
+          </header>
           <slot name="content" />
         </div>
       </FocusScope>
@@ -44,22 +54,25 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
+import { PhX } from "@phosphor-icons/vue";
 import { FocusScope } from "radix-vue";
 
 const props = withDefaults(
   defineProps<{
     open?: boolean;
+    /** Shown at the top with a close button. Leave it out for dialogs with their own header. */
+    title?: string;
+    /** Names the dialog for screen readers when there is no title. */
     label?: string;
-    blurBackground?: boolean;
     clickOutsideToClose?: boolean;
     panelClass?: string;
   }>(),
   {
     open: false,
+    title: undefined,
     label: undefined,
-    blurBackground: true,
     clickOutsideToClose: true,
-    panelClass: "bg-elevation-1 py-5 pl-8 pr-6",
+    panelClass: "modal-default w-[30rem]",
   }
 );
 
@@ -130,6 +143,12 @@ onBeforeUnmount(() => {
 .modal-panel {
   border-radius: 16px;
   box-shadow: 0 16px 44px rgb(0 0 0 / 28%);
+}
+
+.modal-default {
+  max-width: 100%;
+  padding: 20px 24px 24px;
+  background-color: var(--surface-card);
 }
 
 .modal-panel:focus-visible {

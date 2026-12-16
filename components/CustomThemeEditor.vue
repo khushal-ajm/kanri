@@ -1,152 +1,49 @@
-<!-- SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev> -->
-<!-- -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!--
-Kanri is an offline Kanban board app made using Tauri and Nuxt.
-Copyright (C) 2022-2026 trobonox <hello@trobo.dev>
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <div class="flex w-[48rem] flex-col gap-4 mb-6">
-    <div id="color-row" class="flex flex-row items-center justify-between">
-      <label for="color-picker">{{
-        $t("components.customThemeEditor.optionAccentColor")
-      }}</label>
-      <div class="flex flex-row gap-4">
-        <HexColorInput v-model="customTheme.accent" />
-        <input ref="colorInput" v-model="customTheme.accent" type="color" />
-      </div>
-    </div>
-
-    <div class="flex flex-row items-center justify-between">
-      <label for="color-picker">{{
-        $t("components.customThemeEditor.optionPrimaryTextColor")
-      }}</label>
-      <div class="flex flex-row gap-4">
-        <HexColorInput v-model="customTheme.text" />
-        <input ref="colorInput" v-model="customTheme.text" type="color" />
-      </div>
-    </div>
-
-    <div class="flex flex-row items-center justify-between">
-      <label for="color-picker">{{
-        $t("components.customThemeEditor.optionButtonTextColor")
-      }}</label>
-      <div class="flex flex-row gap-4">
-        <HexColorInput v-model="customTheme.textButtons" />
+  <div class="px-5 py-3.5">
+    <h3 class="mb-2 font-medium">{{ $t("pages.settings.customThemeEditorHeading") }}</h3>
+    <div class="grid gap-x-8 gap-y-1 sm:grid-cols-2">
+      <div v-for="(label, key) in COLORS" :key="key" class="flex h-11 items-center gap-2">
+        <span class="text-dim-2 min-w-0 flex-1 truncate">{{ $t(label) }}</span>
+        <HexColorInput :aria-label="$t(label)" :model-value="colors[key]" @update:model-value="(color) => setColor(key, color)" />
         <input
-          ref="colorInput"
-          v-model="customTheme.textButtons"
+          class="color-input"
           type="color"
-        />
-      </div>
-    </div>
-
-    <div class="flex flex-row items-center justify-between">
-      <label for="color-picker">{{
-        $t("components.customThemeEditor.optionPrimaryBackgroundColor")
-      }}</label>
-      <div class="flex flex-row gap-4">
-        <HexColorInput v-model="customTheme.bgPrimary" />
-        <input ref="colorInput" v-model="customTheme.bgPrimary" type="color" />
-      </div>
-    </div>
-
-    <div class="flex flex-row items-center justify-between">
-      <label for="color-picker">{{
-        $t("components.customThemeEditor.option1stElevationColor")
-      }}</label>
-      <div class="flex flex-row gap-4">
-        <HexColorInput v-model="customTheme.elevation1" />
-        <input ref="colorInput" v-model="customTheme.elevation1" type="color" />
-      </div>
-    </div>
-
-    <div class="flex flex-row items-center justify-between">
-      <label for="color-picker">{{
-        $t("components.customThemeEditor.option2ndElevationColor")
-      }}</label>
-      <div class="flex flex-row gap-4">
-        <HexColorInput v-model="customTheme.elevation2" />
-        <input ref="colorInput" v-model="customTheme.elevation2" type="color" />
-      </div>
-    </div>
-
-    <div class="flex flex-row items-center justify-between">
-      <label for="color-picker">{{
-        $t("components.customThemeEditor.option3rdElevationColor")
-      }}</label>
-      <div class="flex flex-row gap-4">
-        <HexColorInput v-model="customTheme.elevation3" />
-        <input ref="colorInput" v-model="customTheme.elevation3" type="color" />
+          :aria-label="$t(label)"
+          :value="colors[key]"
+          @input="setColor(key, ($event.target as HTMLInputElement).value)"
+        >
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { lightenColor } from "@/utils/colorUtils";
+import { mixHex } from "@/utils/contrast";
 import { dark } from "@/utils/themes";
 
+const COLORS = {
+  accent: "components.customThemeEditor.optionAccentColor",
+  text: "components.customThemeEditor.optionPrimaryTextColor",
+  textButtons: "components.customThemeEditor.optionButtonTextColor",
+  bgPrimary: "components.customThemeEditor.optionPrimaryBackgroundColor",
+  elevation1: "components.customThemeEditor.option1stElevationColor",
+  elevation2: "components.customThemeEditor.option2ndElevationColor",
+  elevation3: "components.customThemeEditor.option3rdElevationColor",
+};
+
 const theme = useThemeStore();
-const customTheme = ref(dark);
+const colors = computed(() => theme.savedCustomTheme ?? dark);
 
-onMounted(async () => {
-  const savedPalette = theme.savedCustomTheme ?? theme.colors;
-  await theme.setTheme("custom", savedPalette);
-  customTheme.value = savedPalette || dark;
-});
+const setColor = (key: keyof typeof COLORS, color: string) => {
+  // Ignore the code while it is only partly typed
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
 
-// generate shades for accentDarker and text shades
-watch(
-  () => customTheme.value,
-  (newValue) => {
-    const accentDarker = lightenColor(newValue.accent, -20);
-    const textDim1 = lightenColor(newValue.text, 20);
-    const textDim2 = lightenColor(newValue.text, 40);
-    const textDim3 = lightenColor(newValue.text, 60);
-
-    const updatedTheme = {
-      ...newValue,
-      accentDarker,
-      textDim1,
-      textDim2,
-      textDim3,
-    };
-
-    theme.setTheme("custom", updatedTheme);
-  },
-  { deep: true }
-);
+  const next = { ...colors.value, [key]: color };
+  next.accentDarker = mixHex(next.accent, "#000000", 0.85);
+  next.textD1 = next.textD2 = mixHex(next.text, next.bgPrimary, 0.8);
+  next.textD3 = next.textD4 = mixHex(next.text, next.bgPrimary, 0.6);
+  theme.setTheme("custom", next);
+};
 </script>
-
-<style scoped>
-input[type="color"] {
-  -webkit-appearance: none;
-  appearance: none;
-  border-radius: 8px;
-  cursor: pointer;
-}
-input[type="color"]::-webkit-color-swatch-wrapper {
-  padding: 0;
-  border-radius: 8px;
-}
-input[type="color"]::-webkit-color-swatch {
-  border-radius: 8px;
-  border-width: 2px;
-  border-style: solid;
-  border-color: var(--text);
-}
-</style>

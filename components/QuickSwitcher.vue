@@ -22,7 +22,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   <Modal
     :open="showQuickSwitcher"
     :label="$t('components.quickSwitcher.title')"
-    :blur-background="false"
     panel-class="quick-switcher"
     @closeModal="showQuickSwitcher = false"
   >

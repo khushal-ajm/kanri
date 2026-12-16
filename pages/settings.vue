@@ -19,384 +19,129 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <main id="settings" class="overflow-auto pl-8 pt-6">
+  <main class="mx-auto max-w-[768px] px-6 pb-4 pt-8">
     <ModalConfirmation
-      :open="deleteBoardModalVisible"
+      :open="deleteDataModalVisible"
       :close-button-text="$t('general.cancelAction')"
-      :confirm-button-text="
-        $t('pages.settings.deleteAllDataConfirmationAction')
-      "
+      :confirm-button-text="$t('pages.settings.deleteAllDataConfirmationAction')"
       :description="$t('pages.settings.deleteAllDataConfirmationDescription')"
       :title="$t('pages.settings.deleteAllDataConfirmationHeading')"
-      @closeModal="deleteBoardModalVisible = false"
+      @closeModal="deleteDataModalVisible = false"
       @confirmAction="deleteAllData"
     />
 
-    <h1 class="text-4xl font-bold">
-      {{ $t("pages.settings.settingsHeading") }}
-    </h1>
-    <span class="text-dim-3">{{
-      $t("pages.settings.settingsHeadingSubtext")
-    }}</span>
+    <h1 class="mb-6 text-[28px] font-semibold tracking-tight">{{ $t("pages.settings.settingsHeading") }}</h1>
 
-    <section id="theme-settings">
-      <h2 class="mb-2 mt-6 text-2xl font-bold">
-        {{ $t("pages.settings.sectionThemeHeading") }}
-      </h2>
-      <div v-if="!theme.autoThemeEnabled" id="theme-selection" class="flex flex-row gap-4">
-        <div
-          class="bg-elevation-1 bg-elevation-2-hover flex min-w-36 cursor-pointer flex-col items-center justify-center rounded-md p-2 text-xl font-semibold"
-          @click="setTheme('light')"
-        >
-          <SunIcon :class="themeIconClass('light')" class="size-8" />
-          <label class="cursor-pointer" for="light-mode-icon">{{
-            $t("pages.settings.lightThemeOption")
-          }}</label>
-        </div>
-
-        <div
-          class="bg-elevation-1 bg-elevation-2-hover flex min-w-36 cursor-pointer flex-col items-center justify-center rounded-md p-2 text-xl font-semibold"
-          @click="setTheme('dark')"
-        >
-          <MoonIcon :class="themeIconClass('dark')" class="size-8" />
-          <label class="cursor-pointer" for="dark-mode-icon">{{
-            $t("pages.settings.darkThemeOption")
-          }}</label>
-        </div>
-
-        <div
-          class="bg-elevation-1 bg-elevation-2-hover flex min-w-36 cursor-pointer flex-col items-center justify-center rounded-md p-2 text-xl font-semibold"
-          @click="setTheme('catppuccin')"
-        >
-          <IconCatppuccin
-            :class="themeIconClass('catppuccin')"
-            class="size-8"
-          />
-          <label class="cursor-pointer" for="catppuccin-mode-icon">{{
-            $t("pages.settings.catppuccinThemeOption")
-          }}</label>
-        </div>
-
-        <div
-          class="bg-elevation-1 bg-elevation-2-hover flex min-w-36 cursor-pointer flex-col items-center justify-center rounded-md p-2 text-xl font-semibold"
-          @click="setTheme('custom')"
-        >
-          <SwatchIcon :class="themeIconClass('custom')" class="size-8" />
-          <label class="cursor-pointer" for="custom-mode-icon">{{
-            $t("pages.settings.customThemeOption")
-          }}</label>
-        </div>
-      </div>
-
-      <button v-if="!theme.autoThemeEnabled" class="text-dim-3 transition-button mt-2" @click="$router.go(0)">
-        {{ $t("pages.settings.colorResetText")
-        }}<span class="underline">{{
-          $t("pages.settings.colorResetLink")
-        }}</span
-        >.
-      </button>
-
-      <div class="mt-3">
-        <div class="mt-4 flex w-[48rem] flex-row items-start justify-between">
-          <span
-            class="text-lg"
-          >
-            {{ $t("pages.settings.setThemeAuto") }}
-          </span>
-          <SwitchRoot
-            v-model:checked="theme.autoThemeEnabled"
-            class="bg-elevation-2 bg-accent-checked relative flex h-[24px] w-[42px] cursor-pointer rounded-full shadow-sm focus-within:outline focus-within:outline-black"
-            @update:checked="setTheme('auto')"
-          >
-            <SwitchThumb
-              class="bg-button-text my-auto block size-[18px] translate-x-0.5 rounded-full shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[19px]"
-            />
-          </SwitchRoot>
-        </div>
-      </div>
-
-      <div v-if="themeEditorDisplayed" class="mt-6 text-lg">
-        <h3 class="mb-2 font-semibold">
-          {{ $t("pages.settings.customThemeEditorHeading") }}
-        </h3>
+    <SettingGroup :title="$t('pages.settings.groupAppearance')">
+      <ThemePicker />
+      <template v-if="theme.activeTheme === 'custom'">
         <CustomThemeEditor />
-        <h3 class="font-semibold">
-          {{ $t("pages.settings.customThemeImportHeading") }}
-        </h3>
-        <span class="text-dim-2 text-base">{{
-          $t("pages.settings.customThemeImportHeadingSubtext")
-        }}</span>
-        <div class="my-2 flex flex-row gap-2">
-          <button
-            class="bg-elevation-1 bg-elevation-2-hover border-accent flex cursor-pointer flex-row items-center gap-2 rounded-md border border-dotted px-4 py-1"
-            @click="importThemeFromJson"
-          >
-            <ArrowDownTrayIcon class="size-4" />
-            {{ $t("general.importAction") }}
-          </button>
-          <button
-            class="bg-elevation-1 bg-elevation-2-hover border-accent flex cursor-pointer flex-row items-center gap-2 rounded-md border border-dotted px-4 py-1"
-            @click="exportThemeToJson"
-          >
-            <ArrowUpTrayIcon class="size-4" />
-            {{ $t("general.exportAction") }}
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <section id="kanban-settings">
-      <h2 class="mt-8 text-2xl font-bold">
-        {{ $t("pages.settings.preferencesHeading") }}
-      </h2>
-      <span class="text-dim-3 mb-2">{{
-        $t("pages.settings.preferencesSubtext")
-      }}</span>
-
-      <div class="mt-4 flex w-[48rem] flex-row items-start justify-between">
-        <div>
-          <h3 class="text-lg">
-            {{ $t("pages.settings.preferencesZoomHeading") }}
-          </h3>
-          <span class="text-dim-2">
-            {{ $t("pages.settings.preferencesZoomSubtext") }}
-          </span>
-        </div>
-        <KanbanZoomAdjustment />
-      </div>
-
-      <div class="mt-4 flex w-[48rem] flex-row items-start justify-between">
-        <div>
-          <h3 class="text-lg">
-            {{ $t("pages.settings.preferencesAddToTopButtonHeading") }}
-          </h3>
-          <span class="text-dim-2">
-            {{ $t("pages.settings.preferencesAddToTopButtonSubtext") }}
-          </span>
-        </div>
-        <SwitchRoot
-          v-model:checked="globalSettingsStore.addToTopOfColumnButtonEnabled"
-          class="bg-elevation-2 bg-accent-checked relative flex h-[24px] w-[42px] cursor-pointer rounded-full shadow-sm focus-within:outline focus-within:outline-black"
-          @update:checked="(val) => globalSettingsStore.setAddToTopOfColumnButtonEnabled(val)"
+        <SettingRow
+          :label="$t('pages.settings.customThemeImportHeading')"
+          :description="$t('pages.settings.customThemeImportHeadingSubtext')"
         >
-          <SwitchThumb
-            class="bg-button-text my-auto block size-[18px] translate-x-0.5 rounded-full shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[19px]"
-          />
-        </SwitchRoot>
-      </div>
-
-      <div class="mt-4 flex w-[48rem] flex-row items-start justify-between">
-        <div>
-          <h3 class="text-lg">
-            {{ $t("pages.settings.preferencesDisplayNumberOfCardsHeading") }}
-          </h3>
-          <span class="text-dim-2">
-            {{ $t("pages.settings.preferencesDisplayNumberOfCardsSubtext") }}
-          </span>
-        </div>
-        <SwitchRoot
-          v-model:checked="globalSettingsStore.displayColumnCardCountEnabled"
-          class="bg-elevation-2 bg-accent-checked relative flex h-[24px] w-[42px] cursor-pointer rounded-full shadow-sm focus-within:outline focus-within:outline-black"
-          @update:checked="(val) => globalSettingsStore.setDisplayColumnCardCountEnabled(val)"
-        >
-          <SwitchThumb
-            class="bg-button-text my-auto block size-[18px] translate-x-0.5 rounded-full shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[19px]"
-          />
-        </SwitchRoot>
-      </div>
-
-      <div class="mt-4 flex w-[48rem] flex-row items-start justify-between">
-        <div>
-          <h3 class="text-lg">
-            {{ $t("pages.settings.preferencesDefaultRelativeDueDatesHeading") }}
-          </h3>
-          <span class="text-dim-2">
-            {{ $t("pages.settings.preferencesDefaultRelativeDueDatesSubtext") }}
-          </span>
-        </div>
-        <SwitchRoot
-          v-model:checked="globalSettingsStore.defaultRelativeDueDatesEnabled"
-          class="bg-elevation-2 bg-accent-checked relative flex h-[24px] w-[42px] cursor-pointer rounded-full shadow-sm focus-within:outline focus-within:outline-black"
-          @update:checked="(val) => globalSettingsStore.setDefaultRelativeDueDatesEnabled(val)"
-        >
-          <SwitchThumb
-            class="bg-button-text my-auto block size-[18px] translate-x-0.5 rounded-full shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[19px]"
-          />
-        </SwitchRoot>
-      </div>
-    </section>
-
-    <section id="miscellaneous-settings">
-      <h2 class="mb-2 mt-8 text-2xl font-bold">
-        {{ $t("pages.settings.miscellaneousHeading") }}
-      </h2>
-
-      <div class="flex flex-col gap-4">
-        <div class="flex w-[48rem] flex-row items-start justify-between">
-          <div>
-            <h3 class="text-lg">
-              {{ $t("pages.settings.languageSelectorHeading") }}
-              <span class="text-dim-3 text-sm">{{
-                locale != "en" ? "(Language)" : ""
-              }}</span>
-            </h3>
-            <span class="text-dim-2">
-              {{ $t("pages.settings.languageSelectorSubtext") }}
-            </span>
-          </div>
-          <LanguageSelector />
-        </div>
-
-        <div class="flex w-[48rem] flex-row items-start justify-between">
-          <div>
-            <h3 class="text-lg">
-              {{ $t("pages.settings.miscellaneousAnimationsHeading") }}
-            </h3>
-            <span class="text-dim-2">
-              {{ $t("pages.settings.miscellaneousAnimationsSubtext") }}
-            </span>
-          </div>
-          <SwitchRoot
-            v-model:checked="globalSettingsStore.animationsEnabled"
-            class="bg-elevation-2 bg-accent-checked relative flex h-[24px] w-[42px] cursor-pointer rounded-full shadow-sm focus-within:outline focus-within:outline-black"
-            @update:checked="(val) => globalSettingsStore.setAnimationsEnabled(val)"
-          >
-            <SwitchThumb
-              class="bg-button-text my-auto block size-[18px] translate-x-0.5 rounded-full shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[19px]"
-            />
-          </SwitchRoot>
-        </div>
-
-        <div class="flex w-[48rem] flex-row items-start justify-between">
-          <div>
-            <h3 class="text-lg">
-              {{ $t("pages.settings.miscellaneousDisableSpellcheckHeading") }}
-            </h3>
-            <span class="text-dim-2">
-              {{ $t("pages.settings.miscellaneousDisableSpellcheckSubtext") }}
-            </span>
-          </div>
-          <SwitchRoot
-            v-model:checked="globalSettingsStore.disableSpellcheck"
-            class="bg-elevation-2 bg-accent-checked relative flex h-[24px] w-[42px] cursor-pointer rounded-full shadow-sm focus-within:outline focus-within:outline-black"
-            @update:checked="(val) => globalSettingsStore.setDisableSpellcheck(val)"
-          >
-            <SwitchThumb
-              class="bg-button-text my-auto block size-[18px] translate-x-0.5 rounded-full shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[19px]"
-            />
-          </SwitchRoot>
-        </div>
-
-        <div class="flex w-[48rem] flex-row items-start justify-between">
-          <div>
-            <h3 class="text-lg">
-              {{ $t("pages.settings.miscellaneousAutostartHeading") }}
-            </h3>
-            <span class="text-dim-2">
-              {{ $t("pages.settings.miscellaneousAutostartSubtext") }}
-            </span>
-          </div>
-          <SwitchRoot
-            v-model:checked="globalSettingsStore.autostartEnabled"
-            class="bg-elevation-2 bg-accent-checked relative flex h-[24px] w-[42px] cursor-pointer rounded-full shadow-sm focus-within:outline focus-within:outline-black"
-            @update:checked="(val) => globalSettingsStore.setAutostartEnabled(val)"
-          >
-            <SwitchThumb
-              class="bg-button-text my-auto block size-[18px] translate-x-0.5 rounded-full shadow-sm transition-transform duration-100 will-change-transform data-[state=checked]:translate-x-[19px]"
-            />
-          </SwitchRoot>
-        </div>
-
-        <div class="flex w-[48rem] flex-row items-start justify-between">
-          <div class="mb-8 flex w-[48rem] flex-row items-start justify-between">
-            <div>
-              <h3 class="text-lg">
-                {{ $t("pages.settings.miscellaneousDeleteAllDataHeading") }}
-              </h3>
-              <span class="text-dim-2"
-                ><span class="text-red-500">{{
-                  $t("pages.settings.miscellaneousDeleteAllDataSubtextRed")
-                }}</span>
-                {{
-                  $t("pages.settings.miscellaneousDeleteAllDataSubtext")
-                }}</span
-              >
-            </div>
-            <button
-              class="text-buttons bg-accent transition-button rounded-md px-4 py-2"
-              @click="deleteBoardModalVisible = true"
-            >
-              Delete
+          <div class="flex gap-2">
+            <button type="button" class="outline-button h-9 px-3" @click="importThemeFromJson">
+              {{ $t("general.importAction") }}
+            </button>
+            <button type="button" class="outline-button h-9 px-3" @click="exportThemeToJson">
+              {{ $t("general.exportAction") }}
             </button>
           </div>
-        </div>
-      </div>
-    </section>
+        </SettingRow>
+      </template>
+      <SettingSwitch
+        :label="$t('pages.settings.miscellaneousAnimationsHeading')"
+        :description="$t('pages.settings.miscellaneousAnimationsSubtext')"
+        :value="settings.animationsEnabled"
+        @change="settings.setAnimationsEnabled"
+      />
+    </SettingGroup>
+
+    <SettingGroup :title="$t('pages.settings.groupBoards')">
+      <SettingRow
+        :label="$t('pages.settings.preferencesZoomHeading')"
+        :description="$t('pages.settings.preferencesZoomSubtext')"
+      >
+        <KanbanZoomAdjustment />
+      </SettingRow>
+      <SettingSwitch
+        :label="$t('pages.settings.preferencesAddToTopButtonHeading')"
+        :description="$t('pages.settings.preferencesAddToTopButtonSubtext')"
+        :value="settings.addToTopOfColumnButtonEnabled"
+        @change="settings.setAddToTopOfColumnButtonEnabled"
+      />
+      <SettingSwitch
+        :label="$t('pages.settings.preferencesDisplayNumberOfCardsHeading')"
+        :description="$t('pages.settings.preferencesDisplayNumberOfCardsSubtext')"
+        :value="settings.displayColumnCardCountEnabled"
+        @change="settings.setDisplayColumnCardCountEnabled"
+      />
+      <SettingSwitch
+        :label="$t('pages.settings.preferencesDefaultRelativeDueDatesHeading')"
+        :description="$t('pages.settings.preferencesDefaultRelativeDueDatesSubtext')"
+        :value="settings.defaultRelativeDueDatesEnabled"
+        @change="settings.setDefaultRelativeDueDatesEnabled"
+      />
+    </SettingGroup>
+
+    <SettingGroup :title="$t('pages.settings.groupGeneral')">
+      <SettingRow
+        v-slot="{ id }"
+        :label="$t('pages.settings.languageSelectorHeading') + (locale === 'en' ? '' : ' (Language)')"
+        :description="$t('pages.settings.languageSelectorSubtext')"
+      >
+        <LanguageSelector :aria-labelledby="id" />
+      </SettingRow>
+      <SettingSwitch
+        :label="$t('pages.settings.miscellaneousDisableSpellcheckHeading')"
+        :description="$t('pages.settings.miscellaneousDisableSpellcheckSubtext')"
+        :value="settings.disableSpellcheck"
+        @change="settings.setDisableSpellcheck"
+      />
+      <SettingSwitch
+        :label="$t('pages.settings.miscellaneousAutostartHeading')"
+        :description="$t('pages.settings.miscellaneousAutostartSubtext')"
+        :value="settings.autostartEnabled"
+        @change="settings.setAutostartEnabled"
+      />
+    </SettingGroup>
+
+    <SettingGroup :title="$t('pages.settings.groupData')">
+      <SettingRow
+        :label="$t('pages.import.importExportHeading')"
+        :description="$t('pages.import.importExportSubtext')"
+      >
+        <NuxtLink to="/import" class="outline-button h-9 px-3">{{ $t("pages.settings.openImport") }}</NuxtLink>
+      </SettingRow>
+      <SettingRow
+        :label="$t('pages.settings.miscellaneousDeleteAllDataHeading')"
+        :description="$t('pages.settings.miscellaneousDeleteAllDataSubtext')"
+      >
+        <button type="button" class="danger-button h-9 px-4" @click="deleteDataModalVisible = true">
+          {{ $t("general.deleteAction") }}
+        </button>
+      </SettingRow>
+    </SettingGroup>
   </main>
 </template>
 
 <script setup lang="ts">
-import type { ThemeIdentifiers } from "@/types/kanban-types";
-
 import { kanriThemeSchema } from "@/types/json-schemas";
-import emitter from "@/utils/emitter";
-import { catppuccin, dark, light } from "@/utils/themes";
-import {
-  ArrowDownTrayIcon,
-  ArrowUpTrayIcon,
-  MoonIcon,
-  SunIcon,
-  SwatchIcon,
-} from "@heroicons/vue/24/outline";
-
 import { message, open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 
-import { useI18n } from "vue-i18n";
-
 const router = useRouter();
 
-const globalSettingsStore = useSettingsStore();
+const settings = useSettingsStore();
 const theme = useThemeStore();
 
 const { t, locale } = useI18n();
 
-const { activeTheme } = toRefs(theme)
-const themeEditorDisplayed = computed(() => activeTheme.value === "custom");
-const systemTheme = useDark();
-
-const deleteBoardModalVisible = ref(false);
-
-const setTheme = async (themeName: ThemeIdentifiers) => {
-  activeTheme.value = themeName;
-
-  const themes = { catppuccin, dark, light };
-
-  if (themeName === "custom") {
-    // handling is done through watcher in CustomThemeEditor
-    return;
-  }
-
-  if (themeName === "auto") {
-    const resolvedThemeName = systemTheme.value ? "dark" : "light";
-    await theme.toggleAutoTheme(resolvedThemeName);
-
-    return;
-  }
-
-  await theme.setTheme(themeName, themes[themeName]);
-};
-
-const themeIconClass = (theme: string) => {
-  if (theme === activeTheme.value) return "text-accent";
-  else return "";
-};
+const deleteDataModalVisible = ref(false);
 
 const deleteAllData = async () => {
-  if (!deleteBoardModalVisible.value) return;
-
-  await globalSettingsStore.deleteAllData();
-  activeTheme.value = "dark";
+  await settings.deleteAllData();
 
   router.go(0);
 
@@ -462,18 +207,5 @@ const importThemeFromJson = async () => {
   if (zodParsed === null) return;
 
   await theme.setTheme("custom", zodParsed);
-
-  // Manual refresh
-  router.go(0);
 };
 </script>
-
-<style>
-.bg-accent-checked[data-state="checked"] {
-  background-color: var(--accent);
-}
-
-.bg-text {
-  background-color: var(--text);
-}
-</style>

@@ -1,105 +1,54 @@
-<!-- SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, gitoak -->
-<!-- -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!--
-Kanri is an offline Kanban board app made using Tauri and Nuxt.
-Copyright (C) 2022-2026 trobonox <hello@trobo.dev>
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal :label="$t('modals.renameBoard.title')" :blur-background="false" @closeModal="closeModal()">
+  <Modal :title="$t('modals.renameBoard.title')" @closeModal="$emit('closeModal')">
     <template #content>
-      <main class="min-w-[32rem] max-w-3xl" @keypress.enter="renameBoard()">
-        <div class="flex flex-row items-start justify-between">
-          <h1 class="pointer-events-auto pr-5 text-2xl font-bold">
-            {{ $t("modals.renameBoard.title") }}
-          </h1>
-          <XMarkIcon
-            class="text-accent-hover size-6 cursor-pointer"
-            @click="closeModal()"
-          />
-        </div>
-        <section id="inputs" class="mt-4 flex flex-col">
-          <label class="text-medium text-dim-1 mb-2 text-lg" for="boardName">{{
-            $t("modals.renameBoard.name")
-          }}</label>
-          <input
-            id="boardName"
-            v-model="newBoardName"
-            class="placeholder:text-dim-3-placeholder bg-elevation-2 border-elevation-3 border-accent-focus h-10 max-w-80 rounded-md border p-2 transition-colors duration-300 focus:border-2 focus:border-dotted focus:outline-none"
-            maxlength="500"
-            :placeholder="$t('modals.renameBoard.placeholder')"
-            type="text"
-            data-autofocus
-          />
-        </section>
-        <section
-          id="buttons"
-          class="mt-8 flex w-full flex-row items-center justify-end gap-8"
+      <form @submit.prevent="rename">
+        <label class="mb-1.5 block font-semibold" :for="id">{{ $t("modals.renameBoard.name") }}</label>
+        <input
+          :id="id"
+          v-model="name"
+          data-autofocus
+          class="field h-11 w-full px-3"
+          maxlength="500"
+          :placeholder="$t('modals.renameBoard.placeholder')"
+          type="text"
+          @focus="($event.target as HTMLInputElement).select()"
         >
-          <button
-            class="text-accent-hover transition-button"
-            @click="closeModal()"
-          >
+        <div class="mt-6 flex justify-end gap-2">
+          <button type="button" class="quiet-button h-9 px-3" @click="$emit('closeModal')">
             {{ $t("general.cancelAction") }}
           </button>
-          <button
-            class="bg-accent text-buttons transition-button rounded-md px-4 py-2"
-            @click="renameBoard()"
-          >
-            {{ $t("general.renameAction") }}
-          </button>
-        </section>
-      </main>
+          <button type="submit" class="primary-button h-9 px-4">{{ $t("general.renameAction") }}</button>
+        </div>
+      </form>
     </template>
   </Modal>
 </template>
 
 <script setup lang="ts">
 import type { Board } from "@/types/kanban-types";
-
 import emitter from "@/utils/emitter";
-import { XMarkIcon } from "@heroicons/vue/24/outline";
 
 const emit = defineEmits<{
   (e: "closeModal"): void;
   (e: "renameBoard", boardId: string, newBoardName: string): void;
 }>();
 
-const newBoardName = ref("");
+const id = useId();
+const name = ref("");
 const boardId = ref("");
 
-onMounted(() => {
-  emitter.on(
-    "openBoardRenameModal",
-    (params: { board: Board }) => {
-      newBoardName.value = params.board.title;
-      boardId.value = params.board.id;
-    }
-  );
-});
-
-const renameBoard = () => {
-  if (newBoardName.value == null || !/\S/.test(newBoardName.value)) return;
-
-  emit("renameBoard", boardId.value, newBoardName.value);
-  closeModal();
+const onOpen = ({ board }: { board: Board }) => {
+  name.value = board.title;
+  boardId.value = board.id;
 };
+onMounted(() => emitter.on("openBoardRenameModal", onOpen));
+onBeforeUnmount(() => emitter.off("openBoardRenameModal", onOpen));
 
-const closeModal = () => {
-  newBoardName.value = "";
+const rename = () => {
+  if (!name.value.trim()) return;
+  emit("renameBoard", boardId.value, name.value.trim());
   emit("closeModal");
 };
 </script>

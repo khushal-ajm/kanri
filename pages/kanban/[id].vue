@@ -66,18 +66,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     />
     <ModalConfirmation
       :open="deleteBoardModalVisible"
-      close-button-text="Cancel"
-      confirm-button-text="Delete"
-      description="Are you sure you want to delete the board? This action is irreverisble."
+      :close-button-text="$t('general.cancelAction')"
+      :confirm-button-text="$t('general.deleteAction')"
       :title="$t('pages.kanban.deleteBoardAction') + '?'"
       @closeModal="deleteBoardModalVisible = false"
       @confirmAction="deleteBoard"
     />
     <ModalConfirmation
       :open="removeColumnModalVisible"
-      close-button-text="Cancel"
-      confirm-button-text="Delete"
-      description="Are you sure you want to delete this column? This action is irreverisble."
+      :close-button-text="$t('general.cancelAction')"
+      :confirm-button-text="$t('general.deleteAction')"
       :title="$t('components.kanban.column.deleteColumnAction') + '?'"
       @closeModal="columnRemoveDialog.cancel()"
       @confirmAction="columnRemoveDialog.confirm(true)"
@@ -479,7 +477,7 @@ const scrollView = () => {
   if (!columns || columns.length === 0) return;
 
   columns[columns.length - 1].scrollIntoView({
-    behavior: "smooth",
+    behavior: settings.animationsEnabled ? "smooth" : "auto",
     inline: "end",
   });
 };

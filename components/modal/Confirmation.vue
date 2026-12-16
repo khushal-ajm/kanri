@@ -1,76 +1,23 @@
-<!-- SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, gitoak-->
-<!-- -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!--
-Kanri is an offline Kanban board app made using Tauri and Nuxt.
-Copyright (C) 2022-2026 trobonox <hello@trobo.dev>
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <Modal
-    :label="title || $t('modal.confirmation.sure')"
-    :blur-background="false"
-    @closeModal="closeModal()"
-    @enterKeyPressed="
-      $emit('confirmAction', boardId);
-      closeModal();
-    "
-  >
+  <Modal :title="title || $t('modals.confirmation.sure')" @closeModal="$emit('closeModal')" @enterKeyPressed="confirm">
     <template #content>
-      <main class="min-w-[28rem] max-w-[30rem]">
-        <div class="flex flex-row items-start justify-between">
-          <h1 class="pointer-events-auto pr-5 text-2xl font-bold">
-            {{ title || $t("modal.confirmation.sure") }}
-          </h1>
-          <XMarkIcon
-            class="text-accent-hover size-6 cursor-pointer"
-            @click="closeModal()"
-          />
-        </div>
-        <p class="ml-0.5 mt-2 text-lg">
-          {{ modalDescription }}
-        </p>
-        <section
-          id="buttons"
-          class="mt-8 flex w-full flex-row items-center justify-end gap-8"
-        >
-          <button
-            class="text-accent-hover transition-button"
-            @click="closeModal()"
-          >
-            {{ closeButtonText || $t("modal.confirmation.negative") }}
-          </button>
-          <button
-            data-autofocus
-            class="bg-accent text-buttons transition-button rounded-md px-4 py-2"
-            @click="
-              $emit('confirmAction', boardId);
-              closeModal();
-            "
-          >
-            {{ confirmButtonText || $t("modal.confirmation.positive") }}
-          </button>
-        </section>
-      </main>
+      <p class="text-dim-2 [overflow-wrap:anywhere]">{{ text }}</p>
+      <div class="mt-6 flex justify-end gap-2">
+        <button type="button" class="quiet-button h-9 px-3" @click="$emit('closeModal')">
+          {{ closeButtonText || $t("modals.confirmation.negative") }}
+        </button>
+        <button type="button" data-autofocus class="danger-button h-9 px-4" @click="confirm">
+          {{ confirmButtonText || $t("modals.confirmation.positive") }}
+        </button>
+      </div>
     </template>
   </Modal>
 </template>
 
 <script setup lang="ts">
 import emitter from "@/utils/emitter";
-import { XMarkIcon } from "@heroicons/vue/24/outline";
 
 const props = defineProps<{
   closeButtonText?: string;
@@ -85,26 +32,28 @@ const emit = defineEmits<{
 }>();
 
 const boardId = ref("");
-const modalDescription = ref(props.description || "");
+const text = ref(props.description ?? "");
+
+const onBoardDelete = (params: { description: string; id: string }) => {
+  boardId.value = params.id;
+  text.value = params.description;
+};
+const onDescription = (params: { description: string }) => {
+  text.value = params.description;
+};
 
 onMounted(() => {
-  emitter.on(
-    "openBoardDeleteModal",
-    (params: { description: string; id: string }) => {
-      boardId.value = params.id;
-      modalDescription.value = params.description;
-    }
-  );
-
-  emitter.on(
-    "openModalWithCustomDescription",
-    (params: { description: string }) => {
-      modalDescription.value = params.description;
-    }
-  );
+  emitter.on("openBoardDeleteModal", onBoardDelete);
+  emitter.on("openModalWithCustomDescription", onDescription);
 });
 
-const closeModal = () => {
+onBeforeUnmount(() => {
+  emitter.off("openBoardDeleteModal", onBoardDelete);
+  emitter.off("openModalWithCustomDescription", onDescription);
+});
+
+const confirm = () => {
+  emit("confirmAction", boardId.value);
   emit("closeModal");
 };
 </script>

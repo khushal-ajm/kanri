@@ -1,90 +1,39 @@
-<!-- SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev> -->
-<!-- -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!--
-Kanri is an offline Kanban board app made using Tauri and Nuxt.
-Copyright (C) 2022-2026 trobonox <hello@trobo.dev>
 
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <div class="flex flex-row items-center">
-    <Tooltip direction="top" :label="$t('components.kanban.zoomAdjustment.decreaseLevel')">
-      <template #trigger>
-        <button
-          class="bg-elevation-1 bg-elevation-2-hover transition-button border-elevation-2 rounded-l-2xl border-r px-3.5 py-2"
-          @click="decreaseZoomLevel"
-        >
-          <MagnifyingGlassMinusIcon class="size-5" />
-        </button>
-      </template>
-    </Tooltip>
-    <Tooltip direction="top" :label="$t('components.kanban.zoomAdjustment.reset')">
-      <template #trigger>
-        <button
-          class="bg-elevation-1 bg-elevation-2-hover transition-button border-elevation-2 px-3.5 py-1.5"
-          @click="resetZoomLevel"
-        >
-          {{ columnZoomLevel * 50 + 100 }}%
-        </button>
-      </template>
-    </Tooltip>
-    <Tooltip direction="top" :label="$t('components.kanban.zoomAdjustment.increaseLevel')">
-      <template #trigger>
-        <button
-          class="bg-elevation-1 bg-elevation-2-hover transition-button border-elevation-2 rounded-r-2xl border-l px-3.5 py-2"
-          @click="increaseZoomLevel"
-        >
-          <MagnifyingGlassPlusIcon class="size-5" />
-        </button>
-      </template>
-    </Tooltip>
+  <div class="field flex h-[38px] items-center px-1">
+    <button
+      type="button"
+      class="icon-button size-7 disabled:opacity-40"
+      :aria-label="$t('components.kanban.zoomAdjustment.decreaseLevel')"
+      :disabled="columnZoomLevel <= -1"
+      @click="settings.setColumnZoomLevel(columnZoomLevel - 1)"
+    >
+      <PhMinus class="size-3.5" />
+    </button>
+    <button
+      type="button"
+      class="quiet-button h-7 w-14 text-[13px]"
+      :title="$t('components.kanban.zoomAdjustment.reset')"
+      @click="settings.setColumnZoomLevel(0)"
+    >
+      {{ columnZoomLevel * 50 + 100 }}%
+    </button>
+    <button
+      type="button"
+      class="icon-button size-7 disabled:opacity-40"
+      :aria-label="$t('components.kanban.zoomAdjustment.increaseLevel')"
+      :disabled="columnZoomLevel >= 2"
+      @click="settings.setColumnZoomLevel(columnZoomLevel + 1)"
+    >
+      <PhPlus class="size-3.5" />
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import {
-  MagnifyingGlassMinusIcon,
-  MagnifyingGlassPlusIcon,
-} from "@heroicons/vue/24/solid";
+import { PhMinus, PhPlus } from "@phosphor-icons/vue";
 
 const settings = useSettingsStore();
 const { columnZoomLevel } = storeToRefs(settings);
-
-const increaseZoomLevel = () => {
-  if (columnZoomLevel.value + 1 > 2) return;
-  columnZoomLevel.value++;
-
-  nextTick(() => {
-    settings.setColumnZoomLevel(columnZoomLevel.value);
-  });
-};
-
-const decreaseZoomLevel = () => {
-  if (columnZoomLevel.value - 1 < -1) return;
-  columnZoomLevel.value--;
-
-  nextTick(() => {
-    settings.setColumnZoomLevel(columnZoomLevel.value);
-  });
-};
-
-const resetZoomLevel = () => {
-  columnZoomLevel.value = 0;
-
-  nextTick(() => {
-    settings.setColumnZoomLevel(columnZoomLevel.value);
-  });
-};
 </script>

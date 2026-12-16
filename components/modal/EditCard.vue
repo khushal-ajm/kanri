@@ -22,7 +22,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   <Modal
     :open="open"
     :label="$t('modals.editCard.title')"
-    :blur-background="false"
     panel-class="card-editor"
     @closeModal="$emit('closeModal')"
   >

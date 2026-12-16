@@ -36,117 +36,74 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     </ContextMenuTrigger>
 
     <ContextMenuPortal to=".default-layout">
-      <ContextMenuContent
-        class="text-normal bg-primary-darker border-elevation-1 icon-menu z-[999] w-[300px] rounded-md border p-1 shadow-lg"
-      >
-        <div class="px-2 pt-1.5">
-          <div class="bg-elevation-2 mb-2 flex rounded-md p-0.5 text-xs font-medium">
-            <button
-              class="flex-1 rounded-sm px-2 py-1 transition-colors"
-              :class="activeTab === 'icons' ? 'bg-elevation-3' : 'hover:bg-elevation-1'
-              "
-              @click="activeTab = 'icons'"
-            >Icons</button>
-            <button
-              class="flex-1 rounded-sm px-2 py-1 transition-colors"
-              :class="activeTab === 'custom' ? 'bg-elevation-3' : 'hover:bg-elevation-1'"
-              @click="activeTab = 'custom'"
-            >Custom</button>
-          </div>
+      <ContextMenuContent class="menu-panel w-[300px]">
+        <div class="tabs" role="tablist">
+          <button
+            v-for="tab in (['icons', 'custom'] as const)"
+            :key="tab"
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === tab"
+            @click="activeTab = tab"
+          >
+            {{ $t(`components.sidebar.pinMenu.${tab}`) }}
+          </button>
         </div>
 
         <template v-if="activeTab === 'icons'">
-          <div class="flex flex-col gap-1 px-2 pb-1">
-            <input
-              v-model="searchQuery"
-              type="text"
-              placeholder="Search icons..."
-              class="bg-elevation-2 focus:ring-accent mt-1 w-full rounded px-2 py-1 text-sm focus:outline-none focus:ring-1"
-            >
-          </div>
-          <ContextMenuSeparator class="bg-elevation-1 my-1 h-px" />
-
-          <div v-if="searchQuery" class="max-h-[300px] overflow-y-auto">
-            <div class="grid grid-cols-5 gap-1 p-1">
-              <ContextMenuItem
-                v-for="icon in searchResults"
-                :key="icon.name"
-                class="bg-elevation-2-hover flex cursor-pointer items-center justify-center rounded-md p-2"
-                :class="{ 'bg-elevation-3': selectedIconName === icon.name }"
-                @click="selectIcon(icon.component, icon.name)"
-              >
-                <Tooltip :label="icon.name">
-                  <template #trigger>
-                    <component :is="icon.component" class="size-5" />
-                  </template>
-                </Tooltip>
-              </ContextMenuItem>
-            </div>
-          </div>
-
-          <div v-else class="max-h-[300px] overflow-y-auto">
-            <div v-for="category in categories" :key="category">
-              <ContextMenuLabel class="text-dim-3 px-2 py-1.5 text-xs uppercase tracking-wide">{{
-                category
-              }}</ContextMenuLabel>
-              <div class="grid grid-cols-5 gap-1 p-1">
+          <input
+            v-model="searchQuery"
+            type="text"
+            class="field mb-2 h-9 w-full px-3"
+            :aria-label="$t('components.sidebar.pinMenu.search')"
+            :placeholder="$t('components.sidebar.pinMenu.search')"
+            @keydown.stop
+          >
+          <div class="custom-scrollbar max-h-[300px] overflow-y-auto">
+            <template v-for="group in iconGroups" :key="group.name">
+              <ContextMenuLabel v-if="group.name" class="text-dim px-1.5 pb-1 pt-2 text-xs font-semibold capitalize">
+                {{ group.name }}
+              </ContextMenuLabel>
+              <div class="grid grid-cols-6 gap-1">
                 <ContextMenuItem
-                  v-for="icon in getIconsByCategory(category)"
+                  v-for="icon in group.icons"
                   :key="icon.name"
-                  class="bg-elevation-2-hover flex cursor-pointer items-center justify-center rounded-md p-2"
-                  :class="{ 'bg-elevation-3': selectedIconName === icon.name }"
-                  @click="selectIcon(icon.component, icon.name)"
+                  class="pin-icon"
+                  :class="{ 'is-selected': selectedIconName === icon.name && !customChar }"
+                  :aria-label="icon.name"
+                  :title="icon.name"
+                  @select="selectIcon(icon.component, icon.name)"
                 >
-                  <Tooltip :label="icon.name">
-                    <template #trigger>
-                      <component :is="icon.component" class="size-5" />
-                    </template>
-                  </Tooltip>
+                  <component :is="icon.component" class="size-5" />
                 </ContextMenuItem>
               </div>
-              <ContextMenuSeparator
-                v-if="category !== categories[categories.length - 1]"
-                class="bg-elevation-1 my-1 h-px"
-              />
-            </div>
+            </template>
           </div>
         </template>
 
-        <template v-else>
-          <div class="flex flex-col gap-2 p-2">
-            <label class="text-dim-3 text-xs font-medium">Character / Emoji</label>
-            <div class="flex items-center gap-2">
-              <input
-                v-model="customCharInput"
-                type="text"
-                maxlength="5"
-                placeholder="e.g. 🐱 or A"
-                class="bg-elevation-2 focus:ring-accent w-full rounded px-2 py-1 text-sm focus:outline-none focus:ring-1"
-                @keydown.enter.prevent="applyCustomChar"
-              >
-              <button
-                class="bg-accent hover:bg-accent-hover disabled:bg-elevation-2 rounded px-3 py-1 text-xs font-semibold transition-colors"
-                :disabled="!customCharInput.trim()"
-                @click="applyCustomChar"
-              >Set</button>
-            </div>
-            <div class="flex gap-2">
-              <button
-                v-if="customChar"
-                class="bg-elevation-2-hover hover:bg-elevation-3 rounded px-2 py-1 text-xs"
-                @click="clearCustomChar"
-              >Clear</button>
-            </div>
+        <form v-else class="p-1" @submit.prevent="applyCustomChar">
+          <label class="text-dim mb-1.5 block text-[13px]" :for="`${props.board.id}-character`">
+            {{ $t("components.sidebar.pinMenu.character") }}
+          </label>
+          <div class="flex gap-2">
+            <input
+              :id="`${props.board.id}-character`"
+              v-model="customCharInput"
+              type="text"
+              class="field h-9 w-16 text-center text-base"
+              @keydown.stop
+            >
+            <button type="submit" class="primary-button h-9 px-3">{{ $t("general.saveAction") }}</button>
+            <button v-if="customChar" type="button" class="quiet-button h-9 px-3" @click="clearCustomChar">
+              {{ $t("components.sidebar.pinMenu.clear") }}
+            </button>
           </div>
-        </template>
+        </form>
 
-        <ContextMenuSeparator class="bg-elevation-1 my-2 h-px" />
-        <div class="px-2 pb-2">
-          <button
-            class="unpin-button bg-destructive/80 hover:bg-destructive text-destructive-content w-full rounded-md px-3 py-1.5 text-sm font-semibold transition-colors"
-            @click="unpin"
-          >Unpin Board</button>
-        </div>
+        <div class="menu-separator" />
+        <ContextMenuItem class="menu-item" @select="unpin">
+          <PhPushPinSlash />{{ $t("pages.kanban.unpinBoardAction") }}
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenuPortal>
   </ContextMenuRoot>
@@ -159,10 +116,9 @@ import {
   ContextMenuLabel,
   ContextMenuPortal,
   ContextMenuRoot,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "radix-vue";
-import { PhKanban } from "@phosphor-icons/vue";
+import { PhKanban, PhPushPinSlash } from "@phosphor-icons/vue";
 import type { Component } from "vue";
 import {
   availableIcons,
@@ -186,16 +142,17 @@ const emit = defineEmits([
 
 const searchQuery = ref("");
 
-const selectedIconName = ref("article");
+const selectedIconName = ref("");
 const selectedIcon = shallowRef<Component>(availableIcons[0].component);
 const customChar = ref<string>("");
 const customCharInput = ref("");
 const activeTab = ref<'icons' | 'custom'>(customChar.value ? 'custom' : 'icons');
 
-const searchResults = computed(() => {
-  if (!searchQuery.value) return [];
-  return searchIcons(searchQuery.value);
-});
+const iconGroups = computed(() =>
+  searchQuery.value
+    ? [{ name: "", icons: searchIcons(searchQuery.value) }]
+    : categories.map((name) => ({ name, icons: getIconsByCategory(name) }))
+);
 
 onMounted(async () => {
   if (props.board.pinIconText) {
@@ -249,26 +206,46 @@ const unpin = () => {
 </script>
 
 <style scoped>
-.overflow-y-auto::-webkit-scrollbar {
-  width: 8px;
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding: 3px;
+  border-radius: 9px;
+  background-color: var(--bg-primary);
 }
 
-.overflow-y-auto::-webkit-scrollbar-track {
-  background: var(--elevation-2);
-  border-radius: 4px;
+.tabs button {
+  flex: 1;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--text-mid);
+  font-size: 13px;
 }
 
-.overflow-y-auto::-webkit-scrollbar-thumb {
-  background: var(--elevation-3);
-  border-radius: 4px;
+.tabs button[aria-selected="true"] {
+  background-color: var(--surface-card);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font-weight: 600;
 }
 
-.overflow-y-auto::-webkit-scrollbar-thumb:hover {
-  background: var(--elevation-4);
+.pin-icon {
+  display: grid;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--text-mid);
+  cursor: pointer;
+  outline: none;
+  place-items: center;
 }
 
-.overflow-y-auto {
-  scrollbar-width: thin;
-  scrollbar-color: var(--elevation-3) var(--elevation-2);
+.pin-icon[data-highlighted] {
+  background-color: var(--menu-hover);
+}
+
+.pin-icon.is-selected {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
 }
 </style>
