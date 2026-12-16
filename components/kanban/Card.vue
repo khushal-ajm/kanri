@@ -208,10 +208,7 @@ const emit = defineEmits<{
 const { locale } = useI18n();
 
 const globalSettingsStore = useSettingsStore();
-const themeStore = useThemeStore();
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const savedColors: Ref<any> = ref(null); // TODO: add types for saved theme in board
 const cardRef: Ref<HTMLDivElement | null> = ref(null);
 
 const name = ref(props.card.name);
@@ -239,10 +236,6 @@ watch(
   },
   { deep: true }
 );
-
-onMounted(() => {
-  savedColors.value = themeStore.colors;
-});
 
 const cardHasNoExtraProperties = computed(() => {
   return (
@@ -335,11 +328,7 @@ const cardBackgroundColor = computed(() => {
 });
 
 const cardTextColor = computed(() => {
-  if (cardBackgroundColor.value === "bg-elevation-2") {
-    if (savedColors.value) {
-      return getContrast(savedColors.value.elevation2);
-    }
-  }
+  if (cardBackgroundColor.value === "bg-elevation-2") return "text-normal";
 
   if (cardBackgroundColor.value.startsWith("#")) {
     return getContrast(cardBackgroundColor.value);
@@ -349,14 +338,7 @@ const cardTextColor = computed(() => {
 });
 
 const cardTextColorDim = computed(() => {
-  if (cardBackgroundColor.value === "bg-elevation-2") {
-    if (savedColors.value) {
-      if (getContrast(savedColors.value.elevation2) === "text-gray-50") {
-        return "text-gray-300";
-      }
-      return "text-gray-700";
-    }
-  }
+  if (cardBackgroundColor.value === "bg-elevation-2") return "text-dim-3";
 
   if (cardBackgroundColor.value.startsWith("#")) {
     if (getContrast(cardBackgroundColor.value) === "text-gray-50") {

@@ -8,7 +8,7 @@ import license from "rollup-plugin-license";
 // https://v3.nuxtjs.org/api/configuration/nuxt.config
 export default defineNuxtConfig({
   app: { pageTransition: { mode: "out-in", name: "page" } },
-  css: ["@/assets/css/scrollbars.css", "@/assets/css/global.css"],
+  css: ["@fontsource-variable/inter", "@/assets/css/scrollbars.css", "@/assets/css/global.css"],
   devtools: {
     enabled: false,
   },

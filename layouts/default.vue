@@ -21,23 +21,20 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 <template>
   <div
     :style="cssVars"
-    :class="[
-      settings.animationsEnabled ? '' : 'disable-animations',
-    ]"
-    class="default-layout custom-scrollbar-hidden h-screen overflow-auto"
+    :class="{ 'disable-animations': !settings.animationsEnabled }"
+    class="default-layout flex h-screen overflow-hidden"
   >
-    <div v-if="mounted">
+    <template v-if="ready">
       <Sidebar class="fixed left-0 w-8" />
-    </div>
-    <div class="min-h-screen pl-16">
-      <slot />
-    </div>
+      <div class="custom-scrollbar ml-16 min-w-0 flex-1 overflow-auto">
+        <slot />
+      </div>
+    </template>
   </div>
 </template>
 
-<script setup>
-import { hslToHex, rgbToHsl } from "@/utils/colorUtils";
-import { dark } from "@/utils/themes";
+<script setup lang="ts">
+import { resolveTokens, tokensToCssVars } from "@/utils/themeTokens";
 
 const { setLocale, setLocaleCookie } = useI18n();
 
@@ -46,108 +43,40 @@ const theme = useThemeStore();
 const layout = useLayoutStore();
 const boards = useBoardsStore();
 
-const systemTheme = useDark();
+const systemPrefersDark = usePreferredDark();
 
-const mounted = ref(false);
-const { colors: savedColors, autoThemeEnabled } = toRefs(theme)
+// Pages wait for this, so they never render with default settings or colours
+const ready = ref(false);
 
 onMounted(async () => {
-  // Load settings into pinia stores
-  await settings.loadSettings();
-  await theme.loadThemeSettings();
-  await layout.loadLayoutSettings();
-  await boards.init();
+  try {
+    await settings.loadSettings();
+    await theme.loadThemeSettings();
+    await layout.loadLayoutSettings();
+    await boards.init();
 
-  // Set locale cookies based on saved value
-  setLocale(settings.locale);
-  setLocaleCookie(settings.locale);
-
-  mounted.value = true;
-});
-
-watch(systemTheme, async (newValue) => {
-  const resolvedThemeName = newValue ? "dark" : "light";
-
-  if (autoThemeEnabled.value) {
-    theme.toggleAutoTheme(resolvedThemeName);
+    await setLocale(settings.locale as Parameters<typeof setLocale>[0]);
+    setLocaleCookie(settings.locale as Parameters<typeof setLocale>[0]);
+  } catch (error) {
+    console.error("Failed to load saved data:", error);
+  } finally {
+    ready.value = true;
   }
 });
 
-const increaseSaturation = (hex) => {
-  if (hex == undefined) return;
-
-  const rgb = hex
-    .replace(
-      /^#?([a-f\d])([a-f\d])([a-f\d])$/i,
-      (m, r, g, b) => "#" + r + r + g + g + b + b
-    )
-    .substring(1)
-    .match(/.{2}/g)
-    .map((x) => parseInt(x, 16));
-
-  const hslColor = rgbToHsl(...rgb);
-
-  hslColor[0] = Math.round(hslColor[0]);
-  hslColor[1] =
-    Math.round(hslColor[1]) < 80
-      ? Math.round(hslColor[1] + 20)
-      : Math.round(hslColor[1]);
-  hslColor[2] = Math.round(hslColor[2]);
-
-  return hslToHex(...hslColor);
-};
-
-const cssVars = computed(() => {
-  if (!savedColors.value) {
-    // until our store gets propagated with the saved colors, use dark theme as fallback
-    return {
-      "--accent": dark.accent,
-      "--accent-darker": dark.accentDarker,
-      "--bg-primary": dark.bgPrimary,
-      "--elevation-1": dark.elevation1,
-      "--elevation-2": dark.elevation2,
-      "--elevation-3": dark.elevation3,
-      "--logo-accent": increaseSaturation(dark.accent),
-      "--text": dark.text,
-      "--text-buttons": dark.textButtons,
-      "--text-dim-1": dark.textD1,
-      "--text-dim-2": dark.textD2,
-      "--text-dim-3": dark.textD3,
-      "--text-dim-4": dark.textD4,
-    };
-  } else {
-    return {
-      "--accent": savedColors.value.accent,
-      "--accent-darker": savedColors.value.accentDarker,
-      "--bg-primary": savedColors.value.bgPrimary,
-      "--elevation-1": savedColors.value.elevation1,
-      "--elevation-2": savedColors.value.elevation2,
-      "--elevation-3": savedColors.value.elevation3,
-      "--logo-accent": increaseSaturation(savedColors.value.accent),
-      "--text": savedColors.value.text,
-      "--text-buttons": savedColors.value.textButtons,
-      "--text-dim-1": savedColors.value.textD1,
-      "--text-dim-2": savedColors.value.textD2,
-      "--text-dim-3": savedColors.value.textD3,
-      "--text-dim-4": savedColors.value.textD4,
-    };
-  }
+watch(systemPrefersDark, (isDark) => {
+  if (theme.autoThemeEnabled) theme.toggleAutoTheme(isDark ? "dark" : "light");
 });
+
+const cssVars = computed(() =>
+  tokensToCssVars(resolveTokens(theme.activeTheme, theme.colors, systemPrefersDark.value))
+);
 </script>
 
 <style>
-.disable-animations * {
-  -webkit-transition: none !important;
-  -moz-transition: none !important;
-  -o-transition: none !important;
-  transition: none !important;
-}
-
 .default-layout {
   background-color: var(--bg-primary);
   color: var(--text);
-  transition: color 0.5s cubic-bezier(0.17, 0.67, 0.83, 0.67);
-  transition: background-color 0.5s cubic-bezier(0.17, 0.67, 0.83, 0.67);
   overscroll-behavior: none;
 }
 
@@ -172,7 +101,7 @@ const cssVars = computed(() => {
 }
 
 .bg-elevation-2-hover:hover {
-  background-color: var(--elevation-2);
+  background-color: var(--surface-hover);
 }
 
 .bg-elevation-3 {
@@ -291,39 +220,69 @@ const cssVars = computed(() => {
   overflow: hidden;
 }
 
+.text-danger {
+  color: var(--danger);
+}
+
 .transition-button {
-  transition-property:
-    color, background-color, border-color, text-decoration-color, fill, stroke;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 300ms;
+  transition: background-color var(--motion-fast), color var(--motion-fast);
+}
+
+.primary-button {
+  border-radius: 9px;
+  background-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  transition: background-color var(--motion-fast);
+}
+
+.primary-button:hover {
+  background-color: var(--accent-darker);
+}
+
+.quiet-button,
+.icon-button {
+  border-radius: 8px;
+  color: var(--text-mid);
+  transition: background-color var(--motion-fast);
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.quiet-button:hover,
+.icon-button:hover {
+  background-color: var(--surface-hover);
+}
+
+.field {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background-color: var(--surface-card);
+  color: var(--text);
+}
+
+.field::placeholder {
+  color: var(--text-dim);
+}
+
+.checkbox {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
 }
 
 .page-enter-active,
 .page-leave-active {
-  transition:
-    opacity 220ms cubic-bezier(0.4, 0, 0.2, 0.8),
-    transform 220ms cubic-bezier(0.4, 0, 0.2, 0.8);
-  will-change: opacity, transform;
-  overflow: hidden;
+  transition: opacity var(--motion-fast) ease;
 }
 
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(30px) scale(0.98);
-}
-
-.page-enter-to {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
-
-.page-leave-from {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
-
+.page-enter-from,
 .page-leave-to {
   opacity: 0;
-  transform: translateY(-10px) scale(0.99);
 }
 </style>
