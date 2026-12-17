@@ -86,6 +86,13 @@ export const commentText = z
   .max(maxCommentLength, `Comments must be at most ${maxCommentLength.toLocaleString("en-US")} characters of Markdown`)
   .refine((text) => /\S/.test(text), `A comment must not be empty: it takes 1 to ${maxCommentLength.toLocaleString("en-US")} characters`);
 
+/** Most characters in a tag name. */
+export const maxTagNameLength = 50;
+/** A tag colour: the tag editor's colour picker offers any #rrggbb colour. */
+export const tagColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Expected a tag colour as #rrggbb, such as #2563eb: the tag editor offers any colour in that form");
+
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
 
@@ -223,12 +230,30 @@ export const catalogue = {
   kanri_tag_card: {
     title: "Tag card",
     description:
-      "Applies one of the board's existing tags to a card, by the tag ID kanri_get_board returns. Agents can't create tags: " +
-      "if no suitable tag exists, ask the user. Returns the card's tags, its new version and its previous tags.",
+      "Applies one of the board's existing tags to a card, by the tag ID kanri_get_board returns. " +
+      "If no suitable tag exists, create it with kanri_create_tag first. Returns the card's tags, its new version and its previous tags.",
     input: z.strictObject({
       cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
       version,
       tagId: z.string().describe("The tag's ID, from kanri_get_board or kanri_get_card."),
+    }),
+    annotations: idempotentWrite,
+  },
+  kanri_create_tag: {
+    title: "Create tag",
+    description:
+      "Adds a tag to a board, for kanri_tag_card to apply, and returns it with created true. " +
+      "If the board already has a tag of that name, ignoring case and surrounding spaces, returns that tag with created false " +
+      "and changes nothing, so it is safe to call before every use.",
+    input: z.strictObject({
+      boardId: z.string().describe("The board's ID, from kanri_list_boards."),
+      name: z
+        .string()
+        .trim()
+        .min(1, `Tag name must not be empty: it takes 1 to ${maxTagNameLength} characters`)
+        .max(maxTagNameLength, `Tag name must be at most ${maxTagNameLength} characters`)
+        .describe(`The tag's name, 1 to ${maxTagNameLength} characters.`),
+      color: tagColor.optional().describe("A colour as #rrggbb, such as #2563eb. Without one the tag takes the theme's colour."),
     }),
     annotations: idempotentWrite,
   },

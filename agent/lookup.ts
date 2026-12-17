@@ -43,7 +43,7 @@ export const unknownSubtask = (subtaskId: string, card: Card) =>
 
 export const unknownTag = (tagId: string, board: Board) =>
   new AgentError(
-    `No tag with ID "${tagId}" on board "${board.title}" (${board.id}). Call kanri_get_board to see its tag IDs. Agents can't create tags.`,
+    `No tag with ID "${tagId}" on board "${board.title}" (${board.id}). Call kanri_get_board to see its tag IDs, or kanri_create_tag to add one.`,
   );
 
 export const findBoard = (boards: Boards, boardId: string): Board => {
