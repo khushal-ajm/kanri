@@ -56,26 +56,18 @@ _Avoid_: API, integration, MCP
 
 ### Agent workflow
 
-**Column role**:
-A column's part in the agent workflow: Review, Needs you or Done. A board has at most one column of each role.
-_Avoid_: Status, stage, lane type
+**Blocked by**:
+A card's link to the cards that must be finished before it can be worked on. What counts as finished is up to the project.
+_Avoid_: Depends on, dependency, prerequisite
 
-**Protected column**:
-A column with a role. Agents can read its cards but not change them, and only special tools move cards into it.
-_Avoid_: Locked column, read-only column
+**Parent card**:
+A card that groups other cards, its **child cards**, such as a spec and its tickets. One level deep only.
+_Avoid_: Epic, subcard, subtask (a subtask is a checklist item inside a card)
 
-**Evidence**:
-What an agent hands in with a card it says is done: the passing test run, the commit or PR, and, for a Bug, the failing regression test.
-_Avoid_: Proof, report
+**Comment**:
+A Markdown note on a card from the user or an agent, shown with its author. Agents can add comments but not edit or delete them.
+_Avoid_: Note, message, reply
 
-**Review gate**:
-The rule that an agent can put a card into Review only with evidence, and that only the user moves it on.
-_Avoid_: Approval, sign-off
-
-**Blocker**:
-An agent's note, on a card in Needs you, saying why it stopped and what it needs from the user.
-_Avoid_: Impediment, issue
-
-**Quick card**:
-A card in the fast lane, which an agent picks up without a spec but which still passes the review gate.
-_Avoid_: Small task, chore, fast-track card
+**Tracker template**:
+`docs/agents/issue-tracker-kanri.md`: a project's rules for using Kanri as its issue tracker. Workflow rules live here, not in Kanri.
+_Avoid_: Workflow config, agent guide
