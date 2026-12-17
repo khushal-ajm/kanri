@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** 05 (Tracer bullet: an agent lists my boards).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Settings shows whether an agent is connected right now, updating live.
 - [ ] Settings shows a copyable `claude mcp add --scope user …` command and a copyable Cursor configuration snippet for the user-wide Cursor config, both with the helper's real path.
@@ -21,3 +21,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] When agent access is off, the helper reports "agent access is turned off in Kanri's Settings"; when Kanri is closed, it reports "Kanri isn't running". If telling these apart proves unreliable, one combined message is acceptable and the ticket notes why.
 - [ ] All new strings are in the English locale and use theme colours.
 - [ ] Playwright tests cover the section's states and copy buttons; helper tests cover the two messages.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).

@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`. See `docs/adr/
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] A shared tool catalogue module defines each tool's name, description, input schema and annotations; it starts with `kanri_list_boards`, marked read-only.
 - [ ] A helper program package in this repo, built to one JS file run with `node`, serves MCP over stdio using the official MCP TypeScript SDK and lists tools from the catalogue even when Kanri is closed.
@@ -28,3 +28,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`. See `docs/adr/
 - [ ] Handler tests (vitest, real boards store) cover listing, loading and failed-load states.
 - [ ] Helper tests (MCP SDK in-memory client, fake socket server) cover the tool list with Kanri closed, "Kanri isn't running", recovery, forwarding and the `KANRI_SOCKET` override.
 - [ ] Manually verified: a real Claude Code session lists boards from `pnpm tauri dev` using `KANRI_SOCKET`.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).

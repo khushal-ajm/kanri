@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** 01 (Kanri can wait for a save to finish, and every card has an ID), 06 (An agent reads boards and cards, and searches them).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `kanri_update_card` takes a card number, a version and a partial patch of name, card type, priority, due date, due-date-done and colour; `null` clears a field.
 - [ ] `kanri_move_card` takes a card number, a version, a column on the same board and an optional position (default: end). Moving to another board is rejected.
@@ -24,3 +24,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] Card editor: after the open card is moved to another column, my edits in the editor still save to the card.
 - [ ] The Playwright Tauri stub can deliver an agent request into the page the way the relay does.
 - [ ] Handler tests cover patches, clearing, moves, version mismatch and previous values; Playwright tests cover rename-while-open and move-while-open.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).

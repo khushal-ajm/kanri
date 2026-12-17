@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Spec: Agent access
 
-Status: ready-for-agent
+Status: implemented (awaiting manual smoke test, ticket 12)
 
 Sources: research in `docs/research/2026-12-17-agent-access.md`; decisions in `docs/adr/0001-agent-access-through-a-stdio-helper-and-unix-socket.md` and `docs/adr/0002-card-numbers-are-one-global-sequence.md`; vocabulary in `GLOSSARY.md`.
 

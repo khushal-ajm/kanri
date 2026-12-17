@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`. See `docs/adr/
 
 **Blocked by:** 01 (Kanri can wait for a save to finish, and every card has an ID), 02 (Import and export keep every card field).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Cards have an optional card number, and a global counter is persisted alongside the boards.
 - [ ] On the first load after this ships, every card without a number gets one, ordered by board creation date (oldest first), then column order, then position in the column.
@@ -24,3 +24,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`. See `docs/adr/
 - [ ] The card shows `#N` and the card editor shows it too, using theme colours.
 - [ ] Dividers are not numbered and do not show a number.
 - [ ] Store tests cover assignment, backfill order and import renumbering; Playwright tests cover the number on screen.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).

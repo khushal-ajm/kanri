@@ -22,3 +22,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] Each tool has been exercised from a real Claude Code session, and the read and write tools from a real Cursor session, noting how Cursor behaves when Kanri is closed or reopened and which protocol revision it negotiates.
 - [ ] Any finding that contradicts the spec is recorded on this ticket under Comments.
 - [ ] CLAUDE.md's test section is corrected (tests run with `pnpm test` and `pnpm test:e2e`) and gains a short agent access section: the three parts, the shared catalogue, and the rule that agent writes go through the boards store.
+
+## Comments
+
+- 2026-12-17: The CLAUDE.md part (test section corrected; agent access section added) was done on `agent-access` in the review fixes. The manual checks above remain for a human.

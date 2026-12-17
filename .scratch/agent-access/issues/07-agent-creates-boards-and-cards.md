@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** 01 (Kanri can wait for a save to finish, and every card has an ID), 04 (Subtask wording and the new board defaults), 06 (An agent reads boards and cards, and searches them).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `kanri_create_board` takes a title and optional column titles; without columns it uses Backlog, Todo, Work in progress, Done. It never adds example cards.
 - [ ] `kanri_create_card` takes a board, a column, a name and optional fields (card type, priority, due date, colour, description in Markdown), and returns the card's number and version.
@@ -21,3 +21,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] Both tools reply only after the change has been saved to disk, and are not marked idempotent.
 - [ ] Created boards and cards appear in the open UI immediately and look exactly like ones I create.
 - [ ] Handler tests cover defaults, every validation error, and the save-before-reply behaviour.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).

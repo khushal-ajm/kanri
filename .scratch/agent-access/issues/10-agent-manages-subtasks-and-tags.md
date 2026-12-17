@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** 01 (Kanri can wait for a save to finish, and every card has an ID), 06 (An agent reads boards and cards, and searches them).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `kanri_add_subtask` adds a subtask by name to a card.
 - [ ] `kanri_update_subtask` renames a subtask and/or sets it finished or not, addressed by the subtask ID that reads return.
@@ -21,3 +21,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] The version check, previous values, name limits and save-before-reply behaviour apply to all four tools.
 - [ ] Changes appear in the open UI immediately, including in an open card editor.
 - [ ] Handler tests cover each tool, unknown IDs and the version check.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).

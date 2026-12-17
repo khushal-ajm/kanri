@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** 03 (Every card has a card number), 05 (Tracer bullet: an agent lists my boards).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `kanri_get_board` returns columns, the board's tags and, per card, its number, name, card type, priority, due date, tag names, subtask progress and a divider flag; no descriptions.
 - [ ] `kanri_get_board` on a board with more than 300 cards returns an error telling the agent to use `kanri_search_cards`.
@@ -24,3 +24,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] Unknown card numbers, boards and columns return an error naming what was not found and how to find it.
 - [ ] All three tools are marked read-only and return structured content plus a JSON text copy.
 - [ ] Handler tests cover each tool, the size limits, pagination, dividers, old data and Markdown conversion.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).

@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The boards store offers a way to wait for the next save of the boards to complete, which resolves after the data has been written and rejects if saving fails.
 - [ ] Several changes made close together can all wait on the same save.
@@ -20,3 +20,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] Cards that already have an ID keep it.
 - [ ] Existing autosave behaviour is unchanged for the UI.
 - [ ] Store tests cover waiting for a save and the ID backfill.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).

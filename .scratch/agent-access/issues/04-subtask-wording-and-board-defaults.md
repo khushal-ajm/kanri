@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Every English UI string that refers to a checklist entry says "subtask" instead of "task" (title, add button, placeholder, progress, rename, delete).
 - [ ] The Task card type keeps its name.
@@ -21,3 +21,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] The New board form's default columns are Backlog, Todo, Work in progress, Done.
 - [ ] The "with examples" option still works.
 - [ ] Playwright tests cover the new wording and the default columns.
+
+## Comments
+
+- 2026-12-17: Implemented and merged into the `agent-access` integration branch (final merge f20b54f, after code-review fixes).
