@@ -108,6 +108,14 @@ export const tagColor = z
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
 
+/** Sent to agents when they connect, before any tool call: Kanri leaves the workflow to each project. */
+export const serverInstructions =
+  "Kanri is a Kanban board with no built-in workflow: it stores cards, links, tags and comments, and never judges whether work is done. " +
+  "Before using Kanri as an issue tracker, read your project's docs/agents/issue-tracker.md and follow its rules for which board to use, " +
+  "which column counts as done, and which tags to apply. " +
+  "Post evidence (tests run, commits), questions for the user and progress notes with kanri_add_comment rather than rewriting the description. " +
+  "When unsure, ask in a comment and stop; don't guess.";
+
 export const catalogue = {
   kanri_list_boards: {
     title: "List boards",

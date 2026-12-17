@@ -108,6 +108,15 @@ describe("helper program", () => {
     expect(listBoards?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   });
 
+  it("tells the agent to follow its project's issue-tracker doc, while Kanri is closed", async () => {
+    const client = await agent({ KANRI_SOCKET: join(tempDir(), "agent.sock") });
+    const instructions = client.getInstructions();
+
+    expect(instructions).toMatch(/no built-in workflow/i);
+    expect(instructions).toContain("docs/agents/issue-tracker.md");
+    expect(instructions).toContain("kanri_add_comment");
+  });
+
   it("marks every read tool read-only", async () => {
     const client = await agent({ KANRI_SOCKET: join(tempDir(), "agent.sock") });
     const { tools } = await client.listTools();

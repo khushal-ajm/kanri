@@ -24,7 +24,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // Kanri unchanged. It holds no board logic.
 
 import { ProtocolError, ProtocolErrorCode, Server } from "@modelcontextprotocol/server";
-import { isToolName, listTools } from "../../agent/catalogue";
+import { isToolName, listTools, serverInstructions } from "../../agent/catalogue";
 import { callKanri } from "./kanri-socket";
 import { stayConnected } from "./presence";
 import { resolveSocketPath } from "./socket-path";
@@ -45,7 +45,7 @@ export const createHelperServer = ({
   replyTimeoutMs,
 }: HelperOptions = {}) => {
   const socketPath = resolveSocketPath(env, platform);
-  const server = new Server({ name: "kanri", version: "0.1.0" }, { capabilities: { tools: {} } });
+  const server = new Server({ name: "kanri", version: "0.1.0" }, { capabilities: { tools: {} }, instructions: serverInstructions });
 
   server.setRequestHandler("tools/list", () => ({ tools: listTools() }));
   server.setRequestHandler("tools/call", async (request) => {
