@@ -207,7 +207,8 @@
         "deletedDivider": "Deleted the divider",
         "deletedAllCards": "Deleted all cards in “{columnName}”",
         "duplicatedCard": "Duplicated “{cardName}”",
-        "priority": "{priority} priority"
+        "priority": "{priority} priority",
+      "comments": "{n} comment | {n} comments"
       },
       "searchBar": {
         "placeholder": "Filter cards",
@@ -321,6 +322,15 @@
       "taskName": "Subtask name",
       "taskRename": "Click to rename subtask",
       "taskDelete": "Delete subtask {taskName}",
+      "commentsTitle": "Comments",
+      "commentAdd": "Add a comment",
+      "commentPlaceholder": "Write a comment in Markdown...",
+      "commentSubmit": "Comment",
+      "commentEdit": "Edit comment",
+      "commentDelete": "Delete comment",
+      "commentEdited": "edited",
+      "commentAuthorYou": "You",
+      "commentAuthorAgent": "Agent",
       "tagAdd": "Add tag",
       "tagSearch": "Find or create a tag",
       "tagCreate": "Create “{tagName}”",

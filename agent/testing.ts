@@ -31,13 +31,14 @@ import type { ToolName } from "./catalogue";
 import type { ToolResult } from "./protocol";
 import type { ToolOutput } from "./tools";
 
-export const agentTest = (options: AgentHandlerOptions = {}) => {
+/** `agent` is the MCP client name every request carries, as the helper sends it. */
+export const agentTest = ({ agent, ...options }: AgentHandlerOptions & { agent?: string } = {}) => {
   setActivePinia(createPinia());
   const boards = useBoardsStore();
   const handle = createAgentHandler(options);
 
   /** Sends one tool request, as the relay does, and returns the raw tool result. */
-  const call = (tool: string, args: unknown = {}): Promise<ToolResult> => handle({ tool, arguments: args });
+  const call = (tool: string, args: unknown = {}): Promise<ToolResult> => handle({ tool, arguments: args, agent });
 
   /** Sends a request that must succeed, and returns its structured content. */
   call.ok = async <N extends ToolName>(tool: N, args: unknown = {}): Promise<ToolOutput<N>> => {

@@ -34,7 +34,16 @@ import { AgentError, type ToolImplementation } from "./tools/tool";
 export interface AgentRequest {
   tool: string;
   arguments?: unknown;
+  /** The agent's MCP client name, as the helper forwards it. */
+  agent?: unknown;
 }
+
+/** Most characters kept of an agent's client name. */
+const maxAgentNameLength = 100;
+
+/** The client name as stored on what the agent writes, or undefined when it sent none. */
+const agentNameOf = (agent: unknown) =>
+  typeof agent === "string" && agent.trim() ? agent.trim().slice(0, maxAgentNameLength) : undefined;
 
 export interface AgentHandlerOptions {
   /** How long a request waits for the boards to load before giving up. */
@@ -73,7 +82,7 @@ export const createAgentHandler = ({ loadTimeoutMs = 5000, accessEnabled = () =>
       if (!parsed.success) return toolError(`Invalid input: ${z.prettifyError(parsed.error)}`);
 
       const run = tools[request.tool] as ToolImplementation<typeof request.tool>;
-      return toolSuccess(await run(parsed.data, { boards }));
+      return toolSuccess(await run(parsed.data, { boards, agentName: agentNameOf(request.agent) }));
     } catch (error) {
       if (error instanceof AgentError) return toolError(error.message);
       console.error("Agent request failed:", error);

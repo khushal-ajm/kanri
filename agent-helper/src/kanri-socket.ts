@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createConnection } from "node:net";
-import { messages, toolError, type SocketReply, type ToolResult } from "../../agent/protocol";
+import { messages, toolError, type SocketReply, type SocketRequest, type ToolResult } from "../../agent/protocol";
 
 /** Longer than the relay's own timeout, so the relay normally answers first. */
 const defaultReplyTimeoutMs = 20_000;
@@ -38,7 +38,7 @@ export const callKanri = (
   socketPath: string,
   tool: string,
   args: unknown,
-  replyTimeoutMs = defaultReplyTimeoutMs,
+  { agent, replyTimeoutMs = defaultReplyTimeoutMs }: { agent?: string; replyTimeoutMs?: number } = {},
 ): Promise<ToolResult> =>
   new Promise((resolve) => {
     const id = randomUUID();
@@ -54,7 +54,7 @@ export const callKanri = (
     };
 
     socket.setTimeout(replyTimeoutMs, () => finish(toolError(messages.timedOut)));
-    socket.on("connect", () => socket.write(JSON.stringify({ id, tool, arguments: args }) + "\n"));
+    socket.on("connect", () => socket.write(JSON.stringify({ id, tool, arguments: args, agent } satisfies SocketRequest) + "\n"));
     socket.on("data", (chunk) => {
       buffer += chunk.toString("utf8");
       const newline = buffer.indexOf("\n");

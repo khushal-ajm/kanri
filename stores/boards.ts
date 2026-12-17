@@ -21,7 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { defineStore } from "pinia";
 import { toRaw } from "vue";
-import type { Board, Column, Card, Tag } from "@/types/kanban-types";
+import type { Board, Column, Card, CardComment, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
@@ -426,6 +426,8 @@ export const useBoardsStore = defineStore("boards", {
       copy.id = generateUniqueID();
       copy.name = `${copy.name} (copy)`;
       delete copy.number;
+      // The conversation is about the original card
+      delete copy.comments;
       this._numberCard(copy);
       col.cards.push(copy);
       b.lastEdited = new Date();
@@ -476,6 +478,35 @@ export const useBoardsStore = defineStore("boards", {
       mut(card);
       this._numberCard(card); // a divider renamed into a card
       b.lastEdited = new Date();
+    },
+    // Comments: kept apart from mutateCard so agents and the card editor share one path
+    /** Adds a comment at the end, as the newest, and returns it. */
+    addComment(
+      boardId: string,
+      columnId: string,
+      cardId: string,
+      { author, agentName, text }: Pick<CardComment, "author" | "agentName" | "text">,
+    ): CardComment | null {
+      const comment: CardComment = { id: generateUniqueID(), author, ...(agentName ? { agentName } : {}), text, createdAt: new Date() };
+      let added = false;
+      this.mutateCard(boardId, columnId, cardId, (card) => {
+        card.comments = [...(card.comments ?? []), comment];
+        added = true;
+      });
+      return added ? comment : null;
+    },
+    editComment(boardId: string, columnId: string, cardId: string, commentId: string, text: string) {
+      this.mutateCard(boardId, columnId, cardId, (card) => {
+        const comment = card.comments?.find(c => c.id === commentId);
+        if (!comment) return;
+        comment.text = text;
+        comment.editedAt = new Date();
+      });
+    },
+    deleteComment(boardId: string, columnId: string, cardId: string, commentId: string) {
+      this.mutateCard(boardId, columnId, cardId, (card) => {
+        card.comments = (card.comments ?? []).filter(c => c.id !== commentId);
+      });
     },
     reorderCards(boardId: string, columnId: string, nextCards: Card[]) {
       const b = this.boardById(boardId);

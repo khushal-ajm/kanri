@@ -81,11 +81,11 @@ const fakeKanri = async (path: string, reply: (request: Record<string, unknown>)
 
 /** An agent connected to the helper, as Claude Code is over stdio. */
 const clients: Client[] = [];
-const agent = async (env: Record<string, string | undefined>, replyTimeoutMs?: number) => {
+const agent = async (env: Record<string, string | undefined>, replyTimeoutMs?: number, name = "test-agent") => {
   const server = createHelperServer({ env, platform: "darwin", reconnectMs: 20, replyTimeoutMs });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
-  const client = new Client({ name: "test-agent", version: "1.0.0" });
+  const client = new Client({ name, version: "1.0.0" });
   await client.connect(clientSide);
   clients.push(client);
   return client;
@@ -145,12 +145,24 @@ describe("helper program", () => {
 
     expect(first).toMatchObject({ content: [{ type: "text", text: JSON.stringify(boards) }], structuredContent: boards });
     expect(kanri.requests).toEqual([
-      { id: expect.any(String), tool: "kanri_list_boards", arguments: {} },
-      { id: expect.any(String), tool: "kanri_list_boards", arguments: {} },
+      { id: expect.any(String), tool: "kanri_list_boards", arguments: {}, agent: "test-agent" },
+      { id: expect.any(String), tool: "kanri_list_boards", arguments: {}, agent: "test-agent" },
     ]);
     expect(kanri.requests[0]!.id).not.toBe(kanri.requests[1]!.id);
     const [firstConnection, secondConnection] = kanri.requestConnections;
     expect(firstConnection).not.toBe(secondConnection);
+  });
+
+  it("sends the agent's client name with each call, so Kanri can name it as a comment's author", async () => {
+    const socket = join(tempDir(), "agent.sock");
+    const kanri = await fakeKanri(socket);
+    const client = await agent({ KANRI_SOCKET: socket }, undefined, "claude-code");
+
+    await client.callTool({ name: "kanri_add_comment", arguments: { cardNumber: 1, text: "Done" } });
+
+    expect(kanri.requests).toEqual([
+      { id: expect.any(String), tool: "kanri_add_comment", arguments: { cardNumber: 1, text: "Done" }, agent: "claude-code" },
+    ]);
   });
 
   it("passes Kanri's tool errors through as tool errors", async () => {

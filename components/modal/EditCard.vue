@@ -49,6 +49,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
             :tasks="card.tasks ?? []"
             @update="(tasks) => $emit('setCardTasks', columnId, card?.id, tasks)"
           />
+          <CardEditorComments
+            :comments="card.comments ?? []"
+            @add="(text) => $emit('addComment', columnId, card?.id, text)"
+            @edit="(id, text) => $emit('editComment', columnId, card?.id, id, text)"
+            @delete="(id) => $emit('deleteComment', columnId, card?.id, id)"
+          />
         </div>
 
         <aside class="details">
@@ -154,6 +160,9 @@ const emit = defineEmits<{
   setCardType: [columnId: string, cardId: string | undefined, type: Card["type"]];
   setCardPriority: [columnId: string, cardId: string | undefined, priority: Card["priority"]];
   addGlobalTag: [tag: Tag];
+  addComment: [columnId: string, cardId: string | undefined, text: string];
+  editComment: [columnId: string, cardId: string | undefined, commentId: string, text: string];
+  deleteComment: [columnId: string, cardId: string | undefined, commentId: string];
   moveCard: [columnId: string];
   duplicateCard: [];
   deleteCard: [];

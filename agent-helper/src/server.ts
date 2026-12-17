@@ -51,7 +51,9 @@ export const createHelperServer = ({
   server.setRequestHandler("tools/call", async (request) => {
     const { name, arguments: args = {} } = request.params;
     if (!isToolName(name)) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${name}`);
-    return callKanri(socketPath, name, args, replyTimeoutMs);
+    // The client's own name, such as claude-code, so Kanri can name the author of a comment
+    const agent = server.getClientVersion()?.name;
+    return callKanri(socketPath, name, args, { agent, replyTimeoutMs });
   });
 
   // Shown as connected in Kanri's Settings from when the agent connects until it goes away

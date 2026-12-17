@@ -124,6 +124,10 @@ const dataWithEveryField = () => {
     type: "story",
     priority: "high",
     tags: [{ id: "tag", text: "Copy", color: null }],
+    comments: [
+      { id: "m1", author: "agent", agentName: "claude-code", text: "Draft is **ready**", createdAt: "2026-12-11T09:00:00.000Z" },
+      { id: "m2", author: "user", text: "Thanks", createdAt: "2026-12-12T09:00:00.000Z", editedAt: "2026-12-12T10:00:00.000Z" },
+    ],
   });
   return data;
 };

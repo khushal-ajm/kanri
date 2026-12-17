@@ -78,12 +78,12 @@ const installTauriStub = ({ saved: initial, failing, files, platform, appDataDir
   // Plays Kanri's socket relay: delivers an agent request to the page as an event and waits for the reply event
   const agent = {
     emitted,
-    request: async (tool: string, args: unknown) => {
+    request: async (tool: string, args: unknown, agentName?: string) => {
       const id = `e2e-${++agentRequestId}`;
       const reply = new Promise((resolve) => replies.set(id, resolve));
       while (!listeners["agent://request"]?.length) await new Promise((resolve) => setTimeout(resolve, 20));
       for (const handler of listeners["agent://request"] ?? []) {
-        callbacks.get(handler)?.({ event: "agent://request", id: 0, payload: { id, tool, arguments: args } });
+        callbacks.get(handler)?.({ event: "agent://request", id: 0, payload: { id, tool, arguments: args, agent: agentName } });
       }
       return reply;
     },
@@ -165,16 +165,20 @@ const installTauriStub = ({ saved: initial, failing, files, platform, appDataDir
 };
 
 type AgentStub = {
-  request: (tool: string, args: unknown) => Promise<unknown>;
+  request: (tool: string, args: unknown, agentName?: string) => Promise<unknown>;
   deliver: (event: string, payload: unknown) => Promise<void>;
   emitted: { event: string; payload: unknown }[];
 };
 
-/** Sends an agent tool request into the page, as Kanri's socket relay does, and returns the tool result. */
-export const agentRequest = (page: Page, tool: string, args: unknown = {}) =>
+/**
+ * Sends an agent tool request into the page, as Kanri's socket relay does, and returns the tool result.
+ * `agentName` is the MCP client name the helper forwards, such as claude-code.
+ */
+export const agentRequest = (page: Page, tool: string, args: unknown = {}, agentName?: string) =>
   page.evaluate(
-    ([tool, args]) => (window as unknown as { __KANRI_AGENT__: AgentStub }).__KANRI_AGENT__.request(tool as string, args),
-    [tool, args] as const,
+    ([tool, args, agentName]) =>
+      (window as unknown as { __KANRI_AGENT__: AgentStub }).__KANRI_AGENT__.request(tool as string, args, agentName as string | undefined),
+    [tool, args, agentName] as const,
   ) as Promise<{ content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean }>;
 
 /** The events the page has sent to Kanri's Rust side, oldest first. */

@@ -77,6 +77,7 @@ describe("kanri_create_card", () => {
         description: "",
         tags: [],
         subtasks: [],
+        comments: [],
       },
       board: { id: "app", title: "App" },
       column: { id: "todo", title: "Todo" },

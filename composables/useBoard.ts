@@ -214,6 +214,22 @@ export function useBoard(id: string | Ref<string>) {
     });
   };
 
+  // Comments, written by the user
+  const addCardComment = (columnId: string, cardId: string | undefined, text: string) => {
+    if (!board.value || !cardId) return;
+    store.addComment(board.value.id, columnId, cardId, { author: "user", text });
+  };
+
+  const editCardComment = (columnId: string, cardId: string | undefined, commentId: string, text: string) => {
+    if (!board.value || !cardId) return;
+    store.editComment(board.value.id, columnId, cardId, commentId, text);
+  };
+
+  const deleteCardComment = (columnId: string, cardId: string | undefined, commentId: string) => {
+    if (!board.value || !cardId) return;
+    store.deleteComment(board.value.id, columnId, cardId, commentId);
+  };
+
   // (Global) Card Tags
   const addGlobalTag = (tag: Tag) => {
     if (!board.value) return;
@@ -272,6 +288,9 @@ export function useBoard(id: string | Ref<string>) {
     setCardTasks,
     setCardDueDate,
     setCardTags,
+    addCardComment,
+    editCardComment,
+    deleteCardComment,
 
     // global tags
     addGlobalTag,

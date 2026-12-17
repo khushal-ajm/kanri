@@ -27,6 +27,8 @@ export type Boards = ReturnType<typeof useBoardsStore>;
 
 export interface ToolContext {
   boards: Boards;
+  /** The calling agent's MCP client name, when it sent one. */
+  agentName?: string;
 }
 
 /**

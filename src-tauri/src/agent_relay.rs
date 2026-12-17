@@ -80,6 +80,9 @@ struct SocketRequest {
     tool: String,
     #[serde(default)]
     arguments: Value,
+    /// The agent's MCP client name, which the webview stores as a comment's author
+    #[serde(default)]
+    agent: Option<String>,
 }
 
 /// Registers the relay. It starts when the webview reports agent access as on.
@@ -291,7 +294,7 @@ async fn relay<R: Runtime>(app: &AppHandle<R>, line: &str) -> Value {
     let (sender, receiver) = oneshot::channel();
     relay.pending.lock().unwrap().insert(id, sender);
 
-    let event = json!({ "id": id, "tool": request.tool, "arguments": request.arguments });
+    let event = json!({ "id": id, "tool": request.tool, "arguments": request.arguments, "agent": request.agent });
     if let Err(error) = app.emit(REQUEST_EVENT, event) {
         relay.pending.lock().unwrap().remove(&id);
         return json!({ "id": request.id, "error": format!("Kanri couldn't pass the request on: {error}") });

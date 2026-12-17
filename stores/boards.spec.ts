@@ -420,4 +420,55 @@ describe("boards store", () => {
       expect(store.cardByNumber(99)).toBeNull();
     });
   });
+
+  describe("card comments", () => {
+    const withCard = () => {
+      const store = useBoardsStore();
+      const id = store.createBoard("B", [{ id: "todo", title: "Todo", cards: [{ id: "c", name: "Card" }] }]);
+      const board = store.boardById(id)!;
+      board.lastEdited = new Date(0);
+      return { store, id, board, card: () => board.columns[0]!.cards[0]! };
+    };
+
+    it("adds comments oldest first, with their author, and marks the board edited", () => {
+      const { store, id, board, card } = withCard();
+      const first = store.addComment(id, "todo", "c", { author: "user", text: "Why?" })!;
+      const second = store.addComment(id, "todo", "c", { author: "agent", agentName: "claude-code", text: "Because" })!;
+
+      expect(card().comments).toEqual([
+        { id: first.id, author: "user", text: "Why?", createdAt: expect.any(Date) },
+        { id: second.id, author: "agent", agentName: "claude-code", text: "Because", createdAt: expect.any(Date) },
+      ]);
+      expect(first.id).not.toBe(second.id);
+      expect(new Date(board.lastEdited!).getTime()).toBeGreaterThan(0);
+    });
+
+    it("edits a comment's text, recording when", () => {
+      const { store, id, board, card } = withCard();
+      const comment = store.addComment(id, "todo", "c", { author: "user", text: "Tpyo" })!;
+      board.lastEdited = new Date(0);
+
+      store.editComment(id, "todo", "c", comment.id, "Typo");
+
+      expect(card().comments![0]).toMatchObject({ id: comment.id, text: "Typo", editedAt: expect.any(Date) });
+      expect(new Date(board.lastEdited!).getTime()).toBeGreaterThan(0);
+    });
+
+    it("deletes one comment", () => {
+      const { store, id, card } = withCard();
+      const keep = store.addComment(id, "todo", "c", { author: "user", text: "Keep" })!;
+      const drop = store.addComment(id, "todo", "c", { author: "user", text: "Drop" })!;
+
+      store.deleteComment(id, "todo", "c", drop.id);
+
+      expect(card().comments!.map((c) => c.id)).toEqual([keep.id]);
+    });
+
+    it("leaves a duplicated card without the original's comments", () => {
+      const { store, id, board } = withCard();
+      store.addComment(id, "todo", "c", { author: "user", text: "About this card only" });
+      store.duplicateCard(id, "todo", "c");
+      expect(board.columns[0]!.cards[1]!.comments ?? []).toEqual([]);
+    });
+  });
 });

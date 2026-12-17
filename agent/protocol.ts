@@ -28,6 +28,8 @@ export interface SocketRequest {
   id: string;
   tool: string;
   arguments: unknown;
+  /** The agent's MCP client name, from its `clientInfo`, such as `claude-code`. */
+  agent?: string;
 }
 
 /** One line on the socket, from Kanri to the helper: a tool result, or an error the relay hit. */

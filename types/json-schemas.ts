@@ -43,6 +43,15 @@ const kanriTagSchema = z.object({
   style: z.string().optional(),
 });
 
+const kanriCommentSchema = z.object({
+  id: z.string(),
+  author: z.enum(["user", "agent"]),
+  agentName: z.string().optional(),
+  text: z.string(),
+  createdAt: z.string(),
+  editedAt: z.string().optional(),
+});
+
 const kanriCardSchema = z.object({
   color: z.string().optional(),
   description: z.string().optional(),
@@ -66,6 +75,11 @@ const kanriCardSchema = z.object({
   type: z.enum(["story", "task", "bug"]).optional().catch(undefined),
   priority: z.enum(["urgent", "high", "medium", "low"]).optional().catch(undefined),
   tags: z.array(kanriTagSchema).optional().nullable(),
+  // A comment it can't read is dropped, instead of rejecting the whole file
+  comments: z
+    .array(z.unknown())
+    .transform((comments) => comments.flatMap((comment) => kanriCommentSchema.safeParse(comment).data ?? []))
+    .optional(),
 });
 
 const kanriColumnSchema = z.object({

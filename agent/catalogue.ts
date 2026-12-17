@@ -78,6 +78,14 @@ export const cardName = trimmedName("Card name").refine((name) => name !== divid
 /** A card colour as #rrggbb. */
 export const cardColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
 
+/** Most characters in a comment, as Markdown. */
+export const maxCommentLength = 10_000;
+/** A comment: Markdown, 1 to 10,000 characters, not only spaces. */
+export const commentText = z
+  .string()
+  .max(maxCommentLength, `Comments must be at most ${maxCommentLength.toLocaleString("en-US")} characters of Markdown`)
+  .refine((text) => /\S/.test(text), `A comment must not be empty: it takes 1 to ${maxCommentLength.toLocaleString("en-US")} characters`);
+
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
 
@@ -104,7 +112,7 @@ export const catalogue = {
     title: "Get card",
     description:
       "Reads one card in full by its card number (the N in #N): name, card type, priority, due date, colour, " +
-      "description as Markdown, subtasks and tags (with IDs), the board and column it is in, and its version. " +
+      "description as Markdown, subtasks and tags (with IDs), comments (oldest first, with author and time), the board and column it is in, and its version. " +
       "Changes to a card need the version from the latest read.",
     input: z.strictObject({ cardNumber: cardNumber.describe("The card number, without the #: 142 for #142.") }),
     annotations: readOnly,
@@ -235,6 +243,19 @@ export const catalogue = {
       tagId: z.string().describe("The tag's ID, from kanri_get_board or kanri_get_card."),
     }),
     annotations: idempotentWrite,
+  },
+  kanri_add_comment: {
+    title: "Add comment",
+    description:
+      "Adds a Markdown comment to a card, shown with your client's name as its author: use comments for evidence " +
+      "(tests run, commits), questions for the user and progress notes, instead of rewriting the description. " +
+      "Needs no version and doesn't change the card's version. Comments can't be edited or deleted by agents, " +
+      "and each call adds one, so don't repeat a call that succeeded. Returns the comment.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      text: commentText.describe(`The comment as Markdown, 1 to ${maxCommentLength.toLocaleString("en-US")} characters.`),
+    }),
+    annotations: additiveWrite,
   },
   kanri_update_card: {
     title: "Update card",

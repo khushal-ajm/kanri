@@ -23,7 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // field is always present, even on old cards saved before the field existed,
 // and tags carry their names alongside their IDs.
 
-import type { Board, Card, Tag } from "@/types/kanban-types";
+import type { Board, Card, CardComment, Tag } from "@/types/kanban-types";
 import { isDivider } from "@/utils/cardFields";
 import { htmlToMarkdown, htmlToText } from "./markdown";
 
@@ -57,6 +57,22 @@ const cardTags = (card: Card, board: Board) =>
 const subtasks = (card: Card) =>
   (card.tasks ?? []).map((task) => ({ id: task.id ?? null, name: task.name, finished: !!task.finished }));
 
+/** A comment, as agents see it. */
+export const serializeComment = (comment: CardComment) => ({
+  id: comment.id,
+  author: comment.author,
+  agentName: comment.agentName ?? null,
+  text: comment.text,
+  createdAt: isoDate(comment.createdAt),
+  editedAt: isoDate(comment.editedAt),
+});
+
+/** Oldest first. Comments are kept in that order; sorting covers hand-edited or imported data. */
+const comments = (card: Card) =>
+  (card.comments ?? [])
+    .map(serializeComment)
+    .sort((a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime());
+
 /** The short form of a card used in board reads and search results: no description. */
 export const cardSummary = (card: Card, board: Board) => {
   const tasks = subtasks(card);
@@ -87,6 +103,7 @@ export const cardDetail = (card: Card, board: Board) => ({
   description: htmlToMarkdown(card.description ?? ""),
   tags: cardTags(card, board),
   subtasks: subtasks(card),
+  comments: comments(card),
 });
 
 /** The text a search matches against: name, description and subtask names. */

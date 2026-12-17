@@ -90,6 +90,17 @@ limitations under the License.
             {{ finishedCount }}/{{ taskCount }}
           </span>
 
+          <span
+            v-if="commentCount > 0"
+            class="card-detail"
+            role="img"
+            :aria-label="$t('components.kanban.card.comments', commentCount)"
+            :title="$t('components.kanban.card.comments', commentCount)"
+          >
+            <PhChatCircle class="size-[1.15em]" aria-hidden="true" />
+            <span aria-hidden="true">{{ commentCount }}</span>
+          </span>
+
           <span v-if="card.dueDate" class="card-detail" :class="{ 'is-overdue': overdue }">
             <PhCheck v-if="card.isDueDateCompleted" weight="bold" class="size-[1.15em]" />
             <PhClock v-else class="size-[1.15em]" />
@@ -142,6 +153,7 @@ import { ensureReadable } from "@/utils/contrast";
 import { formatCountdown, formatDueDate, isOverdue } from "@/utils/dueDate";
 import { cardColors } from "@/utils/tint";
 import {
+  PhChatCircle,
   PhCheck,
   PhClock,
   PhCopy,
@@ -205,6 +217,7 @@ const hasDescription = computed(() =>
 
 const taskCount = computed(() => props.card.tasks?.length ?? 0);
 const finishedCount = computed(() => props.card.tasks?.filter((task) => task.finished).length ?? 0);
+const commentCount = computed(() => props.card.comments?.length ?? 0);
 
 // Keeps "in 5 minutes" and overdue dates right while the board stays open
 const now = useNow({ interval: 60_000 });
@@ -220,7 +233,7 @@ const dueDateText = computed(() => {
 const hasDetails = computed(
   () =>
     !isDivider.value &&
-    (!!props.card.number || fields.value.length > 0 || hasDescription.value || taskCount.value > 0 || !!props.card.dueDate)
+    (!!props.card.number || fields.value.length > 0 || hasDescription.value || taskCount.value > 0 || commentCount.value > 0 || !!props.card.dueDate)
 );
 
 const open = () => {

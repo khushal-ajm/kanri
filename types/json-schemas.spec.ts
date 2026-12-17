@@ -53,6 +53,14 @@ describe("importing cards", () => {
   });
 });
 
+describe("importing comments", () => {
+  it("drops a comment it can't read, keeping the card and its other comments", () => {
+    const good = { id: "m1", author: "user", text: "Hi", createdAt: "2026-12-11T09:00:00.000Z" };
+    const imported = importCard({ comments: [good, { id: "m2", author: "robot", text: "x" }, { text: 5 }] });
+    expect(imported.comments).toEqual([good]);
+  });
+});
+
 describe("importing a board", () => {
   // `Required` makes this fail to type-check when the board or card types gain a field
   const card = {
@@ -68,6 +76,10 @@ describe("importing a board", () => {
     tasks: [{ id: "t", finished: true, name: "Subtask" }],
     type: "story",
     tags: [{ id: "tag", text: "Tag", style: "", color: null }],
+    comments: [
+      { id: "m1", author: "agent", agentName: "claude-code", text: "Tests **pass**", createdAt: "2026-12-11T09:00:00.000Z" },
+      { id: "m2", author: "user", text: "Thanks", createdAt: "2026-12-12T09:00:00.000Z", editedAt: "2026-12-13T09:00:00.000Z" },
+    ],
   } satisfies Required<Card>;
 
   const board = {

@@ -54,6 +54,17 @@ export declare interface Tag {
   color?: string | null;
 }
 
+/** A Markdown note on a card, from the user or an agent. */
+export declare interface CardComment {
+  id: string;
+  author: "user" | "agent";
+  /** The agent's MCP client name, such as `claude-code`, when an agent wrote it. */
+  agentName?: string;
+  text: string;
+  createdAt: Date | string;
+  editedAt?: Date | string;
+}
+
 export declare type CardType = (typeof import("../utils/cardValues").CARD_TYPE_VALUES)[number];
 
 export declare type CardPriority = (typeof import("../utils/cardValues").CARD_PRIORITY_VALUES)[number];
@@ -72,6 +83,8 @@ export declare interface Card {
   tasks?: Array<Task>;
   type?: CardType;
   tags?: Array<Tag> | null;
+  /** Oldest first. */
+  comments?: Array<CardComment>;
 }
 
 export declare interface Theme {

@@ -25,6 +25,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import type { ToolName } from "../catalogue";
 import { createBoard } from "./create-board";
 import { createCard } from "./create-card";
+import { addComment } from "./add-comment";
 import { addSubtask } from "./add-subtask";
 import { getBoard } from "./get-board";
 import { getCard } from "./get-card";
@@ -49,6 +50,7 @@ export const tools = {
   kanri_update_subtask: updateSubtask,
   kanri_tag_card: tagCard,
   kanri_untag_card: untagCard,
+  kanri_add_comment: addComment,
   kanri_update_card: updateCard,
   kanri_move_card: moveCard,
 } satisfies { [N in ToolName]: ToolImplementation<N> };
