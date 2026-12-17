@@ -68,6 +68,8 @@ describe("importing a board", () => {
     tasks: [{ id: "t", finished: true, name: "Subtask" }],
     type: "story",
     tags: [{ id: "tag", text: "Tag", style: "", color: null }],
+    blockedBy: [7, 9],
+    parent: 3,
   } satisfies Required<Card>;
 
   const board = {

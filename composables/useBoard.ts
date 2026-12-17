@@ -23,6 +23,7 @@ import { computed, toValue } from "vue";
 import type { Ref } from "vue";
 import type { Board, Card, Column, Tag } from "@/types/kanban-types";
 import { useBoardsStore } from "@/stores/boards";
+import type { CardLinks } from "@/utils/cardLinks";
 
 export function useBoard(id: string | Ref<string>) {
   const store = useBoardsStore();
@@ -214,6 +215,12 @@ export function useBoard(id: string | Ref<string>) {
     });
   };
 
+  /** Throws a CardLinkError, changing nothing, if the links break a link rule. */
+  const setCardLinks = (columnId: string, cardId: string | undefined, links: CardLinks) => {
+    if (!board.value || !cardId) return;
+    store.setCardLinks(board.value.id, columnId, cardId, links);
+  };
+
   // (Global) Card Tags
   const addGlobalTag = (tag: Tag) => {
     if (!board.value) return;
@@ -272,6 +279,7 @@ export function useBoard(id: string | Ref<string>) {
     setCardTasks,
     setCardDueDate,
     setCardTags,
+    setCardLinks,
 
     // global tags
     addGlobalTag,

@@ -66,6 +66,9 @@ const kanriCardSchema = z.object({
   type: z.enum(["story", "task", "bug"]).optional().catch(undefined),
   priority: z.enum(["urgent", "high", "medium", "low"]).optional().catch(undefined),
   tags: z.array(kanriTagSchema).optional().nullable(),
+  // Card links, by card number; renumbered with the cards on import
+  blockedBy: z.array(z.number().int().positive()).optional().catch(undefined),
+  parent: z.number().int().positive().optional().catch(undefined),
 });
 
 const kanriColumnSchema = z.object({

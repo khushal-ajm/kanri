@@ -100,6 +100,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
               />
             </div>
 
+            <CardEditorLinks :card="card" @update="(links) => $emit('setCardLinks', columnId, card?.id, links)" />
+
             <div class="detail">
               <h3>{{ $t("modals.editCard.colorTitle") }}</h3>
               <CardEditorColorPicker
@@ -126,6 +128,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 <script setup lang="ts">
 import type { Card, Column, Tag, Task } from "@/types/kanban-types";
 import { CARD_PRIORITIES, CARD_TYPES, type CardFieldOption } from "@/utils/cardFields";
+import type { CardLinks } from "@/utils/cardLinks";
 import { ensureReadable } from "@/utils/contrast";
 import { PhCopy, PhFlag, PhKanban, PhShapes, PhTrash, PhX } from "@phosphor-icons/vue";
 
@@ -149,6 +152,7 @@ const emit = defineEmits<{
     isCompleted: boolean,
   ];
   setCardTags: [columnId: string, cardId: string | undefined, tags: Tag[]];
+  setCardLinks: [columnId: string, cardId: string | undefined, links: CardLinks];
   setCardTasks: [columnId: string, cardId: string | undefined, tasks: Task[]];
   setCardTitle: [columnId: string, cardId: string | undefined, title: string];
   setCardType: [columnId: string, cardId: string | undefined, type: Card["type"]];

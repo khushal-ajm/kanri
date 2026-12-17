@@ -21,6 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import type { Card } from "@/types/kanban-types";
 import { cardDetail } from "../cards";
+import { withLinkRules } from "../links";
 import { changeCard, dueDateFromInput } from "../writes";
 import type { ToolImplementation } from "./tool";
 
@@ -34,6 +35,14 @@ export const updateCard = (({ cardNumber, version, ...patch }, { boards }) =>
     for (const field of fields) {
       if (patch[field] !== undefined) Object.assign(previous, { [field]: before[field] });
     }
+    const { blockedBy, parent } = patch;
+    const previousLinks: { blockedBy?: number[]; parent?: number | null } = {};
+    if (blockedBy !== undefined) previousLinks.blockedBy = [...(card.blockedBy ?? [])];
+    if (parent !== undefined) previousLinks.parent = card.parent ?? null;
+    // Links first: a broken link rule must leave the whole card unchanged
+    if (blockedBy !== undefined || parent !== undefined) {
+      withLinkRules(() => boards.setCardLinks(board.id, column.id, card.id!, { blockedBy, parent }));
+    }
 
     boards.mutateCard(board.id, column.id, card.id!, (c: Card) => {
       if (patch.name !== undefined) c.name = patch.name;
@@ -43,5 +52,5 @@ export const updateCard = (({ cardNumber, version, ...patch }, { boards }) =>
       if (patch.isDueDateCompleted !== undefined) c.isDueDateCompleted = patch.isDueDateCompleted;
       if (patch.color !== undefined) c.color = patch.color ?? "";
     });
-    return { previous };
+    return { previous: { ...previous, ...previousLinks } };
   })) satisfies ToolImplementation<"kanri_update_card">;

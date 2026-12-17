@@ -70,6 +70,8 @@ export const cardSummary = (card: Card, board: Board) => {
     isDueDateCompleted: !!card.isDueDateCompleted,
     tags: cardTags(card, board).map((tag) => tag.name),
     subtasks: { finished: tasks.filter((task) => task.finished).length, total: tasks.length },
+    blockedBy: card.blockedBy ?? [],
+    parent: card.parent ?? null,
   };
 };
 
@@ -128,5 +130,7 @@ export const cardVersion = (card: Card): string =>
       card.color || null,
       (card.tags ?? []).map((tag) => [tag.id ?? null, tag.text, tag.color ?? null]),
       (card.tasks ?? []).map((task) => [task.id ?? null, task.name, !!task.finished]),
+      card.blockedBy ?? [],
+      card.parent ?? null,
     ]),
   ).toString(36);

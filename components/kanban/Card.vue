@@ -90,6 +90,24 @@ limitations under the License.
             {{ finishedCount }}/{{ taskCount }}
           </span>
 
+          <span
+            v-if="card.blockedBy?.length"
+            class="card-detail"
+            role="img"
+            :aria-label="$t('components.kanban.card.blockedBy', card.blockedBy.length)"
+            :title="card.blockedBy.map((n) => `#${n}`).join(', ')"
+          >
+            <PhLockSimple class="size-[1.15em]" />{{ card.blockedBy.length }}
+          </span>
+          <span
+            v-if="card.parent"
+            class="card-detail"
+            role="img"
+            :aria-label="$t('components.kanban.card.childOf', { number: card.parent })"
+          >
+            <PhTreeStructure class="size-[1.15em]" />#{{ card.parent }}
+          </span>
+
           <span v-if="card.dueDate" class="card-detail" :class="{ 'is-overdue': overdue }">
             <PhCheck v-if="card.isDueDateCompleted" weight="bold" class="size-[1.15em]" />
             <PhClock v-else class="size-[1.15em]" />
@@ -146,9 +164,11 @@ import {
   PhClock,
   PhCopy,
   PhDotsThree,
+  PhLockSimple,
   PhPencilSimple,
   PhTextAlignLeft,
   PhTrash,
+  PhTreeStructure,
 } from "@phosphor-icons/vue";
 import {
   ContextMenuContent,
@@ -220,7 +240,8 @@ const dueDateText = computed(() => {
 const hasDetails = computed(
   () =>
     !isDivider.value &&
-    (!!props.card.number || fields.value.length > 0 || hasDescription.value || taskCount.value > 0 || !!props.card.dueDate)
+    (!!props.card.number || fields.value.length > 0 || hasDescription.value || taskCount.value > 0 || !!props.card.dueDate ||
+      !!props.card.blockedBy?.length || !!props.card.parent)
 );
 
 const open = () => {

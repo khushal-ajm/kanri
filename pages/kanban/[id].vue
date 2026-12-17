@@ -55,6 +55,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @setCardTitle="board.setCardName"
       @setCardDueDate="board.setCardDueDate"
       @setCardTags="board.setCardTags"
+      @setCardLinks="board.setCardLinks"
       @addGlobalTag="board.addGlobalTag"
       @openTagEdit="editTagModalVisible = true"
       @moveCard="moveActiveCard"

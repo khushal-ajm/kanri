@@ -72,6 +72,10 @@ export declare interface Card {
   tasks?: Array<Task>;
   type?: CardType;
   tags?: Array<Tag> | null;
+  /** Card numbers of the cards this card is blocked by. A number may belong to a card since deleted. */
+  blockedBy?: number[];
+  /** Card number of this card's parent card. */
+  parent?: number;
 }
 
 export declare interface Theme {
