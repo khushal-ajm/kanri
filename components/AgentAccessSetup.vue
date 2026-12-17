@@ -36,20 +36,29 @@ connected, and the setup to copy into Claude Code and Cursor. -->
     :label="$t('pages.settings.agentSetupClaudeCodeHeading')"
     :description="$t('pages.settings.agentSetupClaudeCodeSubtext')"
     :copy-label="$t('pages.settings.agentSetupClaudeCodeCopy')"
-    :text="claudeCodeCommand(helperPath)"
+    :text="claudeCodeCommand(helperPath, devSocketPath)"
   />
   <AgentSetupSnippet
     :label="$t('pages.settings.agentSetupCursorHeading')"
     :description="$t('pages.settings.agentSetupCursorSubtext')"
     :copy-label="$t('pages.settings.agentSetupCursorCopy')"
-    :text="cursorConfig(helperPath)"
+    :text="cursorConfig(helperPath, devSocketPath)"
   />
 </template>
 
 <script setup lang="ts">
+import { appDataDir } from "@tauri-apps/api/path";
+
 const settings = useSettingsStore();
 const connected = useAgentConnection();
 const helperPath = useRuntimeConfig().public.agentHelperPath as string;
+
+// A development build listens on its own socket (agent-dev.sock, see src-tauri/src/agent_relay.rs),
+// so the setup it offers points the helper there instead of at the installed app
+const devSocketPath = ref<string>();
+onMounted(async () => {
+  if (import.meta.dev) devSocketPath.value = `${await appDataDir()}/agent-dev.sock`;
+});
 
 const status = computed(() => {
   if (!settings.agentAccessEnabled) return "off";
