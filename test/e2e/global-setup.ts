@@ -19,14 +19,15 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { chromium } from "@playwright/test";
+import { chromium, type FullConfig } from "@playwright/test";
 
 /** Visits each page once. Vite reloads pages the first time it sees their packages. */
-export default async function globalSetup() {
+export default async function globalSetup(config: FullConfig) {
+  const { baseURL } = config.projects[0]!.use;
   const browser = await chromium.launch();
   const page = await browser.newPage();
   for (const path of ["/", "/kanban/warmup", "/settings", "/import", "/"]) {
-    await page.goto(`http://127.0.0.1:3477${path}`);
+    await page.goto(`${baseURL}${path}`);
     await page.waitForTimeout(2500);
   }
   await browser.close();
