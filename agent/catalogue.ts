@@ -46,6 +46,21 @@ export const cardPriorities = ["urgent", "high", "medium", "low"] as const;
 export const isoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })], {
   error: "Expected an ISO 8601 date such as 2026-12-20 or a date and time such as 2026-12-20T09:00:00Z",
 });
+/** A card name: trimmed, 1 to 500 characters, and not the divider name. */
+export const cardName = z
+  .string()
+  .trim()
+  .min(1, "Card names must be 1 to 500 characters long, not empty")
+  .max(500, "Card names must be 1 to 500 characters long")
+  .refine((name) => name !== "---", "A card can't be named --- : that name makes it a divider");
+/** The version from the latest kanri_get_card, which a change must match. */
+export const version = z.string().describe("The card's version from your latest kanri_get_card. A change is refused if the card changed since.");
+/** A colour as #rrggbb. */
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
+
+/** For tools that change things without deleting any. */
+const writes: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
 
@@ -96,6 +111,39 @@ export const catalogue = {
       cursor: z.string().optional().describe("The nextCursor of the previous page."),
     }),
     annotations: readOnly,
+  },
+  kanri_update_card: {
+    title: "Update card",
+    description:
+      "Changes any of a card's name, card type, priority, due date, due-date-done flag and colour in one call; " +
+      "fields left out stay as they are, and null clears a field. Needs the version from your latest kanri_get_card: " +
+      "if the card changed since, nothing is written and you must read it again. " +
+      "Replies once the change is saved, with the card's new version and the previous value of every field you set.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      name: cardName.optional(),
+      cardType: z.enum(cardTypes).nullable().optional(),
+      priority: z.enum(cardPriorities).nullable().optional(),
+      dueDate: isoDateOrDateTime.nullable().optional().describe("A date alone means that day in the user's time zone."),
+      isDueDateCompleted: z.boolean().optional().describe("Marks the due date as done."),
+      color: hexColor.nullable().optional(),
+    }),
+    annotations: writes,
+  },
+  kanri_move_card: {
+    title: "Move card",
+    description:
+      "Moves a card to a column on the same board, at the end or at a position (0 is the top). " +
+      "Cards can't be moved to another board. Needs the version from your latest kanri_get_card; moving keeps the version. " +
+      "Replies once the move is saved, with the previous column and position.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      columnId: z.string().describe("A column on the card's board, by ID from kanri_get_board."),
+      position: z.number().int().min(0).optional().describe("Where in the column, counting from 0 at the top, dividers included. Default: the end."),
+    }),
+    annotations: writes,
   },
 } satisfies Record<string, { title: string; description: string; input: z.ZodType; annotations: ToolAnnotations }>;
 

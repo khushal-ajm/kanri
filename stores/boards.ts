@@ -478,8 +478,9 @@ export const useBoardsStore = defineStore("boards", {
       col.cards = nextCards;
       b.lastEdited = new Date();
     },
-    moveCard(sourceBoardId: string, targetBoardId: string, sourceColumnId: string, targetColumnId: string, cardId: string) {
-      if (sourceBoardId === targetBoardId && sourceColumnId === targetColumnId) return;
+    /** Moves a card to the end of the target column, or to `index` in it (its position once moved). */
+    moveCard(sourceBoardId: string, targetBoardId: string, sourceColumnId: string, targetColumnId: string, cardId: string, index?: number) {
+      if (sourceBoardId === targetBoardId && sourceColumnId === targetColumnId && index === undefined) return;
 
       const sourceBoard = this.boardById(sourceBoardId);
       const targetBoard = this.boardById(targetBoardId);
@@ -494,7 +495,8 @@ export const useBoardsStore = defineStore("boards", {
 
       const [card] = sourceCol.cards.splice(cardIndex, 1);
       if (card === undefined) return;
-      targetCol.cards.push(card);
+      if (index === undefined) targetCol.cards.push(card);
+      else targetCol.cards.splice(index, 0, card);
       targetBoard.lastEdited = new Date();
       sourceBoard.lastEdited = new Date();
     },

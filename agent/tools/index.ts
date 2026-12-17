@@ -26,14 +26,18 @@ import type { ToolName } from "../catalogue";
 import { getBoard } from "./get-board";
 import { getCard } from "./get-card";
 import { listBoards } from "./list-boards";
+import { moveCard } from "./move-card";
 import { searchCards } from "./search-cards";
 import type { ToolImplementation } from "./tool";
+import { updateCard } from "./update-card";
 
 export const tools = {
   kanri_list_boards: listBoards,
   kanri_get_board: getBoard,
   kanri_get_card: getCard,
   kanri_search_cards: searchCards,
+  kanri_update_card: updateCard,
+  kanri_move_card: moveCard,
 } satisfies { [N in ToolName]: ToolImplementation<N> };
 
 /** What a tool returns as its structured content. */
