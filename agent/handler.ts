@@ -39,9 +39,11 @@ export interface AgentRequest {
 export interface AgentHandlerOptions {
   /** How long a request waits for the boards to load before giving up. */
   loadTimeoutMs?: number;
+  /** Whether the user has switched agent access on. Checked after loading, when settings are known. */
+  accessEnabled?: () => boolean;
 }
 
-export const createAgentHandler = ({ loadTimeoutMs = 5000 }: AgentHandlerOptions = {}) => {
+export const createAgentHandler = ({ loadTimeoutMs = 5000, accessEnabled = () => true }: AgentHandlerOptions = {}) => {
   const boards = useBoardsStore();
 
   /** Resolves once the boards have loaded or failed to, or after the timeout. */
@@ -62,6 +64,7 @@ export const createAgentHandler = ({ loadTimeoutMs = 5000 }: AgentHandlerOptions
       // Saving after a failed load would write an empty board list over the user's data
       if (boards.loadFailed) return toolError(messages.loadFailed);
       if (!boards.initialized) return toolError(messages.stillLoading);
+      if (!accessEnabled()) return toolError(messages.accessOff);
 
       if (!isToolName(request.tool)) {
         return toolError(`Unknown tool "${request.tool}". Kanri's tools are: ${Object.keys(catalogue).join(", ")}.`);

@@ -62,11 +62,21 @@ test("every switch is saved", async ({ page }) => {
     displayColumnCardCountEnabled: ["Show the number of cards", false],
     defaultRelativeDueDatesEnabled: ["Show new due dates as a countdown", true],
     disableSpellcheck: ["Turn off spell checking", true],
+    agentAccessEnabled: ["Agent access", true],
   } as const;
   for (const [name] of Object.values(switches)) await page.getByRole("switch", { name }).click();
   await page.getByRole("button", { name: "Increase zoom level" }).click();
   const expected = Object.fromEntries(Object.entries(switches).map(([key, [, value]]) => [key, value]));
   await expect.poll(() => savedData(page)).toMatchObject({ ...expected, columnZoomLevel: 1 });
+});
+
+test("agent access is off until switched on", async ({ page }) => {
+  await page.goto("/settings");
+  const agentAccess = page.getByRole("switch", { name: "Agent access" });
+  await expect(agentAccess).toHaveAttribute("aria-checked", "false");
+  await agentAccess.click();
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Agent access" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("the language changes at once", async ({ page }) => {

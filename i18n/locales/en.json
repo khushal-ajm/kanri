@@ -91,6 +91,9 @@
       "groupBoards": "Boards",
       "groupGeneral": "General",
       "groupData": "Data",
+      "groupAgentAccess": "Agents",
+      "agentAccessHeading": "Agent access",
+      "agentAccessSubtext": "Lets AI coding agents such as Claude Code read and change your boards while Kanri is open. Agents can never delete anything.",
       "autoThemeOption": "Automatic",
       "openImport": "Open"
     },

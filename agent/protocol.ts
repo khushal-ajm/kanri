@@ -53,6 +53,7 @@ export const agentEvents = {
 
 export const messages = {
   notRunning: "Kanri isn't running. Open Kanri and retry.",
+  accessOff: "Agent access is turned off in Kanri's Settings.",
   stillLoading: "Kanri is still loading, retry shortly.",
   loadFailed:
     "Kanri failed to load your boards, so it refuses agent requests to keep your data safe. Ask the user to restart Kanri.",

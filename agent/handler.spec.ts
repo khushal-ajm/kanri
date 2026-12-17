@@ -59,6 +59,15 @@ describe("agent request handler", () => {
     expect(await reply).toMatch(/failed to load your boards/);
   });
 
+  it("refuses every request while agent access is switched off", async () => {
+    let enabled = false;
+    const { call, loadBoards } = agentTest({ accessEnabled: () => enabled });
+    loadBoards([]);
+    expect(await call.error("kanri_list_boards")).toBe("Agent access is turned off in Kanri's Settings.");
+    enabled = true;
+    expect(await call.ok("kanri_list_boards")).toEqual({ boards: [] });
+  });
+
   it("returns a tool error for an unknown tool", async () => {
     const { call, loadBoards } = agentTest();
     loadBoards([]);

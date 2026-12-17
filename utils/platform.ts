@@ -23,3 +23,6 @@ import { platform } from "@tauri-apps/plugin-os";
 
 /** Shortcuts use ⌘ on macOS and Ctrl everywhere else. */
 export const isMac = (): boolean => platform() === "macos";
+
+/** Agent access needs Unix sockets, so it is offered on macOS and Linux only. */
+export const supportsAgentAccess = (): boolean => platform() !== "windows";
