@@ -21,7 +21,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { defineConfig, devices } from "@playwright/test";
 
-const url = "http://127.0.0.1:3477";
+// PW_PORT lets parallel checkouts each run their own dev server
+const port = process.env.PW_PORT ?? "3477";
+const url = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: "./test/e2e",
@@ -35,7 +37,7 @@ export default defineConfig({
     { name: "webkit", use: { ...devices["Desktop Safari"], viewport: { width: 1400, height: 800 } } },
   ],
   webServer: {
-    command: "npx nuxt dev --port 3477 --host 127.0.0.1",
+    command: `npx nuxt dev --port ${port} --host 127.0.0.1`,
     url,
     reuseExistingServer: true,
     timeout: 120_000,

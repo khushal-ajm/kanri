@@ -26,7 +26,7 @@ export default async function globalSetup() {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   for (const path of ["/", "/kanban/warmup", "/settings", "/import", "/"]) {
-    await page.goto(`http://127.0.0.1:3477${path}`);
+    await page.goto(`http://127.0.0.1:${process.env.PW_PORT ?? "3477"}${path}`);
     await page.waitForTimeout(2500);
   }
   await browser.close();
