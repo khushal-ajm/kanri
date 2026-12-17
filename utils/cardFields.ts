@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import type { Component } from "vue";
-import type { CardPriority, CardType } from "@/types/kanban-types";
+import type { Card, CardPriority, CardType } from "@/types/kanban-types";
 import {
   PhBookmarkSimple,
   PhBug,
@@ -30,6 +30,9 @@ import {
   PhCheckSquare,
   PhEquals,
 } from "@phosphor-icons/vue";
+
+/** A divider is a card named `---`: it holds no work, so it has no card number. */
+export const isDivider = (card: Pick<Card, "name">) => card.name === "---";
 
 export interface CardFieldOption<T> {
   value: T;

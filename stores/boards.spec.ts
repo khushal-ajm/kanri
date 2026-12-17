@@ -258,4 +258,73 @@ describe("boards store", () => {
       expect(savedBoards()[0]!.columns[0]!.cards[0]!.id).toBe(id);
     });
   });
+
+  describe("card numbers", () => {
+    type Saved = { id: string; columns: { cards: { name: string; number?: number }[] }[] }[];
+    const numbersOnDisk = () =>
+      (tauriFile.disk.boards as Saved).map((b) => b.columns.map((c) => c.cards.map((card) => card.number)));
+    const numbers = (store: ReturnType<typeof useBoardsStore>) =>
+      store.boards.map((b) => b.columns.map((c) => c.cards.map((card) => card.number)));
+
+    it("numbers existing cards by board age, then column, then position, and saves them at load", async () => {
+      tauriFile.reset({
+        boards: [
+          { id: "young", title: "Young", createdAt: "2026-05-01T00:00:00Z", columns: [
+            { id: "y1", title: "Todo", cards: [{ name: "e" }] },
+          ] },
+          { id: "old", title: "Old", createdAt: "2025-01-01T00:00:00Z", columns: [
+            { id: "o1", title: "Todo", cards: [{ name: "a" }, { name: "---" }, { name: "b" }] },
+            { id: "o2", title: "Done", cards: [{ name: "c" }, { name: "d" }] },
+          ] },
+        ],
+      });
+      const store = useBoardsStore();
+      await store.init();
+
+      expect(numbers(store)).toEqual([[[5]], [[1, undefined, 2], [3, 4]]]);
+      expect(store.lastCardNumber).toBe(5);
+      await vi.waitFor(() => expect(numbersOnDisk()).toEqual([[[5]], [[1, undefined, 2], [3, 4]]]));
+      expect(tauriFile.disk.lastCardNumber).toBe(5);
+    });
+
+    it("keeps existing numbers and continues after the saved counter", async () => {
+      tauriFile.reset({
+        lastCardNumber: 10,
+        boards: [{ id: "b", title: "B", columns: [
+          { id: "c", title: "Todo", cards: [{ name: "a", number: 7 }, { name: "b" }] },
+        ] }],
+      });
+      const store = useBoardsStore();
+      await store.init();
+      expect(numbers(store)).toEqual([[[7, 11]]]);
+      expect(store.lastCardNumber).toBe(11);
+      await store.whenSaved();
+    });
+
+    it("never hands out a number lower than one already on a card", async () => {
+      tauriFile.reset({
+        lastCardNumber: 2,
+        boards: [{ id: "b", title: "B", columns: [
+          { id: "c", title: "Todo", cards: [{ name: "a", number: 9 }, { name: "b" }] },
+        ] }],
+      });
+      const store = useBoardsStore();
+      await store.init();
+      expect(numbers(store)).toEqual([[[9, 10]]]);
+      await store.whenSaved();
+    });
+
+    it("does not save at load when nothing needed a number or an ID", async () => {
+      tauriFile.reset({
+        lastCardNumber: 1,
+        boards: [{ id: "b", title: "B", createdAt: "2025-01-01T00:00:00Z", columns: [
+          { id: "c", title: "Todo", cards: [{ id: "x", name: "a", number: 1 }] },
+        ] }],
+      });
+      const store = useBoardsStore();
+      await store.init();
+      await new Promise((r) => setTimeout(r, 150));
+      expect(tauriFile.saves).toBe(0);
+    });
+  });
 });

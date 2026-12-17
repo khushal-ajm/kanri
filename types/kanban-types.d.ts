@@ -66,6 +66,8 @@ export declare interface Card {
   isDueDateCounterRelative?: boolean;
   isDueDateCompleted?: boolean;
   name: string;
+  /** Card number, shown as `#N`: unique across all boards and never reused. Dividers have none. */
+  number?: number;
   priority?: CardPriority;
   tasks?: Array<Task>;
   type?: CardType;

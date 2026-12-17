@@ -24,6 +24,7 @@ import type { Board, Column, Card, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
+import { isDivider } from "@/utils/cardFields";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };
 
@@ -44,6 +45,8 @@ export const useBoardsStore = defineStore("boards", {
   state: () => ({
     boards: [] as Board[],
     pins: [] as Pin[],
+    /** The highest card number ever handed out. Never goes down, so numbers are never reused. */
+    lastCardNumber: 0,
     initialized: false,
   }),
   getters: {
@@ -65,11 +68,15 @@ export const useBoardsStore = defineStore("boards", {
 
       this.boards = (await tauri.get("boards")) || [];
       this.pins = (await tauri.get("pins")) || [];
+      this.lastCardNumber = (await tauri.get<number>("lastCardNumber")) || 0;
       this.initialized = true;
 
       this._propagateCreatedAtDates(); // add creation dates for old boards that don't have it
-      this._backfillCardIds(); // so cards on boards that were never opened can be addressed
+      const gaveIds = this._backfillCardIds(); // so cards on boards that were never opened can be addressed
+      const gaveNumbers = this._backfillCardNumbers();
       this._setupAutoSave();
+      // Save what was given out now, so IDs and numbers stay the same after a restart
+      if (gaveIds || gaveNumbers) this.whenSaved().catch(() => {});
     },
     async forceReloadBoards() {
       const tauri = useTauriStore().store;
@@ -80,6 +87,7 @@ export const useBoardsStore = defineStore("boards", {
       try {
         await tauri.set("boards", this.boards);
         await tauri.set("pins", this.pins);
+        await tauri.set("lastCardNumber", this.lastCardNumber);
         await tauri.save();
       } catch (error) {
         console.error("Failed to save boards/pins:", error);
@@ -150,12 +158,46 @@ export const useBoardsStore = defineStore("boards", {
         }
       });
     },
-    _backfillCardIds() {
+    /** Returns whether any card got an ID. */
+    _backfillCardIds(): boolean {
+      let changed = false;
       for (const board of this.boards) {
         for (const column of board.columns) {
-          for (const card of column.cards) card.id ||= generateUniqueID();
+          for (const card of column.cards) {
+            if (card.id) continue;
+            card.id = generateUniqueID();
+            changed = true;
+          }
         }
       }
+      return changed;
+    },
+    /**
+     * Numbers every card that has none, oldest board first, then by column and
+     * position. Returns whether any card got a number.
+     */
+    _backfillCardNumbers(): boolean {
+      const time = (b: Board) => (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+      const highest = Math.max(
+        0,
+        ...this.boards.flatMap(b => b.columns.flatMap(c => c.cards.map(card => card.number ?? 0))),
+      );
+      // A counter behind the cards (an older save, a hand-edited file) must not reuse their numbers
+      this.lastCardNumber = Math.max(this.lastCardNumber, highest);
+
+      let changed = false;
+      for (const board of [...this.boards].sort((a, b) => time(a) - time(b))) {
+        for (const column of board.columns) {
+          for (const card of column.cards) changed = this._numberCard(card) || changed;
+        }
+      }
+      return changed;
+    },
+    /** Gives a card the next number if it needs one. Returns whether it did. */
+    _numberCard(card: Card): boolean {
+      if (card.number || isDivider(card)) return false;
+      card.number = ++this.lastCardNumber;
+      return true;
     },
 
     togglePin(id: string) {
