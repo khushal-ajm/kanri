@@ -37,5 +37,5 @@ export const setDescription = (({ cardNumber, version, mode, markdown }, { board
     boards.mutateCard(board.id, column.id, card.id!, (c) => {
       c.description = description;
     });
-    return { description: htmlToMarkdown(old) };
+    return { previous: { description: htmlToMarkdown(old) } };
   })) satisfies ToolImplementation<"kanri_set_description">;

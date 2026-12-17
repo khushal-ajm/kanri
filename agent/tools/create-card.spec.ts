@@ -161,9 +161,9 @@ describe("kanri_create_card", () => {
   it.each([
     ["an unknown board", { boardId: "nope" }, 'No board with ID "nope"'],
     ["a column on another board", { columnId: "chores" }, 'No column with ID "chores" on board "App"'],
-    ["an empty name", { name: "" }, "Card names must be 1 to 500 characters long, not empty"],
-    ["a blank name", { name: "   " }, "Card names must be 1 to 500 characters long, not empty"],
-    ["a name over 500 characters", { name: "x".repeat(501) }, "Card names must be 1 to 500 characters long"],
+    ["an empty name", { name: "" }, "Card name must not be empty"],
+    ["a blank name", { name: "   " }, "Card name must not be empty"],
+    ["a name over 500 characters", { name: "x".repeat(501) }, "Card name must be at most 500 characters"],
     ["the divider name", { name: "---" }, "A card can't be named ---"],
     ["the divider name with spaces", { name: " --- " }, "A card can't be named ---"],
     ["a description over 50,000 characters", { description: "y".repeat(50_001) }, "at most 50,000 characters"],

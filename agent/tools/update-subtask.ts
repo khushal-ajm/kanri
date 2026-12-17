@@ -23,9 +23,8 @@ import { findSubtask } from "../lookup";
 import { changeCard } from "../writes";
 import type { ToolImplementation } from "./tool";
 
-export const updateSubtask = (async ({ cardNumber, version, subtaskId, name, finished }, { boards }) => {
-  let subtask = { id: subtaskId, name: "", finished: false };
-  const result = await changeCard(boards, { cardNumber, version }, ({ board, column, card }) => {
+export const updateSubtask = (({ cardNumber, version, subtaskId, name, finished }, { boards }) =>
+  changeCard(boards, { cardNumber, version }, ({ board, column, card }) => {
     const current = findSubtask(card, subtaskId);
     const previous: { name?: string; finished?: boolean } = {};
     if (name !== undefined && name !== current.name) previous.name = current.name;
@@ -35,8 +34,5 @@ export const updateSubtask = (async ({ cardNumber, version, subtaskId, name, fin
       c.tasks = c.tasks!.map((task) => (task.id === subtaskId ? { ...task, name: name ?? task.name, finished: finished ?? !!task.finished } : task));
     });
     const updated = findSubtask(card, subtaskId);
-    subtask = { id: subtaskId, name: updated.name, finished: updated.finished };
-    return previous;
-  });
-  return { cardNumber: result.cardNumber, version: result.version, subtask, previous: result.previous };
-}) satisfies ToolImplementation<"kanri_update_subtask">;
+    return { subtask: { id: subtaskId, name: updated.name, finished: !!updated.finished }, previous };
+  })) satisfies ToolImplementation<"kanri_update_subtask">;

@@ -22,34 +22,27 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // Applying and removing a board's existing tags on a card. Neither creates nor
 // deletes a tag on the board.
 
-import type { Tag } from "@/types/kanban-types";
-import { cardDetail } from "../cards";
+import { cardDetail, isBoardTag } from "../cards";
 import { findBoardTag } from "../lookup";
 import { changeCard } from "../writes";
-import type { ToolImplementation } from "./tool";
-
-/** Whether a card's tag is the board's tag. Tags saved without an ID match by name, as the card editor does. */
-const sameTag = (cardTag: Tag, boardTag: Tag) => (cardTag.id ? cardTag.id === boardTag.id : cardTag.text === boardTag.text);
+import type { ToolContext, ToolImplementation } from "./tool";
 
 const changeTags = (
   { cardNumber, version, tagId }: { cardNumber: number; version: string; tagId: string },
-  { boards }: Parameters<ToolImplementation<"kanri_tag_card">>[1],
+  { boards }: ToolContext,
   apply: boolean,
-) => {
-  let tags: ReturnType<typeof cardDetail>["tags"] = [];
-  return changeCard(boards, { cardNumber, version }, ({ board, column, card }) => {
+) =>
+  changeCard(boards, { cardNumber, version }, ({ board, column, card }) => {
     const tag = findBoardTag(board, tagId);
     const before = cardDetail(card, board).tags;
-    const has = (card.tags ?? []).some((cardTag) => sameTag(cardTag, tag));
+    const has = (card.tags ?? []).some((cardTag) => isBoardTag(cardTag, tag));
     if (has !== apply) {
       boards.mutateCard(board.id, column.id, card.id!, (c) => {
-        c.tags = apply ? [...(c.tags ?? []), { ...tag }] : (c.tags ?? []).filter((cardTag) => !sameTag(cardTag, tag));
+        c.tags = apply ? [...(c.tags ?? []), { ...tag }] : (c.tags ?? []).filter((cardTag) => !isBoardTag(cardTag, tag));
       });
     }
-    tags = cardDetail(card, board).tags;
-    return has === apply ? {} : { tags: before };
-  }).then(({ previous, ...result }) => ({ ...result, tags, previous }));
-};
+    return { tags: cardDetail(card, board).tags, previous: has === apply ? {} : { tags: before } };
+  });
 
 export const tagCard = ((input, context) => changeTags(input, context, true)) satisfies ToolImplementation<"kanri_tag_card">;
 

@@ -23,13 +23,11 @@ import { generateUniqueID } from "@/utils/idGenerator";
 import { changeCard } from "../writes";
 import type { ToolImplementation } from "./tool";
 
-export const addSubtask = (async ({ cardNumber, version, name }, { boards }) => {
-  const subtask = { id: generateUniqueID(), name, finished: false };
-  const result = await changeCard(boards, { cardNumber, version }, ({ board, column, card }) => {
+export const addSubtask = (({ cardNumber, version, name }, { boards }) =>
+  changeCard(boards, { cardNumber, version }, ({ board, column, card }) => {
+    const subtask = { id: generateUniqueID(), name, finished: false };
     boards.mutateCard(board.id, column.id, card.id!, (c) => {
       c.tasks = [...(c.tasks ?? []), subtask];
     });
-    return {};
-  });
-  return { cardNumber: result.cardNumber, version: result.version, subtask, previous: result.previous };
-}) satisfies ToolImplementation<"kanri_add_subtask">;
+    return { subtask, previous: {} };
+  })) satisfies ToolImplementation<"kanri_add_subtask">;

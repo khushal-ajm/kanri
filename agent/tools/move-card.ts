@@ -40,5 +40,5 @@ export const moveCard = (({ cardNumber, version, columnId, position }, { boards 
       position: column.cards.indexOf(card),
     };
     boards.moveCard(board.id, board.id, column.id, target.id, card.id!, position);
-    return previous;
+    return { previous };
   })) satisfies ToolImplementation<"kanri_move_card">;

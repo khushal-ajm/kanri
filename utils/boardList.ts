@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import type { Board } from "@/types/kanban-types";
+import { isDivider } from "./cardValues";
 import { getSortingFunctionFromString } from "./sorting";
 
 /** The boards whose name contains the search text, in the chosen order. */
@@ -32,4 +33,4 @@ export const listBoards = (boards: Board[], search: string, sorting: string, rev
 
 /** Counts cards. Dividers ("---") are not cards. */
 export const countCards = (board: Board): number =>
-  board.columns.reduce((sum, column) => sum + column.cards.filter((card) => card.name !== "---").length, 0);
+  board.columns.reduce((sum, column) => sum + column.cards.filter((card) => !isDivider(card)).length, 0);

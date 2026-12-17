@@ -115,6 +115,15 @@ describe("kanri_search_cards", () => {
     expect(numbers(await search({ tag: "ui", boardId: "app" }))).toEqual([1]);
   });
 
+  it("finds a card whose tag was saved without an ID by the board tag's name, as kanri_tag_card matches it", async () => {
+    const { call, loadBoards } = agentTest();
+    const [app] = boards();
+    app!.columns[0]!.cards[0]!.tags = [{ text: "API" }];
+    loadBoards([app!]);
+
+    expect(numbers(await call.ok("kanri_search_cards", { tag: "tag-api" }))).toEqual([1, 2]);
+  });
+
   it("filters by a due-date range, inclusive, leaving out cards with no due date", async () => {
     expect(numbers(await search({ dueFrom: "2026-12-10T12:00:00Z" }))).toEqual([2, 3]);
     expect(numbers(await search({ dueTo: "2026-12-15T00:00:00Z" }))).toEqual([2]);

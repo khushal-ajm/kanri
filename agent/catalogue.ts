@@ -28,6 +28,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // No tool deletes anything, so none is marked destructive.
 
 import { z } from "zod/v4";
+// A relative import: the helper program bundles this file without the app's @/ alias
+import { CARD_PRIORITY_VALUES, CARD_TYPE_VALUES, DIVIDER_NAME } from "../utils/cardValues";
 
 export interface ToolAnnotations {
   readOnlyHint: boolean;
@@ -44,14 +46,14 @@ const additiveWrite: ToolAnnotations = { readOnlyHint: false, destructiveHint: f
 const readOnly: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 export const cardNumber = z.number().int().positive();
-export const cardTypes = ["story", "task", "bug"] as const;
-export const cardPriorities = ["urgent", "high", "medium", "low"] as const;
+export const cardTypes = CARD_TYPE_VALUES;
+export const cardPriorities = CARD_PRIORITY_VALUES;
 /** A date (2026-12-20, the whole day in the user's time zone) or a date and time (2026-12-20T09:00:00Z). */
 export const isoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })], {
   error: "Expected an ISO 8601 date such as 2026-12-20 or a date and time such as 2026-12-20T09:00:00Z",
 });
 /** The name a divider has; no card may be given it. */
-export const dividerName = "---";
+export const dividerName = DIVIDER_NAME;
 /** Most characters in a card, subtask, board or column name. */
 export const maxNameLength = 500;
 /** Most characters in a description, as Markdown. */
@@ -62,7 +64,7 @@ const trimmedName = (what: string) =>
   z
     .string()
     .trim()
-    .min(1, `${what} must not be empty`)
+    .min(1, `${what} must not be empty: it takes 1 to ${maxNameLength} characters`)
     .max(maxNameLength, `${what} must be at most ${maxNameLength} characters`);
 
 /** The error for a description over the limit, measured in Markdown characters. */
@@ -70,18 +72,9 @@ export const descriptionTooLong = `Descriptions must be at most ${maxDescription
 export const descriptionMarkdown = z.string().max(maxDescriptionLength, descriptionTooLong);
 /** The version from the agent's latest read of the card; a change to a card that changed since is refused. */
 export const version = z.string().describe("The card's version, from your latest kanri_get_card of it.");
-export const subtaskName = z
-  .string()
-  .trim()
-  .min(1, { error: "A subtask name can't be empty" })
-  .max(maxNameLength, { error: `A subtask name can be at most ${maxNameLength} characters` });
+export const subtaskName = trimmedName("Subtask name");
 /** A card name: trimmed, 1 to 500 characters, and not the divider name. */
-export const cardName = z
-  .string()
-  .trim()
-  .min(1, "Card names must be 1 to 500 characters long, not empty")
-  .max(maxNameLength, "Card names must be 1 to 500 characters long")
-  .refine((name) => name !== dividerName, `A card can't be named ${dividerName} : that name makes it a divider`);
+export const cardName = trimmedName("Card name").refine((name) => name !== dividerName, `A card can't be named ${dividerName} : that name makes it a divider`);
 /** A card colour as #rrggbb. */
 export const cardColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
 
