@@ -167,12 +167,13 @@ test("dragging with a filter on moves the right card", async ({ page }) => {
   await page.getByRole("textbox", { name: "Filter cards" }).fill("sync");
   await expect(card(page, pricing)).toHaveCount(0);
   const start = (await card(page, sync).boundingBox())!;
-  const end = (await column(page, "In Progress").boundingBox())!;
+  // The drag library drops where the dragged card's centre is, so aim that at the empty card list
+  const end = (await column(page, "In Progress").locator(".column-cards").boundingBox())!;
   await page.mouse.move(start.x + 40, start.y + 15);
   await page.mouse.down();
   await page.waitForTimeout(250);
   await page.mouse.move(start.x + 50, start.y + 25, { steps: 5 });
-  await page.mouse.move(end.x + 60, end.y + 60, { steps: 20 });
+  await page.mouse.move(end.x + 60, end.y + end.height / 2 - (start.height / 2 - 15), { steps: 20 });
   await page.waitForTimeout(300);
   await page.mouse.up();
   await expect.poll(async () => (await columns(page)).Backlog).toEqual([pricing]);
