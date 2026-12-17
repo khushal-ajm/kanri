@@ -227,19 +227,13 @@ const exportSingleBoard = async (boardId: string) => {
 };
 
 /**
- * Saves a card counter at least as high as any number handed out so far: in
- * this session (which may not be saved yet), on disk, or in an imported file.
- * Imported cards lose their numbers and are numbered after it on reload.
+ * The card counter imported cards are numbered after: at least as high as any
+ * number handed out so far, in this session (which may not be saved yet), on
+ * disk, or in an imported file. Callers save the counter once they've numbered
+ * the cards.
  */
-const keepCardCounterAhead = async (imported = 0) => {
-  const counter = Math.max(
-    boardsStore.lastCardNumber,
-    (await store.get<number>("lastCardNumber")) ?? 0,
-    imported,
-  );
-  await store.set("lastCardNumber", counter);
-  return counter;
-};
+const cardCounterFloor = async (imported = 0) =>
+  Math.max(boardsStore.lastCardNumber, (await store.get<number>("lastCardNumber")) ?? 0, imported);
 
 const importFromKanriFull = async () => {
   const selected = await open({
@@ -296,7 +290,7 @@ const importFromKanriFull = async () => {
   if (zodParsed === null) return;
 
   // Imported cards get fresh numbers, after any number handed out here or in the export, and their links follow them
-  const after = await keepCardCounterAhead(zodParsed.lastCardNumber);
+  const after = await cardCounterFloor(zodParsed.lastCardNumber);
   await store.set("lastCardNumber", numberImportedCards(zodParsed.boards, after, { keepOtherLinks: true }));
   store.set("boards", zodParsed.boards);
   store.set("pins", zodParsed.pins);
@@ -493,7 +487,7 @@ const importFromKanriBoard = async () => {
   // The imported cards get fresh numbers after every number handed out, even one not saved yet.
   // Links between them follow them; links to other cards are dropped.
   const imported = convertedBoards.slice(existingCount);
-  const after = await keepCardCounterAhead();
+  const after = await cardCounterFloor();
   await store.set("lastCardNumber", numberImportedCards(imported, after, { keepOtherLinks: false }));
   await store.set("boards", convertedBoards);
 

@@ -20,6 +20,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { z } from "zod";
+import { maxBlockedBy } from "@/utils/cardLinks";
+import { hasCommentText, maxCommentLength } from "@/utils/comments";
 
 export const kanriThemeSchema = z.object({
   accent: z.string(),
@@ -47,7 +49,7 @@ const kanriCommentSchema = z.object({
   id: z.string(),
   author: z.enum(["user", "agent"]),
   agentName: z.string().optional(),
-  text: z.string(),
+  text: z.string().max(maxCommentLength).refine(hasCommentText),
   createdAt: z.string(),
   editedAt: z.string().optional(),
 });
@@ -81,7 +83,12 @@ const kanriCardSchema = z.object({
     .transform((comments) => comments.flatMap((comment) => kanriCommentSchema.safeParse(comment).data ?? []))
     .optional(),
   // Card links, by card number; renumbered with the cards on import
-  blockedBy: z.array(z.number().int().positive()).optional().catch(undefined),
+  // Repeats are removed and the list cut to the limit, so a hand-edited list still imports
+  blockedBy: z
+    .array(z.number().int().positive())
+    .transform((numbers) => [...new Set(numbers)].slice(0, maxBlockedBy))
+    .optional()
+    .catch(undefined),
   parent: z.number().int().positive().optional().catch(undefined),
 });
 

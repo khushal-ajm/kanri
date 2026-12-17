@@ -25,6 +25,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import type { Board, Card, CardComment, Tag } from "@/types/kanban-types";
 import { isDivider } from "@/utils/cardFields";
+import { sortComments } from "@/utils/comments";
 import { htmlToMarkdown, htmlToText } from "./markdown";
 
 /** A date as ISO 8601, or null when there is none or it can't be read. */
@@ -67,11 +68,8 @@ export const serializeComment = (comment: CardComment) => ({
   editedAt: isoDate(comment.editedAt),
 });
 
-/** Oldest first. Comments are kept in that order; sorting covers hand-edited or imported data. */
-const comments = (card: Card) =>
-  (card.comments ?? [])
-    .map(serializeComment)
-    .sort((a, b) => new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime());
+/** Oldest first. */
+const comments = (card: Card) => sortComments(card.comments ?? []).map(serializeComment);
 
 /** The short form of a card used in board reads and search results: no description. */
 export const cardSummary = (card: Card, board: Board) => {

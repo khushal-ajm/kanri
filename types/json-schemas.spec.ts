@@ -59,6 +59,21 @@ describe("importing comments", () => {
     const imported = importCard({ comments: [good, { id: "m2", author: "robot", text: "x" }, { text: 5 }] });
     expect(imported.comments).toEqual([good]);
   });
+
+  it("drops a comment that is empty, only spaces, or over 10,000 characters", () => {
+    const comment = (text: string) => ({ id: text.slice(0, 3), author: "user", text, createdAt: "2026-12-11T09:00:00.000Z" });
+    const longest = comment("a".repeat(10_000));
+    const imported = importCard({ comments: [comment(""), comment(" \n "), comment("b".repeat(10_001)), longest] });
+    expect(imported.comments).toEqual([longest]);
+  });
+});
+
+describe("importing card links", () => {
+  it("removes repeats from a blocked-by list and keeps at most 50, instead of rejecting the file", () => {
+    expect(importCard({ blockedBy: [3, 7, 3, 9, 7] }).blockedBy).toEqual([3, 7, 9]);
+    const many = Array.from({ length: 60 }, (_, i) => i + 1);
+    expect(importCard({ blockedBy: [...many, 1] }).blockedBy).toEqual(many.slice(0, 50));
+  });
 });
 
 describe("importing a board", () => {

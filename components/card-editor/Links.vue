@@ -143,7 +143,7 @@ const parseNumber = (text: string) => {
 /** Checks the change against the link rules, and saves it only if it keeps them. */
 const change = (links: CardLinks) => {
   const reason = linkProblem(boardsStore.boards, props.card, links);
-  problem.value = reason ?? "";
+  problem.value = reason ? t(`modals.editCard.linkProblem.${reason.code}`, { ...reason }) : "";
   if (reason) return false;
   emit("update", links);
   return true;

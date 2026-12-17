@@ -1,4 +1,4 @@
-/* SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>, qunm00
+/* SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>
 
 SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -34,33 +34,60 @@ export interface CardLinks {
 /** Most cards one card can be blocked by. */
 export const maxBlockedBy = 50;
 
-/** A link that breaks a link rule. Its message says which, for the user or an agent. */
-export class CardLinkError extends Error {}
+/** Which link rule a change breaks, and the card or limit involved. */
+export type LinkProblem =
+  | { code: "blockedBySelf" | "parentSelf" | "missing" | "divider" | "loop" | "parentHasParent" | "hasChildren"; number: number }
+  | { code: "repeated" }
+  | { code: "tooMany"; limit: number };
+
+/** Each link problem in English, for agents. The card editor translates the code instead. */
+const englishProblems: { [C in LinkProblem["code"]]: (p: Extract<LinkProblem, { code: C }>) => string } = {
+  blockedBySelf: ({ number }) => `A card can't be blocked by itself (#${number})`,
+  parentSelf: ({ number }) => `A card can't be the parent of itself (#${number})`,
+  missing: ({ number }) => `No card #${number} to link to`,
+  divider: ({ number }) => `#${number} is a divider, not a card: it can't be linked to`,
+  loop: ({ number }) => `That would make a loop: #${number} would end up blocked by itself`,
+  parentHasParent: ({ number }) => `#${number} has a parent itself, so it can't be a parent: parents are one level deep`,
+  hasChildren: ({ number }) => `#${number} has child cards, so it can't have a parent: parents are one level deep`,
+  repeated: () => "The blocked-by list names a card more than once",
+  tooMany: ({ limit }) => `A card can be blocked by at most ${limit} cards`,
+};
+
+/** A link problem as an English sentence. */
+export const linkProblemMessage = (problem: LinkProblem): string =>
+  (englishProblems[problem.code] as (p: LinkProblem) => string)(problem);
+
+/** A link that breaks a link rule. Its message is in English, for agents; `problem` says which rule. */
+export class CardLinkError extends Error {
+  constructor(readonly problem: LinkProblem) {
+    super(linkProblemMessage(problem));
+  }
+}
 
 type Linked = Pick<Card, "number" | "blockedBy" | "parent">;
 
 /**
- * Why the change to a card's links breaks a link rule, or null when it is
+ * Which link rule the change to a card's links breaks, or null when it is
  * fine. `card` is the card as it is now: a new card has no number yet.
  * Links the card already has may point at cards deleted since.
  */
-export const linkProblem = (boards: Board[], card: Linked, links: CardLinks): string | null => {
+export const linkProblem = (boards: Board[], card: Linked, links: CardLinks): LinkProblem | null => {
   const cards = boards.flatMap(board => board.columns.flatMap(column => column.cards));
   const find = (number: number) => cards.find(c => c.number === number) ?? null;
-  const target = (number: number, kept: boolean, what: string) => {
-    if (number === card.number) return `A card can't be ${what} itself (#${number})`;
+  const target = (number: number, kept: boolean, self: "blockedBySelf" | "parentSelf"): LinkProblem | null => {
+    if (number === card.number) return { code: self, number };
     const found = find(number);
-    if (!found) return kept ? null : `No card #${number} to link to`;
-    if (isDivider(found)) return `#${number} is a divider, not a card: it can't be linked to`;
+    if (!found) return kept ? null : { code: "missing", number };
+    if (isDivider(found)) return { code: "divider", number };
     return null;
   };
 
   if (links.blockedBy) {
     const list = links.blockedBy;
-    if (list.length > maxBlockedBy) return `A card can be blocked by at most ${maxBlockedBy} cards`;
-    if (new Set(list).size !== list.length) return "The blocked-by list names a card more than once";
+    if (list.length > maxBlockedBy) return { code: "tooMany", limit: maxBlockedBy };
+    if (new Set(list).size !== list.length) return { code: "repeated" };
     for (const number of list) {
-      const problem = target(number, !!card.blockedBy?.includes(number), "blocked by");
+      const problem = target(number, !!card.blockedBy?.includes(number), "blockedBySelf");
       if (problem) return problem;
     }
     // A loop: one of the new blockers is, through its own blockers, blocked by this card
@@ -69,7 +96,7 @@ export const linkProblem = (boards: Board[], card: Linked, links: CardLinks): st
       const waiting = [...list];
       while (waiting.length > 0) {
         const number = waiting.pop()!;
-        if (number === card.number) return `That would make a loop: #${card.number} would end up blocked by itself`;
+        if (number === card.number) return { code: "loop", number: card.number };
         if (seen.has(number)) continue;
         seen.add(number);
         waiting.push(...(find(number)?.blockedBy ?? []));
@@ -78,14 +105,12 @@ export const linkProblem = (boards: Board[], card: Linked, links: CardLinks): st
   }
 
   if (links.parent !== undefined && links.parent !== null) {
-    const problem = target(links.parent, links.parent === card.parent, "the parent of");
+    const problem = target(links.parent, links.parent === card.parent, "parentSelf");
     if (problem) return problem;
     // Parents are one level deep
-    if (find(links.parent)?.parent !== undefined) {
-      return `#${links.parent} has a parent itself, so it can't be a parent: parents are one level deep`;
-    }
+    if (find(links.parent)?.parent !== undefined) return { code: "parentHasParent", number: links.parent };
     if (card.number !== undefined && cards.some(c => c.parent === card.number)) {
-      return `#${card.number} has child cards, so it can't have a parent: parents are one level deep`;
+      return { code: "hasChildren", number: card.number };
     }
   }
   return null;
@@ -98,7 +123,8 @@ export const linkProblem = (boards: Board[], card: Linked, links: CardLinks): st
  * imported cards follow them. Links to other cards are kept only when
  * `keepOtherLinks` (a full import, which replaces every card: they read as
  * deleted); otherwise they could name an unrelated card here, so they are
- * dropped. Returns the last number handed out.
+ * dropped. Numbering starts after any kept link too. Returns the last number
+ * handed out.
  */
 export const numberImportedCards = (boards: Board[], after: number, { keepOtherLinks }: { keepOtherLinks: boolean }) => {
   const time = (b: Board) => (b.createdAt ? new Date(b.createdAt).getTime() : 0);
@@ -106,8 +132,19 @@ export const numberImportedCards = (boards: Board[], after: number, { keepOtherL
     .sort((a, b) => time(a) - time(b))
     .flatMap(board => board.columns.flatMap(column => column.cards));
 
-  const renumbered = new Map<number, number>();
+  // A kept link to a card outside the import keeps its number, so new numbers start after it too:
+  // an old export may have no counter to say how high its numbers went
+  const own = new Set(cards.filter(card => !isDivider(card)).map(card => card.number));
   let last = after;
+  if (keepOtherLinks) {
+    for (const card of cards) {
+      for (const number of [...(card.blockedBy ?? []), card.parent]) {
+        if (number !== undefined && !own.has(number)) last = Math.max(last, number);
+      }
+    }
+  }
+
+  const renumbered = new Map<number, number>();
   for (const card of cards) {
     const old = card.number;
     delete card.number;

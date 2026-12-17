@@ -127,8 +127,9 @@ test.describe("exporting and importing all data", () => {
     await page.getByRole("button", { name: "From Kanri" }).nth(1).click();
     await reloaded;
     await expect(page.getByRole("navigation").getByRole("link", { name: "Product Launch" })).toBeVisible();
-    // Cards 1 to 3 come back as 4 to 6; #40, deleted before the export, stays a link to a deleted card
-    await expect.poll(async () => (await savedData(page)).lastCardNumber).toBe(6);
-    expect(await savedCard(page, 5)).toMatchObject({ name: "Explore offline sync", parent: 4, blockedBy: [6, 40] });
+    // #40, deleted before the export, stays a link to a deleted card. The counter saved
+    // says 3, so cards 1 to 3 come back after the link, as 41 to 43, and never take its number
+    await expect.poll(async () => (await savedData(page)).lastCardNumber).toBe(43);
+    expect(await savedCard(page, 42)).toMatchObject({ name: "Explore offline sync", parent: 41, blockedBy: [43, 40] });
   });
 });

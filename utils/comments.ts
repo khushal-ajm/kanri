@@ -19,17 +19,21 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-// Shared by the card editor's comment list: how a comment's Markdown is shown
-// and how its agent author is named.
+// Comment rules shared by the card editor, agents and import, and how an
+// agent author is named. The agent helper bundles this file through the
+// catalogue, so it imports nothing.
 
-import MarkdownIt from "markdown-it";
+/** Most characters in a comment, as Markdown. */
+export const maxCommentLength = 10_000;
 
-// Raw HTML is shown as text. Links and images are off too: following a link
-// would navigate Kanri's own window away, so they stay readable as text.
-const markdown = new MarkdownIt({ html: false, linkify: false, breaks: true }).disable(["link", "image", "autolink"]);
+/** Whether a comment has something besides whitespace. */
+export const hasCommentText = (text: string): boolean => /\S/.test(text);
 
-/** A comment's Markdown as HTML that holds no markup from the text itself. */
-export const renderCommentMarkdown = (text: string): string => markdown.render(text);
+/** Comments oldest first, as a new list. Comments are kept in that order; sorting covers hand-edited or imported data. */
+export const sortComments = <T extends { createdAt?: Date | string }>(comments: readonly T[]): T[] => {
+  const time = (comment: T) => new Date(comment.createdAt ?? 0).getTime() || 0;
+  return [...comments].sort((a, b) => time(a) - time(b));
+};
 
 /** MCP client names, as clients report them in `clientInfo`, and the names people know them by. */
 const knownAgents: Record<string, string> = {

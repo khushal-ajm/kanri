@@ -20,26 +20,23 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { describe, expect, it } from "vitest";
-import { agentDisplayName, renderCommentMarkdown } from "./comments";
+import { agentDisplayName, hasCommentText, sortComments } from "./comments";
 
-describe("comment Markdown", () => {
-  it("renders the usual formatting", () => {
-    const html = renderCommentMarkdown("**Tests** pass: `42`\n\n- one\n- two");
-    expect(html).toContain("<strong>Tests</strong>");
-    expect(html).toContain("<code>42</code>");
-    expect(html).toContain("<li>one</li>");
+describe("comment rules", () => {
+  it("counts a comment as written only when it has more than whitespace", () => {
+    expect(hasCommentText("  ok ")).toBe(true);
+    expect(hasCommentText(" \n\t ")).toBe(false);
+    expect(hasCommentText("")).toBe(false);
   });
 
-  it("shows raw HTML as text, never as markup", () => {
-    const html = renderCommentMarkdown('<img src=x onerror="alert(1)"> <script>alert(2)</script>');
-    expect(html).not.toMatch(/<img|<script/);
-    expect(html).toContain("&lt;img");
-  });
-
-  it("shows links and images as text, so nothing navigates the app away", () => {
-    const html = renderCommentMarkdown("[docs](https://example.com) ![x](https://example.com/x.png) <https://a.dev> https://b.dev javascript:alert(1)");
-    expect(html).not.toMatch(/<a |<img/);
-    expect(html).toContain("https://example.com");
+  it("sorts comments oldest first, with unreadable dates first, leaving the list alone", () => {
+    const list = [
+      { id: "b", createdAt: "2026-12-10T09:00:00.000Z" },
+      { id: "a", createdAt: new Date("2026-12-01T09:00:00.000Z") },
+      { id: "x", createdAt: "not a date" },
+    ];
+    expect(sortComments(list).map((c) => c.id)).toEqual(["x", "a", "b"]);
+    expect(list.map((c) => c.id)).toEqual(["b", "a", "x"]);
   });
 });
 

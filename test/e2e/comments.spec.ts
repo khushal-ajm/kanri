@@ -112,7 +112,16 @@ test("I add, edit and delete my own comments; raw HTML stays text", async ({ pag
     })
     .toEqual([{ author: "user", text: "USD only", edited: true }]);
 
+  // Deleting asks first, and cancelling keeps the comment
   await mine.getByRole("button", { name: "Delete comment" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete comment?" });
+  await expect(confirm).toContainText("USD only");
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(mine).toHaveCount(1);
+
+  await mine.getByRole("button", { name: "Delete comment" }).click();
+  await page.getByRole("dialog", { name: "Delete comment?" }).getByRole("button", { name: "Delete" }).click();
   await expect(comments.getByRole("article")).toHaveCount(0);
   await expect
     .poll(async () => {
@@ -137,5 +146,6 @@ test("an agent's comment can be deleted by me, and keeps its author when I don't
   ]);
 
   await comments.getByRole("article").first().getByRole("button", { name: "Delete comment" }).click();
+  await page.getByRole("dialog", { name: "Delete comment?" }).getByRole("button", { name: "Delete" }).click();
   await expect.poll(() => savedComments(page)).toEqual([expect.objectContaining({ author: "user", text: "EUR" })]);
 });

@@ -99,9 +99,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
-import { maxCommentLength } from "@/agent/catalogue";
 import type { CardComment } from "@/types/kanban-types";
-import { agentDisplayName, renderCommentMarkdown } from "@/utils/comments";
+import { renderCommentMarkdown } from "@/utils/commentMarkdown";
+import { agentDisplayName, hasCommentText as hasText, maxCommentLength, sortComments } from "@/utils/comments";
 import { PhPencilSimple, PhTrash } from "@phosphor-icons/vue";
 
 const props = defineProps<{ comments: CardComment[] }>();
@@ -114,8 +114,7 @@ const emit = defineEmits<{
 const { t, locale } = useI18n();
 const settings = useSettingsStore();
 
-const time = (value: Date | string) => new Date(value).getTime() || 0;
-const sorted = computed(() => [...props.comments].sort((a, b) => time(a.createdAt) - time(b.createdAt)));
+const sorted = computed(() => sortComments(props.comments));
 
 const authorName = (comment: CardComment) =>
   comment.author === "user"
@@ -125,8 +124,6 @@ const authorName = (comment: CardComment) =>
 const isoTime = (value: Date | string) => new Date(value).toISOString();
 const formatTime = (value: Date | string) =>
   new Date(value).toLocaleString(locale.value, { dateStyle: "medium", timeStyle: "short" });
-
-const hasText = (text: string) => /\S/.test(text);
 
 const newText = ref("");
 const add = () => {

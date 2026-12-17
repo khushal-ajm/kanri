@@ -107,15 +107,18 @@ limitations under the License.
             :aria-label="$t('components.kanban.card.blockedBy', card.blockedBy.length)"
             :title="card.blockedBy.map((n) => `#${n}`).join(', ')"
           >
-            <PhLockSimple class="size-[1.15em]" />{{ card.blockedBy.length }}
+            <PhLockSimple class="size-[1.15em]" aria-hidden="true" />
+            <span aria-hidden="true">{{ card.blockedBy.length }}</span>
           </span>
           <span
             v-if="card.parent"
             class="card-detail"
             role="img"
             :aria-label="$t('components.kanban.card.childOf', { number: card.parent })"
+            :title="$t('components.kanban.card.childOf', { number: card.parent })"
           >
-            <PhTreeStructure class="size-[1.15em]" />#{{ card.parent }}
+            <PhTreeStructure class="size-[1.15em]" aria-hidden="true" />
+            <span aria-hidden="true">#{{ card.parent }}</span>
           </span>
 
           <span v-if="card.dueDate" class="card-detail" :class="{ 'is-overdue': overdue }">

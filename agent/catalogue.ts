@@ -31,6 +31,7 @@ import { z } from "zod/v4";
 // A relative import: the helper program bundles this file without the app's @/ alias
 import { CARD_PRIORITY_VALUES, CARD_TYPE_VALUES, DIVIDER_NAME } from "../utils/cardValues";
 import { maxBlockedBy } from "../utils/cardLinks";
+import { hasCommentText, maxCommentLength } from "../utils/comments";
 
 export interface ToolAnnotations {
   readOnlyHint: boolean;
@@ -76,16 +77,16 @@ export const version = z.string().describe("The card's version, from your latest
 export const subtaskName = trimmedName("Subtask name");
 /** A card name: trimmed, 1 to 500 characters, and not the divider name. */
 export const cardName = trimmedName("Card name").refine((name) => name !== dividerName, `A card can't be named ${dividerName} : that name makes it a divider`);
+/** A colour as #rrggbb. */
+const hexColor = /^#[0-9a-fA-F]{6}$/;
 /** A card colour as #rrggbb. */
-export const cardColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
+export const cardColor = z.string().regex(hexColor, "Expected a colour as #rrggbb, such as #ff8800");
 
-/** Most characters in a comment, as Markdown. */
-export const maxCommentLength = 10_000;
 /** A comment: Markdown, 1 to 10,000 characters, not only spaces. */
 export const commentText = z
   .string()
   .max(maxCommentLength, `Comments must be at most ${maxCommentLength.toLocaleString("en-US")} characters of Markdown`)
-  .refine((text) => /\S/.test(text), `A comment must not be empty: it takes 1 to ${maxCommentLength.toLocaleString("en-US")} characters`);
+  .refine(hasCommentText, `A comment must not be empty: it takes 1 to ${maxCommentLength.toLocaleString("en-US")} characters`);
 
 /** The cards a card is blocked by, by card number. */
 export const blockedByInput = z
@@ -103,7 +104,7 @@ export const maxTagNameLength = 50;
 /** A tag colour: the tag editor's colour picker offers any #rrggbb colour. */
 export const tagColor = z
   .string()
-  .regex(/^#[0-9a-fA-F]{6}$/, "Expected a tag colour as #rrggbb, such as #2563eb: the tag editor offers any colour in that form");
+  .regex(hexColor, "Expected a tag colour as #rrggbb, such as #2563eb: the tag editor offers any colour in that form");
 
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;

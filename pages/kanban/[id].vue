@@ -57,7 +57,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @setCardTags="board.setCardTags"
       @addComment="board.addCardComment"
       @editComment="board.editCardComment"
-      @deleteComment="board.deleteCardComment"
+      @deleteComment="removeComment"
       @setCardLinks="board.setCardLinks"
       @addGlobalTag="board.addGlobalTag"
       @openTagEdit="editTagModalVisible = true"
@@ -85,6 +85,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       :title="$t('components.kanban.column.deleteColumnAction') + '?'"
       @closeModal="columnRemoveDialog.cancel()"
       @confirmAction="columnRemoveDialog.confirm(true)"
+    />
+    <ModalConfirmation
+      :open="removeCommentModalVisible"
+      :close-button-text="$t('general.cancelAction')"
+      :confirm-button-text="$t('general.deleteAction')"
+      :title="$t('modals.editCard.commentDelete') + '?'"
+      @closeModal="commentRemoveDialog.cancel()"
+      @confirmAction="commentRemoveDialog.confirm(true)"
     />
     <ModalConfirmation
       :open="removeAllColumnCardsModalVisible"
@@ -288,6 +296,7 @@ const activeCardColumnId = computed(() => {
 
 const removeColumnModalVisible = ref(false);
 const removeAllColumnCardsModalVisible = ref(false);
+const removeCommentModalVisible = ref(false);
 const deleteBoardModalVisible = ref(false);
 const renameBoardModalVisible = ref(false);
 
@@ -295,6 +304,7 @@ const editTagModalVisible = ref(false);
 
 const columnRemoveDialog = useConfirmDialog(removeColumnModalVisible);
 const allColumnCardsRemoveDialog = useConfirmDialog(removeAllColumnCardsModalVisible);
+const commentRemoveDialog = useConfirmDialog(removeCommentModalVisible);
 
 const board = useBoard(computed(() => route.params.id as string));
 const { board: boardContent } = board;
@@ -607,6 +617,22 @@ const removeAllColumnCards = async (columnId: string) => {
   offerUndo(t("components.kanban.card.deletedAllCards", { columnName: column.title }), () =>
     boardsStore.restoreCards(boardId, columnId, removed)
   );
+};
+
+// Comments have no undo, so deleting one asks first
+const removeComment = async (columnId: string, cardId: string | undefined, commentId: string) => {
+  const column = boardContent.value.columns.find((c) => c.id === columnId);
+  const comment = column?.cards.find((c) => c.id === cardId)?.comments?.find((c) => c.id === commentId);
+  if (!comment) return;
+
+  const excerpt = comment.text.length > 80 ? `${comment.text.slice(0, 80)}…` : comment.text;
+  emitter.emit("openModalWithCustomDescription", {
+    description: t("modals.editCard.commentDeleteConfirmation", { comment: excerpt }),
+  });
+
+  const { isCanceled } = await commentRemoveDialog.reveal();
+  if (isCanceled) return;
+  board.deleteCardComment(columnId, cardId, commentId);
 };
 
 const removeColumn = async (columnId: string) => {

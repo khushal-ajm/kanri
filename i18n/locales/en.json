@@ -330,6 +330,7 @@
       "commentSubmit": "Comment",
       "commentEdit": "Edit comment",
       "commentDelete": "Delete comment",
+      "commentDeleteConfirmation": "Delete the comment “{comment}”? This cannot be undone.",
       "commentEdited": "edited",
       "commentAuthorYou": "You",
       "commentAuthorAgent": "Agent",
@@ -361,7 +362,18 @@
       "linkPlaceholder": "Card number, such as 12",
       "linkRemove": "Remove link to #{number}",
       "linkDeleted": "Deleted card",
-      "linkInvalid": "Enter a card number, such as 12"
+      "linkInvalid": "Enter a card number, such as 12",
+      "linkProblem": {
+        "blockedBySelf": "A card can't be blocked by itself (#{number})",
+        "parentSelf": "A card can't be the parent of itself (#{number})",
+        "missing": "No card #{number} to link to",
+        "divider": "#{number} is a divider, not a card: it can't be linked to",
+        "loop": "That would make a loop: #{number} would end up blocked by itself",
+        "parentHasParent": "#{number} has a parent itself, so it can't be a parent: parents are one level deep",
+        "hasChildren": "#{number} has child cards, so it can't have a parent: parents are one level deep",
+        "repeated": "The blocked-by list names a card more than once",
+        "tooMany": "A card can be blocked by at most {limit} cards"
+      }
     },
     "help": {
       "shortcuts": "Keyboard shortcuts",
