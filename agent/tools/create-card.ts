@@ -24,13 +24,8 @@ import { generateUniqueID } from "@/utils/idGenerator";
 import { cardDetail, cardVersion } from "../cards";
 import { findBoard, findColumn } from "../lookup";
 import { markdownToHtml } from "../markdown";
+import { dueDateFromInput } from "../writes";
 import type { ToolImplementation } from "./tool";
-
-/** A due date as stored: a date alone is midnight at the start of that day, in the user's time zone. */
-const dueDateFrom = (value: string): Date => {
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value);
-};
 
 export const createCard = (async (input, { boards }) => {
   const board = findBoard(boards, input.boardId);
@@ -43,7 +38,7 @@ export const createCard = (async (input, { boards }) => {
     description: input.description ? markdownToHtml(input.description) : "",
     color: input.color ?? "",
     tasks: [],
-    dueDate: input.dueDate ? dueDateFrom(input.dueDate) : null,
+    dueDate: input.dueDate ? dueDateFromInput(input.dueDate) : null,
     isDueDateCounterRelative: false,
     isDueDateCompleted: false,
     tags: [],
