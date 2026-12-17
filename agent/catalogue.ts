@@ -83,6 +83,16 @@ export const subtaskName = z
   .trim()
   .min(1, { error: "A subtask name can't be empty" })
   .max(maxNameLength, { error: `A subtask name can be at most ${maxNameLength} characters` });
+/** A card name: trimmed, 1 to 500 characters, and not the divider name. */
+export const cardName = z
+  .string()
+  .trim()
+  .min(1, "Card names must be 1 to 500 characters long, not empty")
+  .max(maxNameLength, "Card names must be 1 to 500 characters long")
+  .refine((name) => name !== "---", "A card can't be named --- : that name makes it a divider");
+/** A colour as #rrggbb. */
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
+
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
 
@@ -219,6 +229,39 @@ export const catalogue = {
       cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
       version,
       tagId: z.string().describe("The tag's ID, from kanri_get_board or kanri_get_card."),
+    }),
+    annotations: idempotentWrite,
+  },
+  kanri_update_card: {
+    title: "Update card",
+    description:
+      "Changes any of a card's name, card type, priority, due date, due-date-done flag and colour in one call; " +
+      "fields left out stay as they are, and null clears a field. Needs the version from your latest kanri_get_card: " +
+      "if the card changed since, nothing is written and you must read it again. " +
+      "Replies once the change is saved, with the card's new version and the previous value of every field you set.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      name: cardName.optional(),
+      cardType: z.enum(cardTypes).nullable().optional(),
+      priority: z.enum(cardPriorities).nullable().optional(),
+      dueDate: isoDateOrDateTime.nullable().optional().describe("A date alone means that day in the user's time zone."),
+      isDueDateCompleted: z.boolean().optional().describe("Marks the due date as done."),
+      color: hexColor.nullable().optional(),
+    }),
+    annotations: idempotentWrite,
+  },
+  kanri_move_card: {
+    title: "Move card",
+    description:
+      "Moves a card to a column on the same board, at the end or at a position (0 is the top). " +
+      "Cards can't be moved to another board. Needs the version from your latest kanri_get_card; moving keeps the version. " +
+      "Replies once the move is saved, with the previous column and position.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      columnId: z.string().describe("A column on the card's board, by ID from kanri_get_board."),
+      position: z.number().int().min(0).optional().describe("Where in the column, counting from 0 at the top, dividers included. Default: the end."),
     }),
     annotations: idempotentWrite,
   },

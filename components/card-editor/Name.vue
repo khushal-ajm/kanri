@@ -39,9 +39,21 @@ const emit = defineEmits<{ save: [name: string] }>();
 const settings = useSettingsStore();
 const { textarea, input } = useTextareaAutosize({ input: props.name });
 
+// The name as last shown. A change from outside, such as an agent's rename,
+// replaces the field's text unless I have edited it since.
+let shown = props.name;
+watch(
+  () => props.name,
+  (name) => {
+    if (input.value === shown) input.value = name;
+    shown = name;
+  },
+);
+
+// Saves only my own edit, so clicking out without typing keeps any outside rename
 const save = () => {
   if (!/\S/.test(input.value)) input.value = props.name;
-  else if (input.value !== props.name) emit("save", input.value);
+  else if (input.value !== shown) emit("save", input.value);
 };
 </script>
 
