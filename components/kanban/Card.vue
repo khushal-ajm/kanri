@@ -52,6 +52,7 @@ limitations under the License.
         </div>
 
         <div v-if="hasDetails" class="card-details">
+          <span v-if="card.number" class="card-number">#{{ card.number }}</span>
           <component
             :is="field.icon"
             v-for="field in fields"
@@ -136,7 +137,7 @@ limitations under the License.
 
 <script setup lang="ts">
 import type { Card } from "@/types/kanban-types";
-import { CARD_PRIORITIES, CARD_TYPES } from "@/utils/cardFields";
+import { CARD_PRIORITIES, CARD_TYPES, isDivider as isDividerCard } from "@/utils/cardFields";
 import { ensureReadable } from "@/utils/contrast";
 import { formatCountdown, formatDueDate, isOverdue } from "@/utils/dueDate";
 import { cardColors } from "@/utils/tint";
@@ -177,7 +178,7 @@ const { contextMenuClass } = useContextMenuClasses();
 
 const cardElement = ref<HTMLElement | null>(null);
 
-const isDivider = computed(() => props.card.name === "---");
+const isDivider = computed(() => isDividerCard(props.card));
 
 const colors = computed(() => cardColors(props.card.color, tokens.value));
 const cardStyle = computed(() => ({
@@ -219,7 +220,7 @@ const dueDateText = computed(() => {
 const hasDetails = computed(
   () =>
     !isDivider.value &&
-    (fields.value.length > 0 || hasDescription.value || taskCount.value > 0 || !!props.card.dueDate)
+    (!!props.card.number || fields.value.length > 0 || hasDescription.value || taskCount.value > 0 || !!props.card.dueDate)
 );
 
 const open = () => {
@@ -319,6 +320,11 @@ textarea:focus-visible {
   color: var(--card-details);
   font-size: 0.9em;
   line-height: 1.75;
+}
+
+.card-number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 .card-detail {

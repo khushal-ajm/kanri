@@ -40,6 +40,11 @@ describe("importing cards", () => {
     expect(importCard({ type: "bug", priority: "high" })).toMatchObject({ type: "bug", priority: "high" });
   });
 
+  it("keeps a valid card number and drops an invalid one", () => {
+    expect(importCard({ number: 142 }).number).toBe(142);
+    for (const number of [0, -3, 1.5, "142", null]) expect(importCard({ number }).number).toBeUndefined();
+  });
+
   it("accepts cards without them, or with values it does not know", () => {
     for (const card of [{}, { type: "epic", priority: 7 }, { type: null, priority: null }]) {
       const imported = importCard(card);
@@ -58,6 +63,7 @@ describe("importing a board", () => {
     isDueDateCounterRelative: true,
     isDueDateCompleted: true,
     name: "Card",
+    number: 142,
     priority: "urgent",
     tasks: [{ id: "t", finished: true, name: "Subtask" }],
     type: "story",
@@ -81,6 +87,12 @@ describe("importing a board", () => {
   it("keeps every field in a full export", () => {
     const exported = { activeTheme: "dark", colors: kanriTheme, boards: [board] };
     expect(kanriJsonSchema.parse(exported).boards).toEqual([board]);
+  });
+
+  it("keeps the card number counter of a full export, dropping an invalid one", () => {
+    expect(kanriJsonSchema.parse({ boards: [], lastCardNumber: 142 }).lastCardNumber).toBe(142);
+    expect(kanriJsonSchema.parse({ boards: [], lastCardNumber: -1 }).lastCardNumber).toBeUndefined();
+    expect(kanriJsonSchema.parse({ boards: [] }).lastCardNumber).toBeUndefined();
   });
 
   it("accepts a full export from someone who never changed the theme", () => {

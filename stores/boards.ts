@@ -20,10 +20,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { defineStore } from "pinia";
+import { toRaw } from "vue";
 import type { Board, Column, Card, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
+import { isDivider } from "@/utils/cardFields";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };
 
@@ -38,18 +40,31 @@ export interface RemovedColumn {
 }
 
 // Per store instance, so each Pinia (one per test) has its own autosave.
+// Keyed by the raw store: in development, Pinia's devtools call actions with a different proxy as `this`.
 const autoSaves = new WeakMap<object, { next: () => Promise<void> }>();
 
 export const useBoardsStore = defineStore("boards", {
   state: () => ({
     boards: [] as Board[],
     pins: [] as Pin[],
+    /** The highest card number ever handed out. Never goes down, so numbers are never reused. */
+    lastCardNumber: 0,
     initialized: false,
     // Set when the saved boards could not be read. Nothing may save then, or the saved boards would be lost.
     loadFailed: false,
   }),
   getters: {
     boardById: (state) => (id: string) => state.boards.find(b => b.id === id) ?? null,
+    /** The card with this card number, with the board and column it is in. */
+    cardByNumber: (state) => (number: number): { board: Board; column: Column; card: Card } | null => {
+      for (const board of state.boards) {
+        for (const column of board.columns) {
+          const card = column.cards.find(c => c.number === number);
+          if (card) return { board, column, card };
+        }
+      }
+      return null;
+    },
     isPinned: (state) => (id: string) => !!state.pins.find(p => p.id === id),
     recentBoards: (state): Board[] => {
       const pinned = new Set(state.pins.map(p => p.id));
@@ -68,6 +83,7 @@ export const useBoardsStore = defineStore("boards", {
       try {
         this.boards = (await tauri.get("boards")) || [];
         this.pins = (await tauri.get("pins")) || [];
+        this.lastCardNumber = (await tauri.get<number>("lastCardNumber")) || 0;
       } catch (error) {
         this.loadFailed = true;
         throw error;
@@ -75,18 +91,24 @@ export const useBoardsStore = defineStore("boards", {
       this.initialized = true;
 
       this._propagateCreatedAtDates(); // add creation dates for old boards that don't have it
-      this._backfillCardIds(); // so cards on boards that were never opened can be addressed
+      const gaveIds = this._backfillCardIds(); // so cards on boards that were never opened can be addressed
+      const gaveNumbers = this._backfillCardNumbers();
       this._setupAutoSave();
+      // Save what was given out now, so IDs and numbers stay the same after a restart
+      if (gaveIds || gaveNumbers) this.whenSaved().catch(() => {}); // the save logs its own failure
     },
     async forceReloadBoards() {
       const tauri = useTauriStore().store;
       this.boards = (await tauri.get("boards")) || [];
+      this._backfillCardIds();
+      this._backfillCardNumbers();
     },
     async save() {
       const tauri = useTauriStore().store;
       try {
         await tauri.set("boards", this.boards);
         await tauri.set("pins", this.pins);
+        await tauri.set("lastCardNumber", this.lastCardNumber);
         await tauri.save();
       } catch (error) {
         console.error("Failed to save boards/pins:", error);
@@ -99,6 +121,7 @@ export const useBoardsStore = defineStore("boards", {
     createBoard(title: string, columns: Column[]): string {
       const now = new Date();
       const id = generateUniqueID();
+      this._numberCards(columns);
       this.boards.push({ id, title, columns, createdAt: now, lastEdited: now });
       return id;
     },
@@ -113,10 +136,12 @@ export const useBoardsStore = defineStore("boards", {
         if (!board.createdAt) {
           board.createdAt = new Date();
         }
+        this._numberCards(board.columns);
         this.boards.push(board);
         return;
       }
 
+      this._numberCards(board.columns);
       this.boards[i] = board;
     },
     removeBoard(id: string) {
@@ -132,6 +157,11 @@ export const useBoardsStore = defineStore("boards", {
       copy.title = `${copy.title} (duplicate)`;
       copy.lastEdited = new Date();
       copy.createdAt = new Date();
+      // The copies are new cards, so they must not share the originals' numbers
+      for (const column of copy.columns) {
+        for (const card of column.cards) delete card.number;
+      }
+      this._numberCards(copy.columns);
       this.boards.push(copy);
     },
     renameBoard(id: string, title: string) {
@@ -157,12 +187,46 @@ export const useBoardsStore = defineStore("boards", {
         }
       });
     },
-    _backfillCardIds() {
+    /** Returns whether any card got an ID. */
+    _backfillCardIds(): boolean {
+      let changed = false;
       for (const board of this.boards) {
         for (const column of board.columns) {
-          for (const card of column.cards) card.id ||= generateUniqueID();
+          for (const card of column.cards) {
+            if (card.id) continue;
+            card.id = generateUniqueID();
+            changed = true;
+          }
         }
       }
+      return changed;
+    },
+    /**
+     * Numbers every card that has none, oldest board first, then by column and
+     * position. Returns whether any card got a number.
+     */
+    _backfillCardNumbers(): boolean {
+      const time = (b: Board) => (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+      const highest = Math.max(
+        0,
+        ...this.boards.flatMap(b => b.columns.flatMap(c => c.cards.map(card => card.number ?? 0))),
+      );
+      // A counter behind the cards (an older save, a hand-edited file) must not reuse their numbers
+      this.lastCardNumber = Math.max(this.lastCardNumber, highest);
+
+      const before = this.lastCardNumber;
+      for (const board of [...this.boards].sort((a, b) => time(a) - time(b))) this._numberCards(board.columns);
+      return this.lastCardNumber !== before;
+    },
+    _numberCards(columns: Column[]) {
+      for (const column of columns) {
+        for (const card of column.cards) this._numberCard(card);
+      }
+    },
+    /** Gives a card the next number if it needs one. */
+    _numberCard(card: Card) {
+      if (card.number || isDivider(card)) return;
+      card.number = ++this.lastCardNumber;
     },
 
     togglePin(id: string) {
@@ -335,6 +399,7 @@ export const useBoardsStore = defineStore("boards", {
       const col = b.columns.find(c => c.id === columnId);
       if (!col) return;
 
+      this._numberCard(card);
       if (addToTop) {
         col.cards.unshift(card);
       } else {
@@ -353,6 +418,8 @@ export const useBoardsStore = defineStore("boards", {
       const copy: Card = JSON.parse(JSON.stringify(card));
       copy.id = generateUniqueID();
       copy.name = `${copy.name} (copy)`;
+      delete copy.number;
+      this._numberCard(copy);
       col.cards.push(copy);
       b.lastEdited = new Date();
     },
@@ -400,6 +467,7 @@ export const useBoardsStore = defineStore("boards", {
       const card = col.cards.find(c => c.id === cardId);
       if (!card) return;
       mut(card);
+      this._numberCard(card); // a divider renamed into a card
       b.lastEdited = new Date();
     },
     reorderCards(boardId: string, columnId: string, nextCards: Card[]) {
@@ -436,7 +504,7 @@ export const useBoardsStore = defineStore("boards", {
      * rejects if that save fails. Changes made close together share one save.
      */
     whenSaved(): Promise<void> {
-      const autoSave = autoSaves.get(this);
+      const autoSave = autoSaves.get(toRaw(this));
       if (!autoSave) return Promise.reject(new Error("Boards are not loaded yet"));
       return autoSave.next();
     },
@@ -464,7 +532,7 @@ export const useBoardsStore = defineStore("boards", {
         }, 100);
       };
 
-      autoSaves.set(this, {
+      autoSaves.set(toRaw(this), {
         next: () => new Promise<void>((resolve, reject) => {
           waiting.push({ resolve, reject });
           // Store subscriptions fire after the current tick, so schedule here too

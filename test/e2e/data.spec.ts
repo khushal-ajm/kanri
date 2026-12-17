@@ -26,8 +26,8 @@ test("loading does not change saved boards or pins", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("link", { name: "Product Launch" })).toBeVisible();
   await page.waitForTimeout(400); // autosave waits 100ms
-  const { boards, pins } = await savedData(page);
-  expect({ boards, pins }).toEqual(sampleData());
+  const { boards, pins, lastCardNumber } = await savedData(page);
+  expect({ boards, pins, lastCardNumber }).toEqual(sampleData());
 });
 
 const boardTitles = async (page: Page) =>
@@ -79,7 +79,8 @@ for (const failing of ["boards", "pins"]) {
 
       await page.waitForTimeout(400); // autosave waits 100ms
       const { boards, pins } = await savedData(page);
-      expect({ boards, pins }).toEqual(sampleData());
+      const { boards: sampleBoards, pins: samplePins } = sampleData();
+      expect({ boards, pins }).toEqual({ boards: sampleBoards, pins: samplePins });
     });
   });
 }
@@ -130,7 +131,7 @@ const dataWithEveryField = () => {
 test.describe("exporting all data and importing it again", () => {
   test.use({ saved: dataWithEveryField() });
 
-  test("restores the same boards", async ({ page }) => {
+  test("restores the same boards, with fresh card numbers", async ({ page }) => {
     await page.goto("/import");
     await page.getByRole("button", { name: "Export all data" }).click();
     await expect.poll(() => page.evaluate(() => localStorage.getItem("tauri-stub-written"))).not.toBeNull();
@@ -144,7 +145,12 @@ test.describe("exporting all data and importing it again", () => {
     await reloaded;
     await expect(page.getByRole("navigation").getByRole("link", { name: "Product Launch" })).toBeVisible();
     await page.waitForTimeout(400); // autosave waits 100ms
-    expect((await savedData(page)).boards).toEqual(dataWithEveryField().boards);
+    // Imported cards are always renumbered, after the highest number handed out so far
+    const expected = dataWithEveryField().boards as { columns: { cards: { number?: number }[] }[] }[];
+    for (const card of expected[0]!.columns.flatMap((c) => c.cards)) card.number! += 3;
+    const saved = await savedData(page);
+    expect(saved.boards).toEqual(expected);
+    expect(saved.lastCardNumber).toBe(6);
   });
 });
 
@@ -168,6 +174,8 @@ test.describe("importing a single Kanri board", () => {
     await expect(page.getByRole("navigation").getByRole("link", { name: "Imported" })).toBeVisible();
     await page.waitForTimeout(400); // autosave waits 100ms
     const boards = (await savedData(page)).boards as { id: string }[];
-    expect(boards.find((board) => board.id === "imported")).toEqual(imported);
+    const expected = structuredClone(imported);
+    Object.assign(expected.columns[0]!.cards[0]!, { number: 4 }); // after the 3 sample cards
+    expect(boards.find((board) => board.id === "imported")).toEqual(expected);
   });
 });

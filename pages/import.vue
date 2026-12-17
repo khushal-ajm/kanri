@@ -97,6 +97,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 import type { Board, Column, Tag, Card } from "@/types/kanban-types";
 
 import { useTauriStore } from "@/stores/tauriStore";
+import { useBoardsStore } from "@/stores/boards";
+import { forgetCardNumbers } from "@/utils/cardFields";
 import {
   kanbanElectronJsonSchema,
   kanriBoardSchema,
@@ -114,6 +116,7 @@ const router = useRouter();
 
 const store = useTauriStore().store;
 const globalSettingsStore = useSettingsStore();
+const boardsStore = useBoardsStore();
 const theme = useThemeStore();
 
 const { t } = useI18n();
@@ -156,6 +159,7 @@ const exportJSON = async () => {
     "displayColumnCardCountEnabled"
   );
   const sidebarCollapsed = await store.get("sidebarCollapsed");
+  const lastCardNumber = await store.get("lastCardNumber");
   const agentAccessEnabled = await store.get("agentAccessEnabled");
 
   const fileContents = JSON.stringify(
@@ -174,6 +178,7 @@ const exportJSON = async () => {
       addToTopOfColumnButtonEnabled,
       displayColumnCardCountEnabled,
       sidebarCollapsed,
+      lastCardNumber,
       agentAccessEnabled,
     },
     null,
@@ -274,6 +279,13 @@ const importFromKanriFull = async () => {
   }
   if (zodParsed === null) return;
 
+  // Imported cards get fresh numbers on reload, after any number handed out here or in the export
+  forgetCardNumbers(zodParsed.boards);
+  store.set("lastCardNumber", Math.max(
+    boardsStore.lastCardNumber,
+    (await store.get<number>("lastCardNumber")) ?? 0,
+    zodParsed.lastCardNumber ?? 0,
+  ));
   store.set("boards", zodParsed.boards);
   store.set("pins", zodParsed.pins);
   store.set("colors", zodParsed.colors);
@@ -377,6 +389,7 @@ const importFromKanbanElectronFull = async () => {
       title: board.title,
     });
   });
+  forgetCardNumbers(convertedBoards); // numbered again on reload
 
   store.set("boards", convertedBoards);
   store.set("colors", zodParsed.colors);
@@ -518,6 +531,7 @@ const kanriParse = async (board: string) => {
   }
   if (zodParsed === null) return;
 
+  forgetCardNumbers([zodParsed]); // numbered again on reload
   return zodParsed;
 };
 

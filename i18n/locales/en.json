@@ -272,6 +272,7 @@
       "reset": "Remove background"
     },
     "editCard": {
+      "cardNumber": "Card number",
       "colorTitle": "Card color",
       "dueDate": "Due date",
       "dateSet": "Set due date",

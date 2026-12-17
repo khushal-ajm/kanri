@@ -48,6 +48,8 @@ const kanriCardSchema = z.object({
   description: z.string().optional(),
   id: z.string().optional(),
   name: z.string(),
+  // Imported cards are renumbered anyway, so an invalid number is dropped rather than rejected
+  number: z.number().int().positive().optional().catch(undefined),
   tasks: z
     .array(
       z.object({
@@ -106,6 +108,8 @@ export const kanriJsonSchema = z.object({
   colors: kanriThemeSchema.optional().nullable(),
   columnZoomLevel: z.number().optional().nullable(),
   lastInstalledVersion: z.string().optional().nullable(),
+  // The highest card number handed out; imports never go below it
+  lastCardNumber: z.number().int().nonnegative().optional().nullable().catch(undefined),
   savedCustomTheme: kanriThemeSchema.optional().nullable(),
   reverseSorting: z.boolean().optional().nullable(),
   addToTopOfColumnButtonEnabled: z.boolean().optional().nullable(),

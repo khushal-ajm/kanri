@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import type { Component } from "vue";
-import type { CardPriority, CardType } from "@/types/kanban-types";
+import type { Card, CardPriority, CardType } from "@/types/kanban-types";
 import {
   PhBookmarkSimple,
   PhBug,
@@ -30,6 +30,22 @@ import {
   PhCheckSquare,
   PhEquals,
 } from "@phosphor-icons/vue";
+
+/** A divider is a card named `---`: it holds no work, so it has no card number. */
+export const isDivider = (card: Pick<Card, "name">) => card.name === "---";
+
+/**
+ * Removes the card numbers from boards being imported. They are numbered again
+ * when the boards load, after every number already handed out, so an import
+ * never collides with existing cards.
+ */
+export const forgetCardNumbers = (boards: { columns: { cards: Pick<Card, "number">[] }[] }[]) => {
+  for (const board of boards) {
+    for (const column of board.columns) {
+      for (const card of column.cards) delete card.number;
+    }
+  }
+};
 
 export interface CardFieldOption<T> {
   value: T;
