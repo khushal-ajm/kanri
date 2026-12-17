@@ -36,10 +36,12 @@ export interface ToolAnnotations {
   openWorldHint: false;
 }
 
+/** For tools that change things and may be repeated safely. */
+const idempotentWrite: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+/** For tools that add something each time they're called. */
+const additiveWrite: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 /** For tools that only read. */
 const readOnly: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-/** For tools that add something new: calling one twice adds it twice. */
-const creates: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
 export const cardNumber = z.number().int().positive();
 export const cardTypes = ["story", "task", "bug"] as const;
@@ -50,7 +52,7 @@ export const isoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime({ offset:
 });
 /** The name a divider has; no card may be given it. */
 export const dividerName = "---";
-/** Most characters in a card name, board title or column title. */
+/** Most characters in a card, subtask, board or column name. */
 export const maxNameLength = 500;
 /** Most characters in a description, as Markdown. */
 export const maxDescriptionLength = 50_000;
@@ -74,8 +76,13 @@ export const cardColor = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, "Colour must be a hex code such as #2563eb")
   .describe("A hex colour code such as #2563eb.");
-export const version = z.string().describe("The card's version, from the latest kanri_get_card or change response.");
-
+/** The version from the agent's latest read of the card; a change to a card that changed since is refused. */
+export const version = z.string().describe("The card's version, from your latest kanri_get_card of it.");
+export const subtaskName = z
+  .string()
+  .trim()
+  .min(1, { error: "A subtask name can't be empty" })
+  .max(maxNameLength, { error: `A subtask name can be at most ${maxNameLength} characters` });
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
 
@@ -140,7 +147,7 @@ export const catalogue = {
         .optional()
         .describe("Column titles, left to right. Defaults to Backlog, Todo, Work in progress, Done."),
     }),
-    annotations: creates,
+    annotations: additiveWrite,
   },
   kanri_create_card: {
     title: "Create card",
@@ -158,7 +165,62 @@ export const catalogue = {
       color: cardColor.optional(),
       description: descriptionMarkdown.optional().describe(`The description in Markdown, at most ${maxDescriptionLength} characters.`),
     }),
-    annotations: creates,
+    annotations: additiveWrite,
+  },
+  kanri_add_subtask: {
+    title: "Add subtask",
+    description:
+      "Adds an unfinished subtask (a checklist entry) at the end of a card's subtasks, to break the work down. " +
+      "Returns the new subtask with its ID and the card's new version.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      name: subtaskName.describe(`The subtask's name, 1 to ${maxNameLength} characters.`),
+    }),
+    annotations: additiveWrite,
+  },
+  kanri_update_subtask: {
+    title: "Update subtask",
+    description:
+      "Renames a subtask and/or ticks or unticks it, to record progress. Address the subtask by the ID kanri_get_card returns. " +
+      "Pass name, finished or both. Returns the subtask as it is now, the card's new version and the previous value of each field changed. " +
+      "Subtasks can't be deleted.",
+    input: z
+      .strictObject({
+        cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+        version,
+        subtaskId: z.string().describe("The subtask's ID, from kanri_get_card."),
+        name: subtaskName.optional().describe(`The new name, 1 to ${maxNameLength} characters.`),
+        finished: z.boolean().optional().describe("true to tick the subtask, false to untick it."),
+      })
+      .refine((input) => input.name !== undefined || input.finished !== undefined, {
+        error: "Pass name or finished (or both) to change the subtask",
+      }),
+    annotations: idempotentWrite,
+  },
+  kanri_tag_card: {
+    title: "Tag card",
+    description:
+      "Applies one of the board's existing tags to a card, by the tag ID kanri_get_board returns. Agents can't create tags: " +
+      "if no suitable tag exists, ask the user. Returns the card's tags, its new version and its previous tags.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      tagId: z.string().describe("The tag's ID, from kanri_get_board or kanri_get_card."),
+    }),
+    annotations: idempotentWrite,
+  },
+  kanri_untag_card: {
+    title: "Untag card",
+    description:
+      "Removes a tag from a card, by tag ID. The tag stays on the board for other cards. " +
+      "Returns the card's tags, its new version and its previous tags.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      tagId: z.string().describe("The tag's ID, from kanri_get_board or kanri_get_card."),
+    }),
+    annotations: idempotentWrite,
   },
 } satisfies Record<string, { title: string; description: string; input: z.ZodType; annotations: ToolAnnotations }>;
 
