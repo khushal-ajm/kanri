@@ -9,6 +9,9 @@
     windows_subsystem = "windows"
 )]
 
+#[cfg(unix)]
+mod agent_relay;
+
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
@@ -55,8 +58,20 @@ pub fn run() {
                         let _ = window.set_focus();
                     }
                 }));
+
+            // Agent access needs Unix sockets, so it does not start on Windows
+            #[cfg(unix)]
+            agent_relay::init(app.handle());
+
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, _event| {
+            // Remove the agent access socket, so agents see Kanri as closed
+            #[cfg(unix)]
+            if let tauri::RunEvent::Exit = _event {
+                agent_relay::stop(_app);
+            }
+        });
 }

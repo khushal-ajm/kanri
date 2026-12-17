@@ -2084,6 +2084,7 @@ name = "kanri"
 version = "0.8.2"
 dependencies = [
  "ignore",
+ "log",
  "serde",
  "serde_json",
  "tauri",
@@ -2098,6 +2099,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-store",
  "tauri-plugin-window-state",
+ "tokio",
 ]
 
 [[package]]

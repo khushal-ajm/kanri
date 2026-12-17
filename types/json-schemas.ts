@@ -113,6 +113,7 @@ export const kanriJsonSchema = z.object({
   sidebarCollapsed: z.boolean().optional().nullable(),
   // If enabled, newly created due dates default to relative countdown mode
   defaultRelativeDueDatesEnabled: z.boolean().optional().nullable(),
+  agentAccessEnabled: z.boolean().optional().nullable(),
   pins: z
     .array(
       z.object({

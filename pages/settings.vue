@@ -107,6 +107,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       />
     </SettingGroup>
 
+    <SettingGroup v-if="agentAccessSupported" :title="$t('pages.settings.groupAgentAccess')">
+      <SettingSwitch
+        :label="$t('pages.settings.agentAccessHeading')"
+        :description="$t('pages.settings.agentAccessSubtext')"
+        :value="settings.agentAccessEnabled"
+        @change="settings.setAgentAccessEnabled"
+      />
+    </SettingGroup>
+
     <SettingGroup :title="$t('pages.settings.groupData')">
       <SettingRow
         :label="$t('pages.import.importExportHeading')"
@@ -137,6 +146,8 @@ const settings = useSettingsStore();
 const theme = useThemeStore();
 
 const { t, locale } = useI18n();
+
+const agentAccessSupported = supportsAgentAccess();
 
 const deleteDataModalVisible = ref(false);
 

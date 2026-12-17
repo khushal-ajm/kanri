@@ -63,6 +63,25 @@ const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
   const written = (): Record<string, string> => JSON.parse(localStorage.getItem(writtenKey) ?? "{}");
   const allFiles = () => ({ ...files, ...written() });
   let callbackId = 0;
+  const callbacks = new Map<number, (event: unknown) => void>();
+  const listeners: Record<string, number[]> = {};
+  const emitted: { event: string; payload: unknown }[] = [];
+  const replies = new Map<string, (result: unknown) => void>();
+  let agentRequestId = 0;
+
+  // Plays Kanri's socket relay: delivers an agent request to the page as an event and waits for the reply event
+  const agent = {
+    emitted,
+    request: async (tool: string, args: unknown) => {
+      const id = `e2e-${++agentRequestId}`;
+      const reply = new Promise((resolve) => replies.set(id, resolve));
+      while (!listeners["agent://request"]?.length) await new Promise((resolve) => setTimeout(resolve, 20));
+      for (const handler of listeners["agent://request"] ?? []) {
+        callbacks.get(handler)?.({ event: "agent://request", id: 0, payload: { id, tool, arguments: args } });
+      }
+      return reply;
+    },
+  };
 
   const storeCommands: Record<string, (args: { key: string; value?: unknown }) => unknown> = {
     load: () => 1,
@@ -84,13 +103,17 @@ const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
   };
 
   Object.assign(window, {
+    __KANRI_AGENT__: agent,
     __TAURI_OS_PLUGIN_INTERNALS__: {
       platform: "macos", os_type: "macos", family: "unix", arch: "aarch64", version: "15", eol: "\n", exe_extension: "",
     },
     __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
     __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
-      transformCallback: () => ++callbackId,
+      transformCallback: (callback: (event: unknown) => void) => {
+        callbacks.set(++callbackId, callback);
+        return callbackId;
+      },
       unregisterCallback: () => {},
       convertFileSrc: (path: string) => path,
       invoke: async (
@@ -111,12 +134,36 @@ const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
           localStorage.setItem(writtenKey, JSON.stringify({ ...written(), [path]: text }));
           return null;
         }
+        if (command === "plugin:event|listen") {
+          const { event, handler } = args as unknown as { event: string; handler: number };
+          (listeners[event] ??= []).push(handler);
+          return handler;
+        }
+        if (command === "plugin:event|emit") {
+          const { event, payload } = args as unknown as { event: string; payload: { id: string; result: unknown } };
+          emitted.push({ event, payload });
+          if (event === "agent://reply") replies.get(payload.id)?.(payload.result);
+          return null;
+        }
         if (plugin === "plugin:event") return 1;
         return null;
       },
     },
   });
 };
+
+type AgentStub = { request: (tool: string, args: unknown) => Promise<unknown>; emitted: { event: string; payload: unknown }[] };
+
+/** Sends an agent tool request into the page, as Kanri's socket relay does, and returns the tool result. */
+export const agentRequest = (page: Page, tool: string, args: unknown = {}) =>
+  page.evaluate(
+    ([tool, args]) => (window as unknown as { __KANRI_AGENT__: AgentStub }).__KANRI_AGENT__.request(tool as string, args),
+    [tool, args] as const,
+  ) as Promise<{ content: { type: string; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean }>;
+
+/** The events the page has sent to Kanri's Rust side, oldest first. */
+export const emittedEvents = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __KANRI_AGENT__: AgentStub }).__KANRI_AGENT__.emitted);
 
 export const savedData = (page: Page): Promise<SavedData> =>
   page.evaluate(() => JSON.parse(localStorage.getItem("tauri-stub") ?? "{}"));
