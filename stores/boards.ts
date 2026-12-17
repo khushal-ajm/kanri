@@ -68,6 +68,7 @@ export const useBoardsStore = defineStore("boards", {
       this.initialized = true;
 
       this._propagateCreatedAtDates(); // add creation dates for old boards that don't have it
+      this._backfillCardIds(); // so cards on boards that were never opened can be addressed
       this._setupAutoSave();
     },
     async forceReloadBoards() {
@@ -148,6 +149,13 @@ export const useBoardsStore = defineStore("boards", {
           console.log(`Added creation date for board ${board.title} (ID: ${board.id}). This should only happen once!`)
         }
       });
+    },
+    _backfillCardIds() {
+      for (const board of this.boards) {
+        for (const column of board.columns) {
+          for (const card of column.cards) card.id ||= generateUniqueID();
+        }
+      }
     },
 
     togglePin(id: string) {

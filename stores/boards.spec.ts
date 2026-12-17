@@ -226,4 +226,36 @@ describe("boards store", () => {
       await expect(store.whenSaved()).rejects.toThrow("not loaded");
     });
   });
+
+  describe("loading", () => {
+    it("gives every card an ID, on every board, keeping existing IDs", async () => {
+      tauriFile.reset({
+        boards: [
+          { id: "b1", title: "Opened", columns: [{ id: "c1", title: "Todo", cards: [{ id: "keep", name: "a" }, { name: "b" }] }] },
+          { id: "b2", title: "Never opened", columns: [
+            { id: "c2", title: "Todo", cards: [{ name: "c" }, { name: "---" }] },
+            { id: "c3", title: "Done", cards: [{ id: "", name: "d" }] },
+          ] },
+        ],
+      });
+      const store = useBoardsStore();
+      await store.init();
+
+      const cards = store.boards.flatMap((b) => b.columns.flatMap((c) => c.cards));
+      const ids = cards.map((c) => c.id);
+      expect(ids[0]).toBe("keep");
+      for (const id of ids.slice(1)) expect(id).toMatch(/^[a-z0-9]{10,}$/);
+      expect(new Set(ids).size).toBe(5);
+    });
+
+    it("saves the IDs it gives out", async () => {
+      tauriFile.reset({ boards: [{ id: "b1", title: "Trip", columns: [{ id: "c1", title: "Todo", cards: [{ name: "a" }] }] }] });
+      const store = useBoardsStore();
+      await store.init();
+      await store.whenSaved();
+      const id = store.boards[0]!.columns[0]!.cards[0]!.id;
+      expect(id).toBeTruthy();
+      expect(savedBoards()[0]!.columns[0]!.cards[0]!.id).toBe(id);
+    });
+  });
 });
