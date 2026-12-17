@@ -19,15 +19,20 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+import { descriptionTooLong, maxDescriptionLength } from "../catalogue";
 import { htmlToMarkdown, markdownToHtml } from "../markdown";
 import { changeCard } from "../writes";
-import type { ToolImplementation } from "./tool";
+import { AgentError, type ToolImplementation } from "./tool";
 
 export const setDescription = (({ cardNumber, version, mode, markdown }, { boards }) =>
   changeCard(boards, { cardNumber, version }, ({ board, column, card }) => {
     const old = card.description ?? "";
     const added = markdownToHtml(markdown);
     const description = mode === "replace" ? added : old + added;
+    // The same measure as the input limit: Markdown characters, as the agent reads the description back
+    if (mode === "append" && htmlToMarkdown(description).length > maxDescriptionLength) {
+      throw new AgentError(`${descriptionTooLong}. Appending this would make it longer; shorten it or replace the description.`);
+    }
     // Every card has an ID once the boards are loaded
     boards.mutateCard(board.id, column.id, card.id!, (c) => {
       c.description = description;

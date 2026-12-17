@@ -65,9 +65,9 @@ const trimmedName = (what: string) =>
     .min(1, `${what} must not be empty`)
     .max(maxNameLength, `${what} must be at most ${maxNameLength} characters`);
 
-export const descriptionMarkdown = z
-  .string()
-  .max(maxDescriptionLength, `Descriptions must be at most ${maxDescriptionLength.toLocaleString("en-US")} characters of Markdown`);
+/** The error for a description over the limit, measured in Markdown characters. */
+export const descriptionTooLong = `Descriptions must be at most ${maxDescriptionLength.toLocaleString("en-US")} characters of Markdown`;
+export const descriptionMarkdown = z.string().max(maxDescriptionLength, descriptionTooLong);
 /** The version from the agent's latest read of the card; a change to a card that changed since is refused. */
 export const version = z.string().describe("The card's version, from your latest kanri_get_card of it.");
 export const subtaskName = z
@@ -175,7 +175,8 @@ export const catalogue = {
       "Changes a card's description, written in Markdown: paragraphs, headings, bold, italic, strikethrough, inline code, " +
       "code blocks, bullet and numbered lists, blockquotes, horizontal rules and line breaks. Links and images become text, " +
       "with their address in brackets, and tables stay as plain text. Mode replace rewrites the whole description; " +
-      "mode append adds the Markdown as new paragraphs at the end, leaving what is there alone, so use it for notes. " +
+      "mode append adds the Markdown as new paragraphs at the end, leaving what is there alone, so use it for notes; " +
+      `the whole description must stay within ${maxDescriptionLength.toLocaleString("en-US")} characters. ` +
       "Needs the card's version from your latest kanri_get_card, and returns the new version and the previous description.",
     input: z.strictObject({
       cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
