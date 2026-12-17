@@ -179,3 +179,29 @@ test.describe("importing a single Kanri board", () => {
     expect(boards.find((board) => board.id === "imported")).toEqual(expected);
   });
 });
+
+test.describe("importing all data", () => {
+  test.use({ saved: { ...sampleData(), agentAccessEnabled: true } });
+
+  test("never switches agent access on", async ({ page }) => {
+    await page.goto("/import");
+    await page.getByRole("button", { name: "Export all data" }).click();
+    const exported = () =>
+      page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem("tauri-stub-written") ?? "{}")["/tmp/export.json"] ?? "{}"));
+    await expect.poll(async () => (await exported()).agentAccessEnabled).toBe(true);
+
+    await page.goto("/settings");
+    const agentAccess = page.getByRole("switch", { name: "Agent access" });
+    await agentAccess.click();
+    await expect(agentAccess).not.toBeChecked();
+
+    await page.goto("/import");
+    const reloaded = page.waitForEvent("load");
+    await page.getByRole("button", { name: "From Kanri" }).nth(1).click();
+    await reloaded;
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Product Launch" })).toBeVisible();
+    expect((await savedData(page)).agentAccessEnabled).toBe(false);
+    await page.goto("/settings");
+    await expect(page.getByRole("switch", { name: "Agent access" })).not.toBeChecked();
+  });
+});
