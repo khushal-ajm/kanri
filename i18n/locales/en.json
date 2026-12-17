@@ -101,7 +101,7 @@
         "connected": "An agent is connected"
       },
       "agentSetupClaudeCodeHeading": "Set up Claude Code",
-      "agentSetupClaudeCodeSubtext": "Run this once in a terminal to give Claude Code access in all your projects. Build the helper first with \"pnpm build:agent-helper\" in Kanri's source folder.",
+      "agentSetupClaudeCodeSubtext": "Run this once in a terminal to give Claude Code access in all your projects. \"pnpm tauri build\" builds the helper; for a dev build, run \"pnpm build:agent-helper\" in Kanri's source folder first.",
       "agentSetupClaudeCodeCopy": "Copy the Claude Code command",
       "agentSetupCursorHeading": "Set up Cursor",
       "agentSetupCursorSubtext": "Add this to ~/.cursor/mcp.json to give Cursor access in all your projects. If the file already lists servers, add the kanri entry to them.",

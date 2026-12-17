@@ -21,7 +21,7 @@ Use pnpm. Tauri needs a Rust toolchain plus the platform prerequisites.
 pnpm install          # also needed before linting: eslint.config.js imports the generated .nuxt/eslint.config.mjs
 pnpm tauri dev        # run the app (starts the Nuxt dev server itself)
 pnpm generate         # build the frontend to .output/public; this is the frontend CI check
-pnpm tauri build      # production bundle; run `pnpm generate` first, Tauri does not do it
+pnpm tauri build      # production bundle; also builds the agent helper, but run `pnpm generate` first, Tauri does not do that
 pnpm lint             # eslint with --fix, so it modifies files
 pnpm exec eslint <path>   # lint without modifying
 pnpm embed-licenses   # regenerate pages/licenses/{index,rust}.vue; needs cargo-about
@@ -69,7 +69,7 @@ Writing `boards` straight to the Tauri store leaves Pinia stale, and the next au
 
 AI coding agents reach a running Kanri over MCP, in three parts:
 
-- **Helper** (`agent-helper/`): the stdio MCP server agents start. It lists tools and forwards each call to Kanri's socket. Build it with `pnpm build:agent-helper`.
+- **Helper** (`agent-helper/`): the stdio MCP server agents start. It lists tools and forwards each call to Kanri's socket. `pnpm tauri build` builds it (`beforeBuildCommand`); for `pnpm tauri dev`, run `pnpm build:agent-helper`.
 - **Relay** (`src-tauri/src/agent_relay.rs`, Unix only): owns `agent.sock` (`agent-dev.sock` in debug builds) in the app data folder while agent access is on, and passes requests to the webview as Tauri events.
 - **Handler** (`agent/`): runs each request in the webview. One file per tool in `agent/tools/`.
 

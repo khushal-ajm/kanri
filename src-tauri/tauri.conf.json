@@ -2,6 +2,7 @@
   "$schema": "..\\node_modules/@tauri-apps/cli\\schema.json",
   "build": {
     "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build:agent-helper",
     "frontendDist": "../.output/public",
     "devUrl": "http://localhost:3000"
   },
