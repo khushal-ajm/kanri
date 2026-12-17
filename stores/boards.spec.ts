@@ -35,6 +35,14 @@ describe("boards store", () => {
     expect(store.boardById(id)?.createdAt).toBeInstanceOf(Date);
   });
 
+  it("marks the boards as failed when they cannot be read", async () => {
+    const store = useBoardsStore();
+    // There is no Tauri backend in tests, so reading the saved boards fails
+    await expect(store.init()).rejects.toThrow();
+    expect(store.loadFailed).toBe(true);
+    expect(store.initialized).toBe(false);
+  });
+
   it("lists recent boards newest first, without pinned ones", () => {
     const store = useBoardsStore();
     store.boards = [
