@@ -50,6 +50,8 @@ export const useBoardsStore = defineStore("boards", {
     /** The highest card number ever handed out. Never goes down, so numbers are never reused. */
     lastCardNumber: 0,
     initialized: false,
+    // Set when the saved boards could not be read. Nothing may save then, or the saved boards would be lost.
+    loadFailed: false,
   }),
   getters: {
     boardById: (state) => (id: string) => state.boards.find(b => b.id === id) ?? null,
@@ -78,9 +80,14 @@ export const useBoardsStore = defineStore("boards", {
       if (this.initialized) return;
       const tauri = useTauriStore().store;
 
-      this.boards = (await tauri.get("boards")) || [];
-      this.pins = (await tauri.get("pins")) || [];
-      this.lastCardNumber = (await tauri.get<number>("lastCardNumber")) || 0;
+      try {
+        this.boards = (await tauri.get("boards")) || [];
+        this.pins = (await tauri.get("pins")) || [];
+        this.lastCardNumber = (await tauri.get<number>("lastCardNumber")) || 0;
+      } catch (error) {
+        this.loadFailed = true;
+        throw error;
+      }
       this.initialized = true;
 
       this._propagateCreatedAtDates(); // add creation dates for old boards that don't have it

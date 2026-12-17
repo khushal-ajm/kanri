@@ -40,6 +40,9 @@ export const useSettingsStore = defineStore("settings", {
     const displayColumnCardCountEnabled = ref(true);
     const defaultRelativeDueDatesEnabled = ref(false);
 
+    /* Lets AI coding agents reach the boards while Kanri is open. Off until the user switches it on. */
+    const agentAccessEnabled = ref(false);
+
     return {
   locale,
   animationsEnabled,
@@ -51,6 +54,8 @@ export const useSettingsStore = defineStore("settings", {
   addToTopOfColumnButtonEnabled,
   displayColumnCardCountEnabled,
   defaultRelativeDueDatesEnabled,
+
+  agentAccessEnabled,
 
   boardSortingOption,
   reverseSorting,
@@ -72,6 +77,8 @@ export const useSettingsStore = defineStore("settings", {
       const displayColumnCardCountEnabledSaved: boolean = await store.get("displayColumnCardCountEnabled") ?? true;
       const defaultRelativeDueDatesEnabledSaved: boolean = await store.get("defaultRelativeDueDatesEnabled") ?? false;
 
+      const agentAccessEnabledSaved: boolean = await store.get("agentAccessEnabled") ?? false;
+
       const boardSortingOptionSaved: string = (await store.get("boardSortingOption")) ?? "createdAt";
       const reverseSortingSavedRaw: unknown = await store.get("reverseSorting");
       const reverseSortingSaved: boolean = typeof reverseSortingSavedRaw === "boolean"
@@ -86,6 +93,7 @@ export const useSettingsStore = defineStore("settings", {
       this.addToTopOfColumnButtonEnabled = addToTopOfColumnButtonEnabledSaved;
       this.displayColumnCardCountEnabled = displayColumnCardCountEnabledSaved;
       this.defaultRelativeDueDatesEnabled = defaultRelativeDueDatesEnabledSaved;
+      this.agentAccessEnabled = agentAccessEnabledSaved;
       this.boardSortingOption =
         boardSortingOptionSaved === "alphabetical" ||
         boardSortingOptionSaved === "lastEdited" ||
@@ -150,6 +158,11 @@ export const useSettingsStore = defineStore("settings", {
     async setDefaultRelativeDueDatesEnabled(value: boolean) {
       this.defaultRelativeDueDatesEnabled = value;
       await useTauriStore().store.set("defaultRelativeDueDatesEnabled", value);
+    },
+
+    async setAgentAccessEnabled(value: boolean) {
+      this.agentAccessEnabled = value;
+      await useTauriStore().store.set("agentAccessEnabled", value);
     },
 
     async setBoardSortingOption(option: "alphabetical" | "lastEdited" | "createdAt") {

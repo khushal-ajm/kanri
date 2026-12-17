@@ -159,7 +159,11 @@ const exportJSON = async () => {
     "displayColumnCardCountEnabled"
   );
   const sidebarCollapsed = await store.get("sidebarCollapsed");
+<<<<<<< HEAD
   const lastCardNumber = await store.get("lastCardNumber");
+=======
+  const agentAccessEnabled = await store.get("agentAccessEnabled");
+>>>>>>> agent-access
 
   const fileContents = JSON.stringify(
     {
@@ -177,7 +181,11 @@ const exportJSON = async () => {
       addToTopOfColumnButtonEnabled,
       displayColumnCardCountEnabled,
       sidebarCollapsed,
+<<<<<<< HEAD
       lastCardNumber,
+=======
+      agentAccessEnabled,
+>>>>>>> agent-access
     },
     null,
     2
@@ -310,6 +318,9 @@ const importFromKanriFull = async () => {
   );
   if (typeof zodParsed.sidebarCollapsed === "boolean") {
     store.set("sidebarCollapsed", zodParsed.sidebarCollapsed);
+  }
+  if (typeof zodParsed.agentAccessEnabled === "boolean") {
+    store.set("agentAccessEnabled", zodParsed.agentAccessEnabled);
   }
 
   globalSettingsStore.loadSettings();

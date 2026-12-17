@@ -32,11 +32,31 @@ test("a new board opens as soon as it is created", async ({ page }) => {
   await page.getByLabel("Board name").fill("Trip to Lisbon");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Trip to Lisbon" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Doing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Work in progress" })).toBeVisible();
 
   await expect
     .poll(async () => ((await savedData(page)).boards as { title: string }[]).map((b) => b.title))
     .toContain("Trip to Lisbon");
+});
+
+test("the form starts with the columns Backlog, Todo, Work in progress and Done", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("navigation").getByRole("button", { name: /new board/i }).click();
+  const columns = page.getByRole("group", { name: "Columns" }).getByRole("textbox");
+  await expect(columns).toHaveCount(4);
+  for (const [index, title] of ["Backlog", "Todo", "Work in progress", "Done"].entries()) {
+    await expect(columns.nth(index)).toHaveValue(title);
+  }
+
+  await page.getByLabel("Board name").fill("Release");
+  await page.getByRole("button", { name: "Create Board" }).click();
+  await expect(page).toHaveURL(/kanban\//);
+  await expect
+    .poll(async () => {
+      const boards = (await savedData(page)).boards as { title: string; columns: { title: string }[] }[];
+      return boards.find((b) => b.title === "Release")?.columns.map((c) => c.title);
+    })
+    .toEqual(["Backlog", "Todo", "Work in progress", "Done"]);
 });
 
 test("two example boards do not share cards", async ({ page }) => {

@@ -28,6 +28,6 @@ export default defineConfig({
   resolve: { alias: { "@": root, "~": root } },
   test: {
     environment: "jsdom",
-    include: ["{utils,stores,composables,types}/**/*.spec.ts"],
+    include: ["{utils,stores,composables,types,agent,agent-helper/src}/**/*.spec.ts"],
   },
 });

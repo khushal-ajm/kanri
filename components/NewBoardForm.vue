@@ -85,6 +85,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <script setup lang="ts">
 import type { Column } from "@/types/kanban-types";
+import { createDefaultColumns } from "@/utils/boardDefaults";
 import { exampleColumns } from "@/utils/exampleData";
 import { generateUniqueID } from "@/utils/idGenerator";
 import { PhPlus, PhX } from "@phosphor-icons/vue";
@@ -100,9 +101,7 @@ const { t } = useI18n();
 const title = ref("");
 const showError = ref(false);
 const withExamples = ref(false);
-const columns = ref<Column[]>(
-  exampleColumns.map((column) => ({ id: generateUniqueID(), title: column.title, cards: [] }))
-);
+const columns = ref<Column[]>(createDefaultColumns());
 
 const addColumn = () => {
   columns.value.push({

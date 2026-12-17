@@ -30,17 +30,20 @@ const tauriFile = vi.hoisted(() => ({
   disk: {} as Record<string, unknown>,
   saves: 0,
   failSaves: false,
+  failReads: false,
   reset(disk: Record<string, unknown> = {}) {
     this.disk = JSON.parse(JSON.stringify(disk));
     this.data = JSON.parse(JSON.stringify(disk));
     this.saves = 0;
     this.failSaves = false;
+    this.failReads = false;
   },
 }));
 
 vi.mock("@tauri-apps/plugin-store", () => ({
   LazyStore: class {
     async get(key: string) {
+      if (tauriFile.failReads) throw new Error("unreadable file");
       return tauriFile.data[key];
     }
     async set(key: string, value: unknown) {
@@ -66,6 +69,15 @@ describe("boards store", () => {
     expect(store.boardById(id)).toMatchObject({ id, title: "Trip" });
     expect(store.boardById(id)?.columns).toHaveLength(1);
     expect(store.boardById(id)?.createdAt).toBeInstanceOf(Date);
+  });
+
+  it("marks the boards as failed when they cannot be read", async () => {
+    tauriFile.reset();
+    tauriFile.failReads = true;
+    const store = useBoardsStore();
+    await expect(store.init()).rejects.toThrow();
+    expect(store.loadFailed).toBe(true);
+    expect(store.initialized).toBe(false);
   });
 
   it("lists recent boards newest first, without pinned ones", () => {
