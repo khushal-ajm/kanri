@@ -65,17 +65,9 @@ const trimmedName = (what: string) =>
     .min(1, `${what} must not be empty`)
     .max(maxNameLength, `${what} must be at most ${maxNameLength} characters`);
 
-export const cardName = trimmedName("Card name").refine((name) => name !== dividerName, {
-  error: `A card cannot be named "${dividerName}": that name makes a divider`,
-});
 export const descriptionMarkdown = z
   .string()
   .max(maxDescriptionLength, `Description must be at most ${maxDescriptionLength} characters of Markdown`);
-/** A card colour as a hex code. */
-export const cardColor = z
-  .string()
-  .regex(/^#[0-9a-fA-F]{6}$/, "Colour must be a hex code such as #2563eb")
-  .describe("A hex colour code such as #2563eb.");
 /** The version from the agent's latest read of the card; a change to a card that changed since is refused. */
 export const version = z.string().describe("The card's version, from your latest kanri_get_card of it.");
 export const subtaskName = z
@@ -89,9 +81,9 @@ export const cardName = z
   .trim()
   .min(1, "Card names must be 1 to 500 characters long, not empty")
   .max(maxNameLength, "Card names must be 1 to 500 characters long")
-  .refine((name) => name !== "---", "A card can't be named --- : that name makes it a divider");
-/** A colour as #rrggbb. */
-const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
+  .refine((name) => name !== dividerName, `A card can't be named ${dividerName} : that name makes it a divider`);
+/** A card colour as #rrggbb. */
+export const cardColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
 
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
@@ -172,7 +164,7 @@ export const catalogue = {
       cardType: z.enum(cardTypes).optional(),
       priority: z.enum(cardPriorities).optional(),
       dueDate: isoDateOrDateTime.optional().describe("When the card is due. A date alone means that day in the user's time zone."),
-      color: cardColor.optional(),
+      color: cardColor.optional().describe("A colour as #rrggbb, such as #2563eb."),
       description: descriptionMarkdown.optional().describe(`The description in Markdown, at most ${maxDescriptionLength} characters.`),
     }),
     annotations: additiveWrite,
@@ -247,7 +239,7 @@ export const catalogue = {
       priority: z.enum(cardPriorities).nullable().optional(),
       dueDate: isoDateOrDateTime.nullable().optional().describe("A date alone means that day in the user's time zone."),
       isDueDateCompleted: z.boolean().optional().describe("Marks the due date as done."),
-      color: hexColor.nullable().optional(),
+      color: cardColor.nullable().optional(),
     }),
     annotations: idempotentWrite,
   },
