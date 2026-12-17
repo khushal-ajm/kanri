@@ -38,6 +38,8 @@ export interface ToolAnnotations {
 
 /** For tools that only read. */
 const readOnly: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+/** For tools that add something new: calling one twice adds it twice. */
+const creates: ToolAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
 export const cardNumber = z.number().int().positive();
 export const cardTypes = ["story", "task", "bug"] as const;
@@ -46,6 +48,34 @@ export const cardPriorities = ["urgent", "high", "medium", "low"] as const;
 export const isoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })], {
   error: "Expected an ISO 8601 date such as 2026-12-20 or a date and time such as 2026-12-20T09:00:00Z",
 });
+/** The name a divider has; no card may be given it. */
+export const dividerName = "---";
+/** Most characters in a card name, board title or column title. */
+export const maxNameLength = 500;
+/** Most characters in a description, as Markdown. */
+export const maxDescriptionLength = 50_000;
+
+/** A name or title: trimmed, then 1 to 500 characters. */
+const trimmedName = (what: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${what} must not be empty`)
+    .max(maxNameLength, `${what} must be at most ${maxNameLength} characters`);
+
+export const cardName = trimmedName("Card name").refine((name) => name !== dividerName, {
+  error: `A card cannot be named "${dividerName}": that name makes a divider`,
+});
+export const descriptionMarkdown = z
+  .string()
+  .max(maxDescriptionLength, `Description must be at most ${maxDescriptionLength} characters of Markdown`);
+/** A card colour as a hex code. */
+export const cardColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Colour must be a hex code such as #2563eb")
+  .describe("A hex colour code such as #2563eb.");
+export const version = z.string().describe("The card's version, from the latest kanri_get_card or change response.");
+
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
 
@@ -96,6 +126,39 @@ export const catalogue = {
       cursor: z.string().optional().describe("The nextCursor of the previous page."),
     }),
     annotations: readOnly,
+  },
+  kanri_create_board: {
+    title: "Create board",
+    description:
+      "Creates a new, empty board and returns its ID and columns (ID, title). " +
+      "Without columns it gets Backlog, Todo, Work in progress and Done. It never adds example cards.",
+    input: z.strictObject({
+      title: trimmedName("Board title"),
+      columns: z
+        .array(trimmedName("Column title"))
+        .min(1, "Give at least one column title, or leave columns out for the defaults")
+        .optional()
+        .describe("Column titles, left to right. Defaults to Backlog, Todo, Work in progress, Done."),
+    }),
+    annotations: creates,
+  },
+  kanri_create_card: {
+    title: "Create card",
+    description:
+      "Adds a new card at the end of a column and returns its card number (the N in #N), the card as kanri_get_card shows it, and its version. " +
+      `Names are trimmed and must be 1 to ${maxNameLength} characters; "${dividerName}" is reserved for dividers. ` +
+      "Tags and subtasks are added afterwards with their own tools.",
+    input: z.strictObject({
+      boardId: z.string().describe("The board's ID, from kanri_list_boards."),
+      columnId: z.string().describe("The column's ID on that board, from kanri_list_boards or kanri_get_board."),
+      name: cardName,
+      cardType: z.enum(cardTypes).optional(),
+      priority: z.enum(cardPriorities).optional(),
+      dueDate: isoDateOrDateTime.optional().describe("When the card is due. A date alone means that day in the user's time zone."),
+      color: cardColor.optional(),
+      description: descriptionMarkdown.optional().describe(`The description in Markdown, at most ${maxDescriptionLength} characters.`),
+    }),
+    annotations: creates,
   },
 } satisfies Record<string, { title: string; description: string; input: z.ZodType; annotations: ToolAnnotations }>;
 
