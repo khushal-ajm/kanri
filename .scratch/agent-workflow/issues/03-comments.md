@@ -12,7 +12,7 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] `comments` in the types and Zod schemas; survive export and import.
 - [ ] `kanri_add_comment` (no version; comments are not in the version hash); `kanri_get_card` returns comments oldest first.

@@ -12,7 +12,7 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] Takes boardId, name (1–50 characters, trimmed) and an optional colour from the tag editor's set.
 - [ ] Same name, ignoring case and surrounding spaces, returns the existing tag with `created: false`.

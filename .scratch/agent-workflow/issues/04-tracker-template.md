@@ -12,7 +12,7 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** 01, 02, 03.
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] The template covers every point under "Tracker template" in the spec.
 - [ ] The instructions text lives in the shared catalogue; the helper sends it at initialisation, also while Kanri is closed.

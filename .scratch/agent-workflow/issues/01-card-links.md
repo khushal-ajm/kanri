@@ -12,7 +12,7 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] Fields in the types and Zod schemas; survive export and import.
 - [ ] Store actions enforce the link rules: no self, divider or missing card; no blocked-by loop; one level of parents.
