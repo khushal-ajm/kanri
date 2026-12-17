@@ -23,6 +23,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // a catalogue entry without an implementation a compile error.
 
 import type { ToolName } from "../catalogue";
+import { createBoard } from "./create-board";
+import { createCard } from "./create-card";
 import { addSubtask } from "./add-subtask";
 import { getBoard } from "./get-board";
 import { getCard } from "./get-card";
@@ -39,6 +41,8 @@ export const tools = {
   kanri_get_board: getBoard,
   kanri_get_card: getCard,
   kanri_search_cards: searchCards,
+  kanri_create_board: createBoard,
+  kanri_create_card: createCard,
   kanri_add_subtask: addSubtask,
   kanri_update_subtask: updateSubtask,
   kanri_tag_card: tagCard,

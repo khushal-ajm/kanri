@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { describe, expect, it } from "vitest";
-import { htmlToMarkdown } from "./markdown";
+import { htmlToMarkdown, markdownToHtml } from "./markdown";
 
 // HTML as the description editor (TipTap StarterKit + TextAlign) writes it
 describe("htmlToMarkdown", () => {
@@ -94,5 +94,81 @@ describe("htmlToMarkdown", () => {
 
   it("converts links", () => {
     expect(htmlToMarkdown('<p><a href="https://example.com">site</a></p>')).toBe("[site](https://example.com)");
+  });
+});
+
+// Markdown an agent writes, as the HTML the description editor would store
+describe("markdownToHtml", () => {
+  it("returns an empty description for empty Markdown", () => {
+    expect(markdownToHtml("")).toBe("");
+    expect(markdownToHtml("  \n\n ")).toBe("");
+  });
+
+  it("makes paragraphs, joining soft-wrapped lines", () => {
+    expect(markdownToHtml("One\n\nTwo")).toBe("<p>One</p><p>Two</p>");
+    expect(markdownToHtml("one\nline")).toBe("<p>one line</p>");
+  });
+
+  it("makes headings, marks and line breaks", () => {
+    expect(markdownToHtml("# Title\n\n### Small")).toBe("<h1>Title</h1><h3>Small</h3>");
+    expect(markdownToHtml("**b** *i* _j_ __k__ ~~s~~ `x()`")).toBe(
+      "<p><strong>b</strong> <em>i</em> <em>j</em> <strong>k</strong> <s>s</s> <code>x()</code></p>",
+    );
+    expect(markdownToHtml("Line one\\\nLine two")).toBe("<p>Line one<br>Line two</p>");
+    expect(markdownToHtml("Line one  \nLine two")).toBe("<p>Line one<br>Line two</p>");
+  });
+
+  it("makes lists as the editor does, with paragraphs inside items", () => {
+    expect(markdownToHtml("- One\n- Two\n  1. Nested\n  2. Again")).toBe(
+      "<ul><li><p>One</p></li><li><p>Two</p><ol><li><p>Nested</p></li><li><p>Again</p></li></ol></li></ul>",
+    );
+    expect(markdownToHtml("3. Third\n4. Fourth")).toBe('<ol start="3"><li><p>Third</p></li><li><p>Fourth</p></li></ol>');
+    expect(markdownToHtml("* star\n+ plus")).toBe("<ul><li><p>star</p></li><li><p>plus</p></li></ul>");
+  });
+
+  it("makes code blocks without reading their content as Markdown", () => {
+    expect(markdownToHtml("```ts\nconst a = 1 * 2;\n<b>\n```")).toBe(
+      '<pre><code class="language-ts">const a = 1 * 2;\n&lt;b&gt;</code></pre>',
+    );
+  });
+
+  it("makes blockquotes and horizontal rules", () => {
+    expect(markdownToHtml("> Quoted\n>\n> More")).toBe("<blockquote><p>Quoted</p><p>More</p></blockquote>");
+    expect(markdownToHtml("Above\n\n---\n\nBelow")).toBe("<p>Above</p><hr><p>Below</p>");
+  });
+
+  it("keeps HTML in the text as text, never as markup", () => {
+    expect(markdownToHtml('<img src=x onerror="alert(1)"> & co')).toBe(
+      "<p>&lt;img src=x onerror=\"alert(1)\"&gt; &amp; co</p>",
+    );
+  });
+
+  it("makes links, but only to safe addresses", () => {
+    expect(markdownToHtml("[site](https://example.com)")).toBe('<p><a href="https://example.com">site</a></p>');
+    expect(markdownToHtml("[x](javascript:alert(1))")).not.toContain("href");
+    expect(markdownToHtml("[bad](https://example.com/%E0%A4%A)")).toContain("bad");
+  });
+
+  it.each([
+    "Plain text",
+    "One\n\nTwo",
+    "# Title\n\n## Sub",
+    "**b** *i* ~~s~~ `x()`",
+    "a **bold** b",
+    "`` a `b` c ``",
+    "- One\n- Two\n  1. Nested\n  2. Again",
+    "3. Third",
+    "```ts\nconst a = 1 * 2;\nif (a) {}\n```",
+    "> Quoted\n>\n> More",
+    "Above\n\n---\n\nBelow",
+    "Line one\\\nLine two",
+    "2 \\* 3 and \\`tick\\` and a\\\\b",
+    "\\# not a heading\n\n\\- not a list\n\n1\\. not a list",
+    "snake_case and \\_lead",
+    "Tom & Jerry <3 ok",
+    "[site](https://example.com)",
+    "- **Bold** item with `code`\n- [link](https://example.com)",
+  ])("reads back the Markdown it was given: %j", (markdown) => {
+    expect(htmlToMarkdown(markdownToHtml(markdown))).toBe(markdown);
   });
 });

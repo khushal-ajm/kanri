@@ -71,6 +71,41 @@ test.describe("with agent access on", () => {
     });
   });
 
+  test("a card an agent creates appears on the open board, numbered and formatted like mine", async ({ page }) => {
+    await page.goto("/kanban/launch");
+    const backlog = page.getByRole("region", { name: "Backlog" });
+    await expect(backlog.getByRole("group", { name: "Write pricing page copy" })).toBeVisible();
+
+    const result = await agentRequest(page, "kanri_create_card", {
+      boardId: "launch",
+      columnId: "todo",
+      name: "Agent card",
+      cardType: "bug",
+      description: "Some **bold** notes",
+    });
+    expect(result.isError, result.content[0]?.text).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ cardNumber: 4, card: { name: "Agent card", cardType: "bug" } });
+
+    const card = backlog.getByRole("group", { name: "Agent card" });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("#4");
+    await card.click();
+    await expect(page.getByRole("dialog").locator("strong", { hasText: "bold" })).toBeVisible();
+  });
+
+  test("a board an agent creates appears straight away, with the default columns", async ({ page }) => {
+    await page.goto("/");
+    const result = await agentRequest(page, "kanri_create_board", { title: "Agent board" });
+    expect(result.isError, result.content[0]?.text).toBeFalsy();
+    const { board } = result.structuredContent as { board: { id: string } };
+
+    await expect(page.getByText("Agent board").first()).toBeVisible();
+    await page.goto(`/kanban/${board.id}`);
+    for (const title of ["Backlog", "Todo", "Work in progress", "Done"]) {
+      await expect(page.getByRole("region", { name: title })).toBeVisible();
+    }
+  });
+
   test("Kanri's relay is told when agent access is switched off and on", async ({ page }) => {
     await page.goto("/settings");
     const access = async () => (await emittedEvents(page)).filter((e) => e.event === "agent://access").at(-1)?.payload;

@@ -50,10 +50,26 @@ export const cardPriorities = ["urgent", "high", "medium", "low"] as const;
 export const isoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })], {
   error: "Expected an ISO 8601 date such as 2026-12-20 or a date and time such as 2026-12-20T09:00:00Z",
 });
+/** The name a divider has; no card may be given it. */
+export const dividerName = "---";
+/** Most characters in a card, subtask, board or column name. */
+export const maxNameLength = 500;
+/** Most characters in a description, as Markdown. */
+export const maxDescriptionLength = 50_000;
+
+/** A name or title: trimmed, then 1 to 500 characters. */
+const trimmedName = (what: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${what} must not be empty`)
+    .max(maxNameLength, `${what} must be at most ${maxNameLength} characters`);
+
+export const descriptionMarkdown = z
+  .string()
+  .max(maxDescriptionLength, `Description must be at most ${maxDescriptionLength} characters of Markdown`);
 /** The version from the agent's latest read of the card; a change to a card that changed since is refused. */
 export const version = z.string().describe("The card's version, from your latest kanri_get_card of it.");
-/** Most characters in a card or subtask name. */
-export const maxNameLength = 500;
 export const subtaskName = z
   .string()
   .trim()
@@ -65,9 +81,9 @@ export const cardName = z
   .trim()
   .min(1, "Card names must be 1 to 500 characters long, not empty")
   .max(maxNameLength, "Card names must be 1 to 500 characters long")
-  .refine((name) => name !== "---", "A card can't be named --- : that name makes it a divider");
-/** A colour as #rrggbb. */
-const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
+  .refine((name) => name !== dividerName, `A card can't be named ${dividerName} : that name makes it a divider`);
+/** A card colour as #rrggbb. */
+export const cardColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
 
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
@@ -119,6 +135,39 @@ export const catalogue = {
       cursor: z.string().optional().describe("The nextCursor of the previous page."),
     }),
     annotations: readOnly,
+  },
+  kanri_create_board: {
+    title: "Create board",
+    description:
+      "Creates a new, empty board and returns its ID and columns (ID, title). " +
+      "Without columns it gets Backlog, Todo, Work in progress and Done. It never adds example cards.",
+    input: z.strictObject({
+      title: trimmedName("Board title"),
+      columns: z
+        .array(trimmedName("Column title"))
+        .min(1, "Give at least one column title, or leave columns out for the defaults")
+        .optional()
+        .describe("Column titles, left to right. Defaults to Backlog, Todo, Work in progress, Done."),
+    }),
+    annotations: additiveWrite,
+  },
+  kanri_create_card: {
+    title: "Create card",
+    description:
+      "Adds a new card at the end of a column and returns its card number (the N in #N), the card as kanri_get_card shows it, and its version. " +
+      `Names are trimmed and must be 1 to ${maxNameLength} characters; "${dividerName}" is reserved for dividers. ` +
+      "Tags and subtasks are added afterwards with their own tools.",
+    input: z.strictObject({
+      boardId: z.string().describe("The board's ID, from kanri_list_boards."),
+      columnId: z.string().describe("The column's ID on that board, from kanri_list_boards or kanri_get_board."),
+      name: cardName,
+      cardType: z.enum(cardTypes).optional(),
+      priority: z.enum(cardPriorities).optional(),
+      dueDate: isoDateOrDateTime.optional().describe("When the card is due. A date alone means that day in the user's time zone."),
+      color: cardColor.optional().describe("A colour as #rrggbb, such as #2563eb."),
+      description: descriptionMarkdown.optional().describe(`The description in Markdown, at most ${maxDescriptionLength} characters.`),
+    }),
+    annotations: additiveWrite,
   },
   kanri_add_subtask: {
     title: "Add subtask",
@@ -190,7 +239,7 @@ export const catalogue = {
       priority: z.enum(cardPriorities).nullable().optional(),
       dueDate: isoDateOrDateTime.nullable().optional().describe("A date alone means that day in the user's time zone."),
       isDueDateCompleted: z.boolean().optional().describe("Marks the due date as done."),
-      color: hexColor.nullable().optional(),
+      color: cardColor.nullable().optional(),
     }),
     annotations: idempotentWrite,
   },
