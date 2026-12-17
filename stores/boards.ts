@@ -37,6 +37,9 @@ export interface RemovedColumn {
   index: number;
 }
 
+// Per store instance, so each Pinia (one per test) has its own autosave.
+const autoSaves = new WeakMap<object, { next: () => Promise<void> }>();
+
 export const useBoardsStore = defineStore("boards", {
   state: () => ({
     boards: [] as Board[],
@@ -413,21 +416,47 @@ export const useBoardsStore = defineStore("boards", {
       sourceBoard.lastEdited = new Date();
     },
 
+    /**
+     * Resolves once the next save of the boards has been written to disk, and
+     * rejects if that save fails. Changes made close together share one save.
+     */
+    whenSaved(): Promise<void> {
+      const autoSave = autoSaves.get(this);
+      if (!autoSave) return Promise.reject(new Error("Boards are not loaded yet"));
+      return autoSave.next();
+    },
+
     // Debounced auto-save of board properties
-    // When testing in the future, we should check if Tauri store is in sync with state
     _setupAutoSave() {
       let timeout: ReturnType<typeof setTimeout> | null = null;
+      // Callers waiting on the save that the pending timer will start
+      let waiting: { resolve: () => void; reject: (error: unknown) => void }[] = [];
+
       const schedule = () => {
         if (timeout) clearTimeout(timeout);
         timeout = setTimeout(() => {
-          console.log("Auto-saving boards...");
-          this.save().catch((err) => {
-            console.error("Auto-save failed:", err);
-          });
           timeout = null;
+          const batch = waiting;
+          waiting = [];
+          console.log("Auto-saving boards...");
+          this.save().then(
+            () => batch.forEach(w => w.resolve()),
+            (err) => {
+              console.error("Auto-save failed:", err);
+              batch.forEach(w => w.reject(err));
+            },
+          );
         }, 100);
       };
 
+      autoSaves.set(this, {
+        next: () => new Promise<void>((resolve, reject) => {
+          waiting.push({ resolve, reject });
+          // Store subscriptions fire after the current tick, so schedule here too
+          // to also cover a call made right after a change, or with no change.
+          schedule();
+        }),
+      });
       this.$subscribe(schedule, { detached: true, deep: true});
     },
   },
