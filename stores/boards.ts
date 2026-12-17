@@ -51,6 +51,16 @@ export const useBoardsStore = defineStore("boards", {
   }),
   getters: {
     boardById: (state) => (id: string) => state.boards.find(b => b.id === id) ?? null,
+    /** The card with this card number, with the board and column it is in. */
+    cardByNumber: (state) => (number: number): { board: Board; column: Column; card: Card } | null => {
+      for (const board of state.boards) {
+        for (const column of board.columns) {
+          const card = column.cards.find(c => c.number === number);
+          if (card) return { board, column, card };
+        }
+      }
+      return null;
+    },
     isPinned: (state) => (id: string) => !!state.pins.find(p => p.id === id),
     recentBoards: (state): Board[] => {
       const pinned = new Set(state.pins.map(p => p.id));
@@ -100,6 +110,7 @@ export const useBoardsStore = defineStore("boards", {
     createBoard(title: string, columns: Column[]): string {
       const now = new Date();
       const id = generateUniqueID();
+      this._numberCards(columns);
       this.boards.push({ id, title, columns, createdAt: now, lastEdited: now });
       return id;
     },
@@ -114,10 +125,12 @@ export const useBoardsStore = defineStore("boards", {
         if (!board.createdAt) {
           board.createdAt = new Date();
         }
+        this._numberCards(board.columns);
         this.boards.push(board);
         return;
       }
 
+      this._numberCards(board.columns);
       this.boards[i] = board;
     },
     removeBoard(id: string) {
@@ -133,6 +146,11 @@ export const useBoardsStore = defineStore("boards", {
       copy.title = `${copy.title} (duplicate)`;
       copy.lastEdited = new Date();
       copy.createdAt = new Date();
+      // The copies are new cards, so they must not share the originals' numbers
+      for (const column of copy.columns) {
+        for (const card of column.cards) delete card.number;
+      }
+      this._numberCards(copy.columns);
       this.boards.push(copy);
     },
     renameBoard(id: string, title: string) {
@@ -185,19 +203,19 @@ export const useBoardsStore = defineStore("boards", {
       // A counter behind the cards (an older save, a hand-edited file) must not reuse their numbers
       this.lastCardNumber = Math.max(this.lastCardNumber, highest);
 
-      let changed = false;
-      for (const board of [...this.boards].sort((a, b) => time(a) - time(b))) {
-        for (const column of board.columns) {
-          for (const card of column.cards) changed = this._numberCard(card) || changed;
-        }
-      }
-      return changed;
+      const before = this.lastCardNumber;
+      for (const board of [...this.boards].sort((a, b) => time(a) - time(b))) this._numberCards(board.columns);
+      return this.lastCardNumber !== before;
     },
-    /** Gives a card the next number if it needs one. Returns whether it did. */
-    _numberCard(card: Card): boolean {
-      if (card.number || isDivider(card)) return false;
+    _numberCards(columns: Column[]) {
+      for (const column of columns) {
+        for (const card of column.cards) this._numberCard(card);
+      }
+    },
+    /** Gives a card the next number if it needs one. */
+    _numberCard(card: Card) {
+      if (card.number || isDivider(card)) return;
       card.number = ++this.lastCardNumber;
-      return true;
     },
 
     togglePin(id: string) {
@@ -370,6 +388,7 @@ export const useBoardsStore = defineStore("boards", {
       const col = b.columns.find(c => c.id === columnId);
       if (!col) return;
 
+      this._numberCard(card);
       if (addToTop) {
         col.cards.unshift(card);
       } else {
@@ -388,6 +407,8 @@ export const useBoardsStore = defineStore("boards", {
       const copy: Card = JSON.parse(JSON.stringify(card));
       copy.id = generateUniqueID();
       copy.name = `${copy.name} (copy)`;
+      delete copy.number;
+      this._numberCard(copy);
       col.cards.push(copy);
       b.lastEdited = new Date();
     },
@@ -435,6 +456,7 @@ export const useBoardsStore = defineStore("boards", {
       const card = col.cards.find(c => c.id === cardId);
       if (!card) return;
       mut(card);
+      this._numberCard(card); // a divider renamed into a card
       b.lastEdited = new Date();
     },
     reorderCards(boardId: string, columnId: string, nextCards: Card[]) {
