@@ -30,17 +30,20 @@ const tauriFile = vi.hoisted(() => ({
   disk: {} as Record<string, unknown>,
   saves: 0,
   failSaves: false,
+  failReads: false,
   reset(disk: Record<string, unknown> = {}) {
     this.disk = JSON.parse(JSON.stringify(disk));
     this.data = JSON.parse(JSON.stringify(disk));
     this.saves = 0;
     this.failSaves = false;
+    this.failReads = false;
   },
 }));
 
 vi.mock("@tauri-apps/plugin-store", () => ({
   LazyStore: class {
     async get(key: string) {
+      if (tauriFile.failReads) throw new Error("unreadable file");
       return tauriFile.data[key];
     }
     async set(key: string, value: unknown) {
@@ -69,8 +72,9 @@ describe("boards store", () => {
   });
 
   it("marks the boards as failed when they cannot be read", async () => {
+    tauriFile.reset();
+    tauriFile.failReads = true;
     const store = useBoardsStore();
-    // There is no Tauri backend in tests, so reading the saved boards fails
     await expect(store.init()).rejects.toThrow();
     expect(store.loadFailed).toBe(true);
     expect(store.initialized).toBe(false);
