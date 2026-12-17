@@ -27,7 +27,9 @@ import { expect } from "vitest";
 import type { Board } from "@/types/kanban-types";
 import { useBoardsStore } from "@/stores/boards";
 import { createAgentHandler, type AgentHandlerOptions } from "./handler";
+import type { ToolName } from "./catalogue";
 import type { ToolResult } from "./protocol";
+import type { ToolOutput } from "./tools";
 
 export const agentTest = (options: AgentHandlerOptions = {}) => {
   setActivePinia(createPinia());
@@ -38,12 +40,12 @@ export const agentTest = (options: AgentHandlerOptions = {}) => {
   const call = (tool: string, args: unknown = {}): Promise<ToolResult> => handle({ tool, arguments: args });
 
   /** Sends a request that must succeed, and returns its structured content. */
-  call.ok = async (tool: string, args: unknown = {}) => {
+  call.ok = async <N extends ToolName>(tool: N, args: unknown = {}): Promise<ToolOutput<N>> => {
     const result = await call(tool, args);
     expect(result.isError, result.content[0]?.text).toBeFalsy();
     // The JSON text copy must say the same as the structured content
     expect(JSON.parse(result.content[0]!.text)).toEqual(result.structuredContent);
-    return result.structuredContent;
+    return result.structuredContent as ToolOutput<N>;
   };
 
   /** Sends a request that must fail as a tool error, and returns the error text. */

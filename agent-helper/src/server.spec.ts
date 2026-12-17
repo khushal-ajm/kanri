@@ -107,6 +107,15 @@ describe("helper program", () => {
     expect(listBoards?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   });
 
+  it("marks every read tool read-only", async () => {
+    const client = await agent({ KANRI_SOCKET: join(tempDir(), "agent.sock") });
+    const { tools } = await client.listTools();
+
+    for (const name of ["kanri_list_boards", "kanri_get_board", "kanri_get_card", "kanri_search_cards"]) {
+      expect(tools.find((tool) => tool.name === name)?.annotations, name).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+    }
+  });
+
   it("tells the agent Kanri isn't running, then works once Kanri opens", async () => {
     const socket = join(tempDir(), "agent.sock");
     const client = await agent({ KANRI_SOCKET: socket });
