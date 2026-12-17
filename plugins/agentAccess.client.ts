@@ -22,7 +22,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // Connects the agent request handler to Kanri's socket relay
 // (src-tauri/src/agent_relay.rs): requests arrive as Tauri events and replies
 // go back the same way. Also tells the relay whether agent access is on, so
-// it only keeps a socket open while it is.
+// it only keeps a socket open while it is, and hears from it whether an agent
+// is connected.
 
 import { emit, listen } from "@tauri-apps/api/event";
 import { createAgentHandler } from "@/agent/handler";
@@ -39,11 +40,17 @@ export default defineNuxtPlugin(() => {
     await emit(agentEvents.reply, { id: payload.id, result });
   }).catch((error) => console.error("Could not listen for agent requests:", error));
 
-  // Not immediate: the default is off, so loading the saved setting is the first change worth sending
-  watch(
-    () => settings.agentAccessEnabled,
-    (enabled) => {
-      emit(agentEvents.access, { enabled }).catch((error) => console.error("Could not switch agent access:", error));
-    },
-  );
+  const connected = useAgentConnection();
+  listen<{ connected: boolean }>(agentEvents.status, ({ payload }) => {
+    connected.value = payload.connected;
+  }).catch((error) => console.error("Could not listen for agent connections:", error));
+
+  const sendAccess = (enabled: boolean) => {
+    emit(agentEvents.access, { enabled }).catch((error) => console.error("Could not switch agent access:", error));
+  };
+  // Sent once the saved setting is known, even when it is off, so the relay can tell agents that access is off
+  settings.$onAction(({ name, after }) => {
+    if (name === "loadSettings") after(() => sendAccess(settings.agentAccessEnabled));
+  });
+  watch(() => settings.agentAccessEnabled, sendAccess);
 });

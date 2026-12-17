@@ -49,6 +49,8 @@ export const agentEvents = {
   reply: "agent://reply",
   /** Webview → relay: `{ enabled }`, sent whenever the agent access setting is known or changes. */
   access: "agent://access",
+  /** Relay → webview: `{ connected }`, whether any helper is connected, sent when that changes and after each `access` event. */
+  status: "agent://status",
 } as const;
 
 export const messages = {

@@ -26,14 +26,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { ProtocolError, ProtocolErrorCode, Server } from "@modelcontextprotocol/server";
 import { isToolName, listTools } from "../../agent/catalogue";
 import { callKanri } from "./kanri-socket";
+import { stayConnected } from "./presence";
 import { resolveSocketPath } from "./socket-path";
 
 export interface HelperOptions {
   env?: Record<string, string | undefined>;
   platform?: NodeJS.Platform;
+  /** How often to retry the connection that shows the agent as connected in Kanri. */
+  reconnectMs?: number;
 }
 
-export const createHelperServer = ({ env = process.env, platform = process.platform }: HelperOptions = {}) => {
+export const createHelperServer = ({
+  env = process.env,
+  platform = process.platform,
+  reconnectMs = 2000,
+}: HelperOptions = {}) => {
   const socketPath = resolveSocketPath(env, platform);
   const server = new Server({ name: "kanri", version: "0.1.0" }, { capabilities: { tools: {} } });
 
@@ -43,6 +50,13 @@ export const createHelperServer = ({ env = process.env, platform = process.platf
     if (!isToolName(name)) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${name}`);
     return callKanri(socketPath, name, args);
   });
+
+  // Shown as connected in Kanri's Settings from when the agent connects until it goes away
+  let disconnect: (() => void) | undefined;
+  server.oninitialized = () => {
+    disconnect ??= stayConnected(socketPath, reconnectMs);
+  };
+  server.onclose = () => disconnect?.();
 
   return server;
 };

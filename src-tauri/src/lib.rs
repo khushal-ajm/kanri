@@ -68,10 +68,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_app, _event| {
-            // Remove the agent access socket, so agents see Kanri as closed
+            // Remove the agent access socket and off marker, so agents see Kanri as closed
             #[cfg(unix)]
             if let tauri::RunEvent::Exit = _event {
-                agent_relay::stop(_app);
+                agent_relay::shutdown(_app);
             }
         });
 }
