@@ -187,15 +187,22 @@ export const useBoardsStore = defineStore("boards", {
         }
       });
     },
-    /** Returns whether any card got an ID. */
+    /** Gives every card and subtask an ID. Returns whether any got one. */
     _backfillCardIds(): boolean {
       let changed = false;
       for (const board of this.boards) {
         for (const column of board.columns) {
           for (const card of column.cards) {
-            if (card.id) continue;
-            card.id = generateUniqueID();
-            changed = true;
+            if (!card.id) {
+              card.id = generateUniqueID();
+              changed = true;
+            }
+            // Subtasks too, so agents can address them
+            for (const task of card.tasks ?? []) {
+              if (task.id) continue;
+              task.id = generateUniqueID();
+              changed = true;
+            }
           }
         }
       }

@@ -23,10 +23,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // a catalogue entry without an implementation a compile error.
 
 import type { ToolName } from "../catalogue";
+import { addSubtask } from "./add-subtask";
 import { getBoard } from "./get-board";
 import { getCard } from "./get-card";
 import { listBoards } from "./list-boards";
 import { searchCards } from "./search-cards";
+import { updateSubtask } from "./update-subtask";
+import { tagCard, untagCard } from "./tag-card";
 import type { ToolImplementation } from "./tool";
 
 export const tools = {
@@ -34,6 +37,10 @@ export const tools = {
   kanri_get_board: getBoard,
   kanri_get_card: getCard,
   kanri_search_cards: searchCards,
+  kanri_add_subtask: addSubtask,
+  kanri_update_subtask: updateSubtask,
+  kanri_tag_card: tagCard,
+  kanri_untag_card: untagCard,
 } satisfies { [N in ToolName]: ToolImplementation<N> };
 
 /** What a tool returns as its structured content. */

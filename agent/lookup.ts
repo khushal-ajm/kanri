@@ -23,7 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // AgentError that names what was not found and which tool lists the real ones.
 
 import type { useBoardsStore } from "@/stores/boards";
-import type { Board, Card, Column } from "@/types/kanban-types";
+import type { Board, Card, Column, Tag, Task } from "@/types/kanban-types";
 import { AgentError } from "./tools/tool";
 
 type Boards = ReturnType<typeof useBoardsStore>;
@@ -40,6 +40,14 @@ export const unknownColumn = (columnId: string, board?: Board) =>
 
 export const unknownCard = (cardNumber: number) =>
   new AgentError(`No card #${cardNumber}. Call kanri_search_cards or kanri_get_board to find card numbers.`);
+
+export const unknownSubtask = (subtaskId: string, card: Card) =>
+  new AgentError(`No subtask with ID "${subtaskId}" on card #${card.number}. Call kanri_get_card to see its subtask IDs.`);
+
+export const unknownTag = (tagId: string, board: Board) =>
+  new AgentError(
+    `No tag with ID "${tagId}" on board "${board.title}" (${board.id}). Call kanri_get_board to see its tag IDs. Agents can't create tags.`,
+  );
 
 export const findBoard = (boards: Boards, boardId: string): Board => {
   const board = boards.boards.find((b) => b.id === boardId);
@@ -67,4 +75,18 @@ export const findCard = (boards: Boards, cardNumber: number): { board: Board; co
   const found = boards.cardByNumber(cardNumber);
   if (!found) throw unknownCard(cardNumber);
   return found;
+};
+
+/** Finds a subtask on a card by its ID. */
+export const findSubtask = (card: Card, subtaskId: string): Task => {
+  const subtask = card.tasks?.find((task) => task.id === subtaskId);
+  if (!subtask) throw unknownSubtask(subtaskId, card);
+  return subtask;
+};
+
+/** Finds one of the board's own tags by its ID. */
+export const findBoardTag = (board: Board, tagId: string): Tag => {
+  const tag = board.globalTags?.find((t) => t.id === tagId);
+  if (!tag) throw unknownTag(tagId, board);
+  return tag;
 };
