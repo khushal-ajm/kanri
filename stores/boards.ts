@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { defineStore } from "pinia";
+import { toRaw } from "vue";
 import type { Board, Column, Card, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
@@ -39,6 +40,7 @@ export interface RemovedColumn {
 }
 
 // Per store instance, so each Pinia (one per test) has its own autosave.
+// Keyed by the raw store: in development, Pinia's devtools call actions with a different proxy as `this`.
 const autoSaves = new WeakMap<object, { next: () => Promise<void> }>();
 
 export const useBoardsStore = defineStore("boards", {
@@ -86,11 +88,13 @@ export const useBoardsStore = defineStore("boards", {
       const gaveNumbers = this._backfillCardNumbers();
       this._setupAutoSave();
       // Save what was given out now, so IDs and numbers stay the same after a restart
-      if (gaveIds || gaveNumbers) this.whenSaved().catch(() => {});
+      if (gaveIds || gaveNumbers) this.whenSaved().catch(() => {}); // the save logs its own failure
     },
     async forceReloadBoards() {
       const tauri = useTauriStore().store;
       this.boards = (await tauri.get("boards")) || [];
+      this._backfillCardIds();
+      this._backfillCardNumbers();
     },
     async save() {
       const tauri = useTauriStore().store;
@@ -493,7 +497,7 @@ export const useBoardsStore = defineStore("boards", {
      * rejects if that save fails. Changes made close together share one save.
      */
     whenSaved(): Promise<void> {
-      const autoSave = autoSaves.get(this);
+      const autoSave = autoSaves.get(toRaw(this));
       if (!autoSave) return Promise.reject(new Error("Boards are not loaded yet"));
       return autoSave.next();
     },
@@ -521,7 +525,7 @@ export const useBoardsStore = defineStore("boards", {
         }, 100);
       };
 
-      autoSaves.set(this, {
+      autoSaves.set(toRaw(this), {
         next: () => new Promise<void>((resolve, reject) => {
           waiting.push({ resolve, reject });
           // Store subscriptions fire after the current tick, so schedule here too
