@@ -67,7 +67,7 @@ const trimmedName = (what: string) =>
 
 export const descriptionMarkdown = z
   .string()
-  .max(maxDescriptionLength, `Description must be at most ${maxDescriptionLength} characters of Markdown`);
+  .max(maxDescriptionLength, `Descriptions must be at most ${maxDescriptionLength.toLocaleString("en-US")} characters of Markdown`);
 /** The version from the agent's latest read of the card; a change to a card that changed since is refused. */
 export const version = z.string().describe("The card's version, from your latest kanri_get_card of it.");
 export const subtaskName = z
@@ -166,6 +166,22 @@ export const catalogue = {
       dueDate: isoDateOrDateTime.optional().describe("When the card is due. A date alone means that day in the user's time zone."),
       color: cardColor.optional().describe("A colour as #rrggbb, such as #2563eb."),
       description: descriptionMarkdown.optional().describe(`The description in Markdown, at most ${maxDescriptionLength} characters.`),
+    }),
+    annotations: additiveWrite,
+  },
+  kanri_set_description: {
+    title: "Set card description",
+    description:
+      "Changes a card's description, written in Markdown: paragraphs, headings, bold, italic, strikethrough, inline code, " +
+      "code blocks, bullet and numbered lists, blockquotes, horizontal rules and line breaks. Links and images become text, " +
+      "with their address in brackets, and tables stay as plain text. Mode replace rewrites the whole description; " +
+      "mode append adds the Markdown as new paragraphs at the end, leaving what is there alone, so use it for notes. " +
+      "Needs the card's version from your latest kanri_get_card, and returns the new version and the previous description.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      mode: z.enum(["replace", "append"]).describe("replace rewrites the description; append adds to its end."),
+      markdown: descriptionMarkdown.describe("The description, or the text to append, as Markdown. At most 50,000 characters."),
     }),
     annotations: additiveWrite,
   },

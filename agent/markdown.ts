@@ -24,7 +24,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // the editor's formatting: paragraphs, headings, bold, italic, strikethrough,
 // inline code, code blocks, bullet and numbered lists, blockquotes, horizontal
 // rules and line breaks. Alignment has no Markdown form and is dropped.
-// Markdown to HTML, for writing descriptions, belongs here too.
+// Markdown from agents is parsed into the editor's own schema and written out
+// as the editor would, so it holds only what the editor can show.
+
+import { getHTMLFromFragment, getSchema } from "@tiptap/core";
+import { MarkdownParser } from "@tiptap/pm/markdown";
+import MarkdownIt from "markdown-it";
+import type Token from "markdown-it/lib/token.mjs";
+import { descriptionExtensions } from "@/utils/descriptionEditor";
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html").body;
 
@@ -187,227 +194,68 @@ const renderBlocks = (container: Element) => renderBlockList(container).join("\n
 /** A description as Markdown. */
 export const htmlToMarkdown = (html: string): string => (html ? renderBlocks(parse(html)) : "");
 
-// Markdown to HTML. A small CommonMark subset: the formatting above, plus
-// links to web and mail addresses. Raw HTML in the Markdown is kept as text.
+const schema = getSchema(descriptionExtensions());
 
-const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const escapeAttribute = (text: string) => escapeHtml(text).replace(/"/g, "&quot;");
+// Raw HTML stays text. A single newline is a line break, as agents tend to mean it.
+const markdownIt = new MarkdownIt("default", { html: false, breaks: true }).disable(["table"]);
 
-const isPunctuation = (char: string | undefined) => !!char && /[!-/:-@[-`{-~]/.test(char);
-const isWordChar = (char: string | undefined) => !!char && /[\p{L}\p{N}]/u.test(char);
-const isSpace = (char: string | undefined) => char === undefined || /\s/.test(char);
+/** Turns a link's or image's address into text, as the editor has neither. */
+const withAddress = (label: string, href: string) =>
+  !href || href === label || href === `mailto:${label}` ? label : label ? `${label} (${href})` : href;
 
-/** Where the code span or delimiter run starting at `from` closes, skipping escapes and code spans; -1 if it doesn't. */
-const findClosing = (text: string, from: number, delimiter: string): number => {
-  for (let i = from; i < text.length; i++) {
-    const char = text[i]!;
-    if (char === "\\") {
-      i++;
-      continue;
+const flattenLinksAndImages = (tokens: Token[]) => {
+  for (const token of tokens) {
+    if (token.children) flattenLinksAndImages(token.children);
+    if (token.type !== "inline" || !token.children) continue;
+    const open: { token: Token; label: string }[] = [];
+    for (const child of token.children) {
+      if (child.type === "link_open") {
+        open.push({ token: child, label: "" });
+        Object.assign(child, { type: "text", content: "" });
+      } else if (child.type === "link_close") {
+        const link = open.pop();
+        const href = link?.token.attrGet("href") ?? "";
+        const label = link?.label ?? "";
+        Object.assign(child, { type: "text", content: withAddress(label, href).slice(label.length) });
+      } else if (child.type === "image") {
+        const alt = child.children?.map((t) => t.content).join("") ?? child.content;
+        Object.assign(child, { type: "text", content: withAddress(alt, child.attrGet("src") ?? ""), children: null });
+      }
+      if (child.type === "text" || child.type === "code_inline") open.forEach((link) => (link.label += child.content));
     }
-    if (char === "`") {
-      const run = /^`+/.exec(text.slice(i))![0];
-      const end = text.indexOf(run, i + run.length);
-      if (end !== -1) i = end + run.length - 1;
-      continue;
-    }
-    if (!text.startsWith(delimiter, i)) continue;
-    // A single * or _ skips over doubled ones, which belong to strong emphasis
-    if (delimiter.length === 1 && text[i + 1] === delimiter) {
-      i++;
-      continue;
-    }
-    if (isSpace(text[i - 1])) continue;
-    if (delimiter[0] === "_" && isWordChar(text[i + delimiter.length])) continue;
-    return i;
   }
-  return -1;
+  return tokens;
 };
 
-const safeDecode = (uri: string) => {
-  try {
-    return decodeURIComponent(uri);
-  } catch {
-    return uri;
-  }
+const parser = new MarkdownParser(
+  schema,
+  { parse: (text: string, env: object) => flattenLinksAndImages(markdownIt.parse(text, env)) } as unknown as MarkdownIt,
+  {
+    blockquote: { block: "blockquote" },
+    paragraph: { block: "paragraph" },
+    list_item: { block: "listItem" },
+    bullet_list: { block: "bulletList" },
+    ordered_list: { block: "orderedList", getAttrs: (tok) => ({ start: Number(tok.attrGet("start")) || 1 }) },
+    heading: { block: "heading", getAttrs: (tok) => ({ level: Number(tok.tag.slice(1)) }) },
+    code_block: { block: "codeBlock", noCloseToken: true },
+    fence: {
+      block: "codeBlock",
+      getAttrs: (tok) => ({ language: tok.info.trim().split(/\s+/)[0] || null }),
+      noCloseToken: true,
+    },
+    hr: { node: "horizontalRule" },
+    hardbreak: { node: "hardBreak" },
+    softbreak: { node: "hardBreak" },
+    em: { mark: "italic" },
+    strong: { mark: "bold" },
+    s: { mark: "strike" },
+    code_inline: { mark: "code", noCloseToken: true },
+  },
+);
+
+/** Markdown as description HTML, the way the description editor stores it. Empty Markdown is an empty description. */
+export const markdownToHtml = (markdown: string): string => {
+  if (!markdown.trim()) return "";
+  const doc = parser.parse(markdown);
+  return getHTMLFromFragment(doc.content, schema);
 };
-
-const safeHref = (href: string) => /^(https?:|mailto:)/i.test(href);
-
-const renderMarkdownInline = (text: string): string => {
-  let out = "";
-  let i = 0;
-  while (i < text.length) {
-    const char = text[i]!;
-    const rest = text.slice(i);
-
-    if (char === "\\" && isPunctuation(text[i + 1])) {
-      out += escapeHtml(text[i + 1]!);
-      i += 2;
-      continue;
-    }
-    if (char === "\n") {
-      out += "<br>";
-      i++;
-      continue;
-    }
-    if (char === "`") {
-      const run = /^`+/.exec(rest)![0];
-      const end = text.indexOf(run, i + run.length);
-      // The closing run must be exactly as long as the opening one
-      if (end !== -1 && text[end + run.length] !== "`") {
-        let code = text.slice(i + run.length, end);
-        if (/^ .*[^ ].* $/s.test(code)) code = code.slice(1, -1);
-        out += `<code>${escapeHtml(code)}</code>`;
-        i = end + run.length;
-        continue;
-      }
-      out += run;
-      i += run.length;
-      continue;
-    }
-    if (char === "[") {
-      const link = /^\[((?:\\.|[^\]\\])*)\]\(([^()\s]*)\)/.exec(rest);
-      if (link) {
-        const inner = renderMarkdownInline(link[1]!);
-        const href = safeDecode(link[2]!);
-        out += safeHref(href) ? `<a href="${escapeAttribute(href)}">${inner}</a>` : inner;
-        i += link[0].length;
-        continue;
-      }
-    }
-    const delimiter = ["**", "__", "~~", "*", "_"].find((d) => rest.startsWith(d));
-    if (delimiter) {
-      const opens = !isSpace(text[i + delimiter.length]) && !(delimiter[0] === "_" && isWordChar(text[i - 1]));
-      const close = opens ? findClosing(text, i + delimiter.length + 1, delimiter) : -1;
-      if (close !== -1) {
-        const tag = delimiter === "~~" ? "s" : delimiter.length === 2 ? "strong" : "em";
-        out += `<${tag}>${renderMarkdownInline(text.slice(i + delimiter.length, close))}</${tag}>`;
-        i = close + delimiter.length;
-        continue;
-      }
-      out += escapeHtml(delimiter);
-      i += delimiter.length;
-      continue;
-    }
-    out += escapeHtml(char);
-    i++;
-  }
-  return out;
-};
-
-/** A paragraph's lines as inline HTML: soft line breaks become spaces, hard ones (a trailing \ or two spaces) <br>. */
-const paragraphInline = (lines: string[]) =>
-  renderMarkdownInline(
-    lines
-      .map((line) => line.trim())
-      .reduce((text, line, i, all) => {
-        if (i === all.length - 1) return text + line;
-        const backslashes = /\\*$/.exec(line)![0].length;
-        if (backslashes % 2 === 1) return text + line.slice(0, -1) + "\n";
-        if (/ {2,}$/.test(lines[i]!)) return text + line + "\n";
-        return text + line + " ";
-      }, ""),
-  );
-
-const fenceStart = /^ {0,3}(`{3,}|~{3,})\s*([^`\s]*)[^`]*$/;
-const headingLine = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
-const ruleLine = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
-const quoteLine = /^ {0,3}>/;
-const listItemLine = /^( {0,3})([-*+]|(\d{1,9})[.)])(?:( +)(.*))?$/;
-
-const isBlockStart = (line: string) =>
-  fenceStart.test(line) || headingLine.test(line) || ruleLine.test(line) || quoteLine.test(line) || listItemLine.test(line);
-
-const indentOf = (line: string) => /^ */.exec(line)![0].length;
-const isBlank = (line: string) => line.trim() === "";
-
-const renderMarkdownBlocks = (lines: string[]): string => {
-  let html = "";
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i]!;
-    if (isBlank(line)) {
-      i++;
-      continue;
-    }
-
-    const fence = fenceStart.exec(line);
-    if (fence) {
-      const [, marker, language] = fence;
-      const closing = new RegExp(`^ {0,3}${marker![0] === "`" ? "`" : "~"}{${marker!.length},}\\s*$`);
-      const code: string[] = [];
-      for (i++; i < lines.length && !closing.test(lines[i]!); i++) code.push(lines[i]!);
-      i++;
-      const attribute = language ? ` class="language-${escapeAttribute(language)}"` : "";
-      html += `<pre><code${attribute}>${escapeHtml(code.join("\n"))}</code></pre>`;
-      continue;
-    }
-
-    if (ruleLine.test(line)) {
-      html += "<hr>";
-      i++;
-      continue;
-    }
-
-    const heading = headingLine.exec(line);
-    if (heading) {
-      const level = heading[1]!.length;
-      html += `<h${level}>${renderMarkdownInline(heading[2] ?? "")}</h${level}>`;
-      i++;
-      continue;
-    }
-
-    if (quoteLine.test(line)) {
-      const quoted: string[] = [];
-      for (; i < lines.length && quoteLine.test(lines[i]!); i++) quoted.push(lines[i]!.replace(/^ {0,3}> ?/, ""));
-      html += `<blockquote>${renderMarkdownBlocks(quoted)}</blockquote>`;
-      continue;
-    }
-
-    const item = listItemLine.exec(line);
-    if (item) {
-      const ordered = item[3] !== undefined;
-      const start = ordered ? Number(item[3]) : 1;
-      const items: string[] = [];
-      while (i < lines.length) {
-        const current = listItemLine.exec(lines[i]!);
-        if (!current || (current[3] !== undefined) !== ordered || ruleLine.test(lines[i]!)) break;
-        const contentIndent = current[1]!.length + current[2]!.length + Math.min((current[4] ?? " ").length, 4);
-        const body = [current[5] ?? ""];
-        for (i++; i < lines.length; i++) {
-          const next = lines[i]!;
-          if (isBlank(next)) {
-            // A blank line stays in the item only if indented content follows
-            const following = lines.slice(i).find((l) => !isBlank(l));
-            if (following === undefined || indentOf(following) < contentIndent) break;
-            body.push("");
-          } else if (indentOf(next) >= contentIndent) {
-            body.push(next.slice(contentIndent));
-          } else if (!isBlank(body.at(-1)!) && !isBlockStart(next)) {
-            body.push(next.trim()); // a lazy continuation of the item's paragraph
-          } else {
-            break;
-          }
-        }
-        items.push(`<li>${renderMarkdownBlocks(body)}</li>`);
-        // Blank lines between items keep the list going
-        while (i < lines.length && isBlank(lines[i]!) && lines.slice(i).find((l) => !isBlank(l))?.match(listItemLine)) i++;
-      }
-      const tag = ordered ? "ol" : "ul";
-      html += `<${tag}${ordered && start !== 1 ? ` start="${start}"` : ""}>${items.join("")}</${tag}>`;
-      continue;
-    }
-
-    const paragraph: string[] = [];
-    for (; i < lines.length && !isBlank(lines[i]!) && (paragraph.length === 0 || !isBlockStart(lines[i]!)); i++) {
-      paragraph.push(lines[i]!);
-    }
-    html += `<p>${paragraphInline(paragraph)}</p>`;
-  }
-  return html;
-};
-
-/** Markdown as the HTML the description editor stores. */
-export const markdownToHtml = (markdown: string): string =>
-  renderMarkdownBlocks(markdown.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n"));

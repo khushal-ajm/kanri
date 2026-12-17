@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { agentRequest, emittedEvents, expect, sampleData, test, type SavedData } from "./fixtures";
+import { agentRequest, emittedEvents, expect, sampleData, savedData, test, type SavedData } from "./fixtures";
 
 const withAgentAccess = { ...sampleData(), agentAccessEnabled: true };
 
@@ -132,6 +132,34 @@ test.describe("with a formatted description", () => {
     expect(card.structuredContent).toMatchObject({ card: { description: "## Plan\n\nUse **short** lines\n\n- Pricing tiers" } });
     const found = await agentRequest(page, "kanri_search_cards", { text: "pricing tiers" });
     expect(found.structuredContent).toMatchObject({ total: 1, cards: [{ number: 1 }] });
+  });
+
+  test("the open description editor shows an agent's change, and my next edit keeps it", async ({ page }) => {
+    await page.goto("/kanban/launch");
+    await page.getByRole("group", { name: "Write pricing page copy" }).click();
+    const description = page.getByRole("dialog").getByRole("textbox", { name: "Description" });
+    await description.click(); // in the editor, but not typing
+
+    const { structuredContent: read } = await agentRequest(page, "kanri_get_card", { cardNumber: 1 });
+    const set = await agentRequest(page, "kanri_set_description", {
+      cardNumber: 1,
+      version: (read as { version: string }).version,
+      mode: "append",
+      markdown: "Agent notes",
+    });
+    expect(set.isError).toBeFalsy();
+    await expect(description).toContainText("Agent notes");
+
+    await description.getByText("Agent notes").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" and mine");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    const saved = async () =>
+      ((await savedData(page)).boards as { columns: { cards: { description?: string }[] }[] }[])[0]!.columns[0]!.cards[0]!
+        .description;
+    await expect
+      .poll(saved)
+      .toBe("<h2>Plan</h2><p>Use <strong>short</strong> lines</p><ul><li><p>Pricing tiers</p></li></ul><p>Agent notes and mine</p>");
   });
 });
 

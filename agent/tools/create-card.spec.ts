@@ -166,7 +166,7 @@ describe("kanri_create_card", () => {
     ["a name over 500 characters", { name: "x".repeat(501) }, "Card names must be 1 to 500 characters long"],
     ["the divider name", { name: "---" }, "A card can't be named ---"],
     ["the divider name with spaces", { name: " --- " }, "A card can't be named ---"],
-    ["a description over 50,000 characters", { description: "y".repeat(50_001) }, "at most 50000 characters"],
+    ["a description over 50,000 characters", { description: "y".repeat(50_001) }, "at most 50,000 characters"],
     ["an unknown card type", { cardType: "epic" }, '"story"'],
     ["an unknown priority", { priority: "critical" }, '"urgent"'],
     ["a date that is not ISO 8601", { dueDate: "20/12/2026" }, "ISO 8601"],

@@ -31,6 +31,7 @@ import { getCard } from "./get-card";
 import { listBoards } from "./list-boards";
 import { moveCard } from "./move-card";
 import { searchCards } from "./search-cards";
+import { setDescription } from "./set-description";
 import { updateSubtask } from "./update-subtask";
 import { tagCard, untagCard } from "./tag-card";
 import type { ToolImplementation } from "./tool";
@@ -43,6 +44,7 @@ export const tools = {
   kanri_search_cards: searchCards,
   kanri_create_board: createBoard,
   kanri_create_card: createCard,
+  kanri_set_description: setDescription,
   kanri_add_subtask: addSubtask,
   kanri_update_subtask: updateSubtask,
   kanri_tag_card: tagCard,
