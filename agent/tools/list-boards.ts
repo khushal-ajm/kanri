@@ -24,7 +24,7 @@ import type { ToolImplementation } from "./tool";
 
 const isDivider = (card: { name: string }) => card.name === "---";
 
-export const listBoards: ToolImplementation<"kanri_list_boards"> = (_input, { boards }) => ({
+export const listBoards = ((_input, { boards }) => ({
   boards: boards.boards.map((board) => ({
     id: board.id,
     title: board.title,
@@ -35,4 +35,4 @@ export const listBoards: ToolImplementation<"kanri_list_boards"> = (_input, { bo
       cardCount: column.cards.filter((card) => !isDivider(card)).length,
     })),
   })),
-});
+})) satisfies ToolImplementation<"kanri_list_boards">;

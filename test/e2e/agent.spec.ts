@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { agentRequest, emittedEvents, expect, sampleData, test } from "./fixtures";
+import { agentRequest, emittedEvents, expect, sampleData, test, type SavedData } from "./fixtures";
 
 const withAgentAccess = { ...sampleData(), agentAccessEnabled: true };
 
@@ -47,6 +47,30 @@ test.describe("with agent access on", () => {
     });
   });
 
+  test("an agent can read a board, find a card and read it in full", async ({ page }) => {
+    await page.goto("/");
+    const board = await agentRequest(page, "kanri_get_board", { boardId: "launch" });
+    expect(board.structuredContent).toMatchObject({
+      board: { id: "launch", title: "Product Launch" },
+      columns: [
+        { id: "todo", title: "Backlog", cards: [{ number: 1, name: "Write pricing page copy" }, { number: 2 }] },
+        { id: "doing", title: "In Progress", cards: [{ number: 3, name: "Fix import crash", isDivider: false }] },
+      ],
+    });
+
+    const found = await agentRequest(page, "kanri_search_cards", { text: "import" });
+    expect(found.structuredContent).toMatchObject({ total: 1, cards: [{ number: 3, column: { title: "In Progress" } }], nextCursor: null });
+
+    const card = await agentRequest(page, "kanri_get_card", { cardNumber: 3 });
+    expect(card.isError).toBeFalsy();
+    expect(card.structuredContent).toMatchObject({
+      card: { number: 3, name: "Fix import crash", description: "", subtasks: [], tags: [] },
+      board: { id: "launch", title: "Product Launch" },
+      column: { id: "doing", title: "In Progress" },
+      version: expect.any(String),
+    });
+  });
+
   test("Kanri's relay is told when agent access is switched off and on", async ({ page }) => {
     await page.goto("/settings");
     const access = async () => (await emittedEvents(page)).filter((e) => e.event === "agent://access").at(-1)?.payload;
@@ -58,6 +82,21 @@ test.describe("with agent access on", () => {
       isError: true,
       content: [{ type: "text", text: "Agent access is turned off in Kanri's Settings." }],
     });
+  });
+});
+
+test.describe("with a formatted description", () => {
+  const described: SavedData = structuredClone(withAgentAccess);
+  (described.boards as { columns: { cards: { description?: string }[] }[] }[])[0]!.columns[0]!.cards[0]!.description =
+    "<h2>Plan</h2><p>Use <strong>short</strong> lines</p><ul><li><p>Pricing tiers</p></li></ul>";
+  test.use({ saved: described });
+
+  test("an agent reads a card's description as Markdown and can search it", async ({ page }) => {
+    await page.goto("/");
+    const card = await agentRequest(page, "kanri_get_card", { cardNumber: 1 });
+    expect(card.structuredContent).toMatchObject({ card: { description: "## Plan\n\nUse **short** lines\n\n- Pricing tiers" } });
+    const found = await agentRequest(page, "kanri_search_cards", { text: "pricing tiers" });
+    expect(found.structuredContent).toMatchObject({ total: 1, cards: [{ number: 1 }] });
   });
 });
 
