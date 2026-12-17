@@ -43,7 +43,7 @@ test("the card editor opens, edits and closes", async ({ page }) => {
   await page.goto("/kanban/launch");
   await page.getByText("Write pricing page copy").click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("Add task").click();
+  await dialog.getByText("Add subtask").click();
   await dialog.getByPlaceholder("Enter").first().fill("Check totals");
   await page.keyboard.press("Enter");
   await expect(dialog.getByText("Check totals")).toBeVisible();

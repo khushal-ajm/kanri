@@ -48,7 +48,7 @@ type StubOptions = {
   saved: SavedData;
   /** Commands, or keys of saved data, that fail when they are read. */
   failing: string[];
-  /** File contents by path. The open dialog picks all of them. */
+  /** File contents by path. The open dialog picks all of them, and any files the app wrote. */
   files: Record<string, string>;
 };
 
@@ -58,6 +58,10 @@ const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
   const data: Record<string, unknown> = JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
   const persist = () => localStorage.setItem(key, JSON.stringify(data));
   persist();
+  // Files the app saves, kept in localStorage so they can be imported after a reload
+  const writtenKey = "tauri-stub-written";
+  const written = (): Record<string, string> => JSON.parse(localStorage.getItem(writtenKey) ?? "{}");
+  const allFiles = () => ({ ...files, ...written() });
   let callbackId = 0;
   const callbacks = new Map<number, (event: unknown) => void>();
   const listeners: Record<string, number[]> = {};
@@ -112,13 +116,24 @@ const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
       },
       unregisterCallback: () => {},
       convertFileSrc: (path: string) => path,
-      invoke: async (command: string, args: { key: string; value?: unknown; path?: string }) => {
+      invoke: async (
+        command: string,
+        args: { key: string; value?: unknown; path?: string },
+        options?: { headers: Record<string, string> },
+      ) => {
         if (failing.includes(command)) throw new Error(`${command} failed`);
         const [plugin, name] = command.split("|") as [string, string];
         if (plugin === "plugin:store") return storeCommands[name]?.(args) ?? null;
         if (command === "plugin:autostart|is_enabled") return false;
-        if (command === "plugin:dialog|open") return Object.keys(files).length > 0 ? Object.keys(files) : null;
-        if (command === "plugin:fs|read_text_file") return [...new TextEncoder().encode(files[args.path ?? ""])];
+        if (command === "plugin:dialog|open") return Object.keys(allFiles()).length > 0 ? Object.keys(allFiles()) : null;
+        if (command === "plugin:dialog|save") return "/tmp/export.json";
+        if (command === "plugin:fs|read_text_file") return [...new TextEncoder().encode(allFiles()[args.path ?? ""])];
+        if (command === "plugin:fs|write_text_file") {
+          const path = decodeURIComponent(options!.headers.path!);
+          const text = new TextDecoder().decode(args as unknown as Uint8Array);
+          localStorage.setItem(writtenKey, JSON.stringify({ ...written(), [path]: text }));
+          return null;
+        }
         if (command === "plugin:event|listen") {
           const { event, handler } = args as unknown as { event: string; handler: number };
           (listeners[event] ??= []).push(handler);

@@ -111,3 +111,63 @@ for (const { source, button, files } of [
     });
   });
 }
+
+/** Sample data with the card and board fields that imports used to drop. */
+const dataWithEveryField = () => {
+  const data = sampleData();
+  const [launch] = data.boards as { columns: { cards: Record<string, unknown>[] }[] }[];
+  Object.assign(launch!.columns[0]!.cards[0]!, {
+    dueDate: "2026-12-24T09:00:00.000Z",
+    isDueDateCounterRelative: true,
+    isDueDateCompleted: true,
+    type: "story",
+    priority: "high",
+    tags: [{ id: "tag", text: "Copy", color: null }],
+  });
+  return data;
+};
+
+test.describe("exporting all data and importing it again", () => {
+  test.use({ saved: dataWithEveryField() });
+
+  test("restores the same boards", async ({ page }) => {
+    await page.goto("/import");
+    await page.getByRole("button", { name: "Export all data" }).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("tauri-stub-written"))).not.toBeNull();
+
+    await createBoard(page, "Trip to Lisbon");
+    await expect.poll(() => boardTitles(page)).toContain("Trip to Lisbon");
+
+    await page.goto("/import");
+    const reloaded = page.waitForEvent("load");
+    await page.getByRole("button", { name: "From Kanri" }).nth(1).click();
+    await reloaded;
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Product Launch" })).toBeVisible();
+    await page.waitForTimeout(400); // autosave waits 100ms
+    expect((await savedData(page)).boards).toEqual(dataWithEveryField().boards);
+  });
+});
+
+test.describe("importing a single Kanri board", () => {
+  const imported = {
+    id: "imported",
+    title: "Imported",
+    createdAt: "2026-10-01T09:00:00.000Z",
+    lastEdited: "2026-10-02T09:00:00.000Z",
+    columns: [{
+      id: "todo",
+      title: "Todo",
+      cards: [{ id: "c", name: "Card", dueDate: "2026-12-24T09:00:00.000Z", isDueDateCounterRelative: true, isDueDateCompleted: true }],
+    }],
+  };
+  test.use({ files: { "/tmp/Imported.json": JSON.stringify(imported) } });
+
+  test("keeps every board and card field", async ({ page }) => {
+    await page.goto("/import");
+    await page.getByRole("button", { name: "From Kanri" }).first().click();
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Imported" })).toBeVisible();
+    await page.waitForTimeout(400); // autosave waits 100ms
+    const boards = (await savedData(page)).boards as { id: string }[];
+    expect(boards.find((board) => board.id === "imported")).toEqual(imported);
+  });
+});

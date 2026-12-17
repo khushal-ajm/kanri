@@ -20,7 +20,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { describe, expect, it } from "vitest";
-import { kanriBoardSchema } from "./json-schemas";
+import type { Board, Card } from "./kanban-types";
+import { kanriBoardSchema, kanriJsonSchema } from "./json-schemas";
+
+const kanriTheme = Object.fromEntries(
+  ["accent", "accentDarker", "bgPrimary", "elevation1", "elevation2", "elevation3",
+    "text", "textButtons", "textD1", "textD2", "textD3", "textD4"].map((key) => [key, "#000"])
+);
 
 const importCard = (card: object) =>
   kanriBoardSchema.parse({
@@ -39,5 +45,52 @@ describe("importing cards", () => {
       const imported = importCard(card);
       expect([imported.name, imported.type, imported.priority]).toEqual(["Card", undefined, undefined]);
     }
+  });
+});
+
+describe("importing a board", () => {
+  // `Required` makes this fail to type-check when the board or card types gain a field
+  const card = {
+    color: "bg-red-600",
+    description: "Ship it",
+    dueDate: "2026-12-24T09:00:00.000Z",
+    id: "card",
+    isDueDateCounterRelative: true,
+    isDueDateCompleted: true,
+    name: "Card",
+    priority: "urgent",
+    tasks: [{ id: "t", finished: true, name: "Subtask" }],
+    type: "story",
+    tags: [{ id: "tag", text: "Tag", style: "", color: null }],
+  } satisfies Required<Card>;
+
+  const board = {
+    background: { blur: "0px", brightness: "100%", src: "bg.png" },
+    columns: [{ id: "c", title: "C", cards: [card] }],
+    id: "b",
+    lastEdited: "2026-12-10T09:00:00.000Z",
+    createdAt: "2026-11-01T09:00:00.000Z",
+    title: "B",
+    globalTags: [{ id: "tag", text: "Tag", style: "", color: "bg-red-600" }],
+  } satisfies Required<Board>;
+
+  it("keeps every board and card field", () => {
+    expect(kanriBoardSchema.parse(board)).toEqual(board);
+  });
+
+  it("keeps every field in a full export", () => {
+    const exported = { activeTheme: "dark", colors: kanriTheme, boards: [board] };
+    expect(kanriJsonSchema.parse(exported).boards).toEqual([board]);
+  });
+
+  it("accepts a full export from someone who never changed the theme", () => {
+    // The theme is only saved once it is changed, so it is exported as null
+    const exported = { activeTheme: null, colors: null, boards: [board] };
+    expect(kanriJsonSchema.parse(exported).boards).toEqual([board]);
+  });
+
+  it("accepts boards and cards from older exports without the newer fields", () => {
+    const old = { id: "b", title: "B", columns: [{ id: "c", title: "C", cards: [{ name: "Card", dueDate: null }] }] };
+    expect(kanriBoardSchema.parse(old)).toEqual(old);
   });
 });
