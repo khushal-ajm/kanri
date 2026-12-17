@@ -90,6 +90,8 @@ describe("kanri_search_cards", () => {
       isDueDateCompleted: false,
       tags: ["API"],
       subtasks: { finished: 0, total: 0 },
+      blockedBy: [],
+      parent: null,
       board: { id: "app", title: "App" },
       column: { id: "todo", title: "Todo" },
     });

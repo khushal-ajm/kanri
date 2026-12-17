@@ -26,6 +26,7 @@ import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
 import { isDivider } from "@/utils/cardFields";
+import { CardLinkError, linkProblem, type CardLinks } from "@/utils/cardLinks";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };
 
@@ -65,6 +66,13 @@ export const useBoardsStore = defineStore("boards", {
       }
       return null;
     },
+    /** The cards whose parent card is this one, in board, column and card order. */
+    childrenOf: (state) => (number: number): { board: Board; column: Column; card: Card }[] =>
+      state.boards.flatMap(board =>
+        board.columns.flatMap(column =>
+          column.cards.filter(card => card.parent === number).map(card => ({ board, column, card })),
+        ),
+      ),
     isPinned: (state) => (id: string) => !!state.pins.find(p => p.id === id),
     recentBoards: (state): Board[] => {
       const pinned = new Set(state.pins.map(p => p.id));
@@ -405,6 +413,8 @@ export const useBoardsStore = defineStore("boards", {
       if (!b) return;
       const col = b.columns.find(c => c.id === columnId);
       if (!col) return;
+      const problem = linkProblem(this.boards, {}, { blockedBy: card.blockedBy, parent: card.parent });
+      if (problem) throw new CardLinkError(problem);
 
       this._numberCard(card);
       if (addToTop) {
@@ -507,6 +517,24 @@ export const useBoardsStore = defineStore("boards", {
       this.mutateCard(boardId, columnId, cardId, (card) => {
         card.comments = (card.comments ?? []).filter(c => c.id !== commentId);
       });
+    },
+    /** Sets or clears (null) a card's links. Throws a CardLinkError, changing nothing, if they break a link rule. */
+    setCardLinks(boardId: string, columnId: string, cardId: string, links: CardLinks) {
+      const b = this.boardById(boardId);
+      const card = b?.columns.find(c => c.id === columnId)?.cards.find(c => c.id === cardId);
+      if (!b || !card) return;
+      const problem = linkProblem(this.boards, card, links);
+      if (problem) throw new CardLinkError(problem);
+
+      if (links.blockedBy !== undefined) {
+        if (links.blockedBy === null || links.blockedBy.length === 0) delete card.blockedBy;
+        else card.blockedBy = [...links.blockedBy];
+      }
+      if (links.parent !== undefined) {
+        if (links.parent === null) delete card.parent;
+        else card.parent = links.parent;
+      }
+      b.lastEdited = new Date();
     },
     reorderCards(boardId: string, columnId: string, nextCards: Card[]) {
       const b = this.boardById(boardId);

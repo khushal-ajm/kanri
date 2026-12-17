@@ -58,6 +58,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @addComment="board.addCardComment"
       @editComment="board.editCardComment"
       @deleteComment="board.deleteCardComment"
+      @setCardLinks="board.setCardLinks"
       @addGlobalTag="board.addGlobalTag"
       @openTagEdit="editTagModalVisible = true"
       @moveCard="moveActiveCard"

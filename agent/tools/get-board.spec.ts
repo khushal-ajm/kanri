@@ -84,6 +84,8 @@ describe("kanri_get_board", () => {
               isDueDateCompleted: false,
               tags: ["Docs"],
               subtasks: { finished: 1, total: 2 },
+              blockedBy: [],
+              parent: null,
             },
             {
               number: null,
@@ -95,6 +97,8 @@ describe("kanri_get_board", () => {
               isDueDateCompleted: false,
               tags: [],
               subtasks: { finished: 0, total: 0 },
+              blockedBy: [],
+              parent: null,
             },
             {
               number: 8,
@@ -106,6 +110,8 @@ describe("kanri_get_board", () => {
               isDueDateCompleted: false,
               tags: [],
               subtasks: { finished: 0, total: 0 },
+              blockedBy: [],
+              parent: null,
             },
           ],
         },

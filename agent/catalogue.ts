@@ -30,6 +30,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { z } from "zod/v4";
 // A relative import: the helper program bundles this file without the app's @/ alias
 import { CARD_PRIORITY_VALUES, CARD_TYPE_VALUES, DIVIDER_NAME } from "../utils/cardValues";
+import { maxBlockedBy } from "../utils/cardLinks";
 
 export interface ToolAnnotations {
   readOnlyHint: boolean;
@@ -86,6 +87,17 @@ export const commentText = z
   .max(maxCommentLength, `Comments must be at most ${maxCommentLength.toLocaleString("en-US")} characters of Markdown`)
   .refine((text) => /\S/.test(text), `A comment must not be empty: it takes 1 to ${maxCommentLength.toLocaleString("en-US")} characters`);
 
+/** The cards a card is blocked by, by card number. */
+export const blockedByInput = z
+  .array(cardNumber)
+  .max(maxBlockedBy, `A card can be blocked by at most ${maxBlockedBy} cards`)
+  .refine((numbers) => new Set(numbers).size === numbers.length, "blockedBy names a card more than once")
+  .describe(`Card numbers of the cards this card waits on, at most ${maxBlockedBy}. Links can cross boards; a link can't make a loop.`);
+/** A card's parent card, by card number. */
+export const parentInput = cardNumber.describe(
+  "Card number of the parent card, which groups this card with its siblings. Parents are one level deep: the parent can't have a parent, and a card with children can't be given one.",
+);
+
 /** Most characters in a tag name. */
 export const maxTagNameLength = 50;
 /** A tag colour: the tag editor's colour picker offers any #rrggbb colour. */
@@ -109,7 +121,7 @@ export const catalogue = {
     title: "Get board",
     description:
       "Reads one board: its columns (ID, title), its tags (ID, name, colour) and a summary of every card in column order: " +
-      "card number, name, card type, priority, due date, tag names and subtask progress. Descriptions are left out; " +
+      "card number, name, card type, priority, due date, tag names, subtask progress, and the card numbers of its blockers (blockedBy) and parent. Descriptions are left out; " +
       "call kanri_get_card for a card in full. Dividers (cards named ---) are separators, not work: they have isDivider true and no number. " +
       "Boards of more than 300 cards are refused: use kanri_search_cards for those.",
     input: z.strictObject({ boardId: z.string().describe("The board's ID, from kanri_list_boards.") }),
@@ -120,6 +132,8 @@ export const catalogue = {
     description:
       "Reads one card in full by its card number (the N in #N): name, card type, priority, due date, colour, " +
       "description as Markdown, subtasks and tags (with IDs), comments (oldest first, with author and time), the board and column it is in, and its version. " +
+      "Also its links: blockedBy (the cards it waits on), parent and children, each with its number, name, board and column, " +
+      "or { number, deleted: true } for a card deleted since. Kanri doesn't judge whether a blocker is done: your project's rules do. " +
       "Changes to a card need the version from the latest read.",
     input: z.strictObject({ cardNumber: cardNumber.describe("The card number, without the #: 142 for #142.") }),
     annotations: readOnly,
@@ -165,7 +179,7 @@ export const catalogue = {
     description:
       "Adds a new card at the end of a column and returns its card number (the N in #N), the card as kanri_get_card shows it, and its version. " +
       `Names are trimmed and must be 1 to ${maxNameLength} characters; "${dividerName}" is reserved for dividers. ` +
-      "Tags and subtasks are added afterwards with their own tools. " +
+      "Tags and subtasks are added afterwards with their own tools. blockedBy and parent link it to other cards by card number. " +
       "If a call times out, the card may still have been created: check kanri_get_board before calling again.",
     input: z.strictObject({
       boardId: z.string().describe("The board's ID, from kanri_list_boards."),
@@ -176,6 +190,8 @@ export const catalogue = {
       dueDate: isoDateOrDateTime.optional().describe("When the card is due. A date alone means that day in the user's time zone."),
       color: cardColor.optional().describe("A colour as #rrggbb, such as #2563eb."),
       description: descriptionMarkdown.optional().describe(`The description in Markdown, at most ${maxDescriptionLength} characters.`),
+      blockedBy: blockedByInput.optional(),
+      parent: parentInput.optional(),
     }),
     annotations: additiveWrite,
   },
@@ -285,8 +301,8 @@ export const catalogue = {
   kanri_update_card: {
     title: "Update card",
     description:
-      "Changes any of a card's name, card type, priority, due date, due-date-done flag and colour in one call; " +
-      "fields left out stay as they are, and null clears a field. Needs the version from your latest kanri_get_card: " +
+      "Changes any of a card's name, card type, priority, due date, due-date-done flag, colour, blockedBy and parent in one call; " +
+      "fields left out stay as they are, and null clears a field. blockedBy replaces the whole list. Needs the version from your latest kanri_get_card: " +
       "if the card changed since, nothing is written and you must read it again. " +
       "Replies once the change is saved, with the card's new version and the previous value of every field you set.",
     input: z.strictObject({
@@ -298,6 +314,8 @@ export const catalogue = {
       dueDate: isoDateOrDateTime.nullable().optional().describe("A date alone means that day in the user's time zone."),
       isDueDateCompleted: z.boolean().optional().describe("Marks the due date as done."),
       color: cardColor.nullable().optional(),
+      blockedBy: blockedByInput.nullable().optional(),
+      parent: parentInput.nullable().optional(),
     }),
     annotations: idempotentWrite,
   },

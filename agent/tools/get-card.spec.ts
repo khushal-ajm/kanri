@@ -75,6 +75,9 @@ describe("kanri_get_card", () => {
           { id: "s2", name: "Patch", finished: false },
         ],
         comments: [],
+        blockedBy: [],
+        parent: null,
+        children: [],
       },
       board: { id: "app", title: "App" },
       column: { id: "wip", title: "Work in progress" },
@@ -101,6 +104,9 @@ describe("kanri_get_card", () => {
       tags: [],
       subtasks: [],
       comments: [],
+      blockedBy: [],
+      parent: null,
+      children: [],
     });
   });
 

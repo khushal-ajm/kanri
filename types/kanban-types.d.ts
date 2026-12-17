@@ -85,6 +85,10 @@ export declare interface Card {
   tags?: Array<Tag> | null;
   /** Oldest first. */
   comments?: Array<CardComment>;
+  /** Card numbers of the cards this card is blocked by. A number may belong to a card since deleted. */
+  blockedBy?: number[];
+  /** Card number of this card's parent card. */
+  parent?: number;
 }
 
 export declare interface Theme {

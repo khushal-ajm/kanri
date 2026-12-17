@@ -208,7 +208,9 @@
         "deletedAllCards": "Deleted all cards in “{columnName}”",
         "duplicatedCard": "Duplicated “{cardName}”",
         "priority": "{priority} priority",
-      "comments": "{n} comment | {n} comments"
+        "comments": "{n} comment | {n} comments",
+        "blockedBy": "Blocked by {n} card | Blocked by {n} cards",
+        "childOf": "Child of #{number}"
       },
       "searchBar": {
         "placeholder": "Filter cards",
@@ -350,7 +352,16 @@
         "high": "High",
         "medium": "Medium",
         "low": "Low"
-      }
+      },
+      "blockedBy": "Blocked by",
+      "blockedByAdd": "Add a blocking card by number",
+      "parent": "Parent card",
+      "parentSet": "Set the parent card by number",
+      "children": "Child cards",
+      "linkPlaceholder": "Card number, such as 12",
+      "linkRemove": "Remove link to #{number}",
+      "linkDeleted": "Deleted card",
+      "linkInvalid": "Enter a card number, such as 12"
     },
     "help": {
       "shortcuts": "Keyboard shortcuts",

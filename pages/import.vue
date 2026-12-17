@@ -99,6 +99,7 @@ import type { Board, Column, Tag, Card } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { useBoardsStore } from "@/stores/boards";
 import { forgetCardNumbers } from "@/utils/cardFields";
+import { numberImportedCards } from "@/utils/cardLinks";
 import {
   kanbanElectronJsonSchema,
   kanriBoardSchema,
@@ -231,11 +232,13 @@ const exportSingleBoard = async (boardId: string) => {
  * Imported cards lose their numbers and are numbered after it on reload.
  */
 const keepCardCounterAhead = async (imported = 0) => {
-  await store.set("lastCardNumber", Math.max(
+  const counter = Math.max(
     boardsStore.lastCardNumber,
     (await store.get<number>("lastCardNumber")) ?? 0,
     imported,
-  ));
+  );
+  await store.set("lastCardNumber", counter);
+  return counter;
 };
 
 const importFromKanriFull = async () => {
@@ -292,9 +295,9 @@ const importFromKanriFull = async () => {
   }
   if (zodParsed === null) return;
 
-  // Imported cards get fresh numbers on reload, after any number handed out here or in the export
-  forgetCardNumbers(zodParsed.boards);
-  await keepCardCounterAhead(zodParsed.lastCardNumber);
+  // Imported cards get fresh numbers, after any number handed out here or in the export, and their links follow them
+  const after = await keepCardCounterAhead(zodParsed.lastCardNumber);
+  await store.set("lastCardNumber", numberImportedCards(zodParsed.boards, after, { keepOtherLinks: true }));
   store.set("boards", zodParsed.boards);
   store.set("pins", zodParsed.pins);
   store.set("colors", zodParsed.colors);
@@ -427,6 +430,7 @@ const importFromKanriBoard = async () => {
   if (selected === null) return;
 
   const convertedBoards: Array<Board> = (await store.get("boards")) || [];
+  const existingCount = convertedBoards.length;
   if (typeof selected === "string") {
     const result = await kanriParse(selected);
 
@@ -486,8 +490,11 @@ const importFromKanriBoard = async () => {
 
   if (convertedBoards.length === 0) return;
 
-  // The imported cards are numbered on reload: after every number handed out, even one not saved yet
-  await keepCardCounterAhead();
+  // The imported cards get fresh numbers after every number handed out, even one not saved yet.
+  // Links between them follow them; links to other cards are dropped.
+  const imported = convertedBoards.slice(existingCount);
+  const after = await keepCardCounterAhead();
+  await store.set("lastCardNumber", numberImportedCards(imported, after, { keepOtherLinks: false }));
   await store.set("boards", convertedBoards);
 
   await message(t("pages.import.importSuccessPartial"), { kind: "info" });
@@ -540,8 +547,7 @@ const kanriParse = async (board: string) => {
   }
   if (zodParsed === null) return;
 
-  forgetCardNumbers([zodParsed]); // numbered again on reload
-  return zodParsed;
+  return zodParsed; // numbered, with its links, once every file is read
 };
 
 const importFromTrelloBoard = async () => {

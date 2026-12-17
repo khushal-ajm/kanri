@@ -80,6 +80,8 @@ describe("importing a board", () => {
       { id: "m1", author: "agent", agentName: "claude-code", text: "Tests **pass**", createdAt: "2026-12-11T09:00:00.000Z" },
       { id: "m2", author: "user", text: "Thanks", createdAt: "2026-12-12T09:00:00.000Z", editedAt: "2026-12-13T09:00:00.000Z" },
     ],
+    blockedBy: [7, 9],
+    parent: 3,
   } satisfies Required<Card>;
 
   const board = {

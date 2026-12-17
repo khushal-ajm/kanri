@@ -22,6 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import type { Card } from "@/types/kanban-types";
 import { generateUniqueID } from "@/utils/idGenerator";
 import { cardDetail, cardVersion } from "../cards";
+import { cardLinkDetail, withLinkRules } from "../links";
 import { findBoard, findColumn } from "../lookup";
 import { markdownToHtml } from "../markdown";
 import { dueDateFromInput } from "../writes";
@@ -45,8 +46,10 @@ export const createCard = (async (input, { boards }) => {
   };
   if (input.cardType) card.type = input.cardType;
   if (input.priority) card.priority = input.priority;
+  if (input.blockedBy?.length) card.blockedBy = input.blockedBy;
+  if (input.parent !== undefined) card.parent = input.parent;
 
-  boards.createCard(board.id, column.id, card);
+  withLinkRules(() => boards.createCard(board.id, column.id, card));
   await boards.whenSaved();
 
   // The store keeps its own reactive copy: read the card back from there
@@ -54,7 +57,7 @@ export const createCard = (async (input, { boards }) => {
   return {
     cardNumber: created.number!,
     version: cardVersion(created),
-    card: cardDetail(created, board),
+    card: { ...cardDetail(created, board), ...cardLinkDetail(boards, created) },
     board: { id: board.id, title: board.title },
     column: { id: column.id, title: column.title },
   };

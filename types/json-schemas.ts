@@ -80,6 +80,9 @@ const kanriCardSchema = z.object({
     .array(z.unknown())
     .transform((comments) => comments.flatMap((comment) => kanriCommentSchema.safeParse(comment).data ?? []))
     .optional(),
+  // Card links, by card number; renumbered with the cards on import
+  blockedBy: z.array(z.number().int().positive()).optional().catch(undefined),
+  parent: z.number().int().positive().optional().catch(undefined),
 });
 
 const kanriColumnSchema = z.object({
