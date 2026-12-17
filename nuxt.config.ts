@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: CC0-1.0
 
 import "node:path";
+import { fileURLToPath } from "node:url";
 import license from "rollup-plugin-license";
 
 // https://v3.nuxtjs.org/api/configuration/nuxt.config
@@ -20,6 +21,12 @@ export default defineNuxtConfig({
     "@nuxtjs/i18n",
     "@nuxt/eslint",
   ],
+  runtimeConfig: {
+    public: {
+      // Settings shows this path in the setup to copy. The helper isn't bundled, so it is the source folder Kanri was built from.
+      agentHelperPath: fileURLToPath(new URL("./agent-helper/dist/kanri-agent.js", import.meta.url)),
+    },
+  },
   ssr: false,
   telemetry: false,
   vite: {

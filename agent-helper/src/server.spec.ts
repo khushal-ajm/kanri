@@ -21,8 +21,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 // @vitest-environment node
 
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server as NetServer } from "node:net";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server as NetServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -44,9 +45,15 @@ const fakeKanri = async (path: string, reply: (request: Record<string, unknown>)
   result: { content: [{ type: "text", text: "{}" }], structuredContent: {} },
 })) => {
   const requests: Record<string, unknown>[] = [];
+  const requestConnections: number[] = [];
   let connections = 0;
+  let open = 0;
+  const sockets = new Set<Socket>();
   const server = createServer((socket) => {
-    connections++;
+    const connection = ++connections;
+    open++;
+    sockets.add(socket);
+    socket.on("close", () => open--);
     let buffer = "";
     socket.on("data", (chunk) => {
       buffer += chunk.toString();
@@ -55,26 +62,36 @@ const fakeKanri = async (path: string, reply: (request: Record<string, unknown>)
         const request = JSON.parse(buffer.slice(0, newline));
         buffer = buffer.slice(newline + 1);
         requests.push(request);
+        requestConnections.push(connection);
         socket.write(JSON.stringify(reply(request)) + "\n");
       }
     });
   });
   fakes.push(server);
   await new Promise<void>((resolve) => server.listen(path, resolve));
-  return { requests, connections: () => connections };
+  /** Quits, dropping every connection as a quitting Kanri does. */
+  const quit = async () => {
+    fakes.splice(fakes.indexOf(server), 1);
+    for (const socket of sockets) socket.destroy();
+    await new Promise((resolve) => server.close(resolve));
+  };
+  return { requests, requestConnections, open: () => open, quit };
 };
 
 /** An agent connected to the helper, as Claude Code is over stdio. */
+const clients: Client[] = [];
 const agent = async (env: Record<string, string | undefined>) => {
-  const server = createHelperServer({ env, platform: "darwin" });
+  const server = createHelperServer({ env, platform: "darwin", reconnectMs: 20 });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: "test-agent", version: "1.0.0" });
   await client.connect(clientSide);
+  clients.push(client);
   return client;
 };
 
 afterEach(async () => {
+  await Promise.all(clients.splice(0).map((client) => client.close()));
   await Promise.all(fakes.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -122,7 +139,8 @@ describe("helper program", () => {
       { id: expect.any(String), tool: "kanri_list_boards", arguments: {} },
     ]);
     expect(kanri.requests[0]!.id).not.toBe(kanri.requests[1]!.id);
-    expect(kanri.connections()).toBe(2);
+    const [firstConnection, secondConnection] = kanri.requestConnections;
+    expect(firstConnection).not.toBe(secondConnection);
   });
 
   it("passes Kanri's tool errors through as tool errors", async () => {
@@ -165,5 +183,51 @@ describe("helper program", () => {
       arguments: {},
     });
     expect([installed.requests.length, dev.requests.length]).toEqual([1, 1]);
+  });
+
+  it("tells the agent agent access is off when Kanri is open with the switch off", async () => {
+    const socket = join(tempDir(), "agent.sock");
+    // Kanri leaves this marker, holding its process ID, while agent access is off
+    writeFileSync(`${socket}.off`, String(process.pid));
+    const client = await agent({ KANRI_SOCKET: socket });
+
+    expect(await client.callTool({ name: "kanri_list_boards", arguments: {} })).toMatchObject({
+      isError: true,
+      content: [{ type: "text", text: "Agent access is turned off in Kanri's Settings." }],
+    });
+  });
+
+  it("says Kanri isn't running when the off marker was left behind by a Kanri that has quit", async () => {
+    const socket = join(tempDir(), "agent.sock");
+    const quitKanri = spawnSync("true").pid;
+    writeFileSync(`${socket}.off`, String(quitKanri));
+    const client = await agent({ KANRI_SOCKET: socket });
+
+    expect(await client.callTool({ name: "kanri_list_boards", arguments: {} })).toMatchObject({
+      isError: true,
+      content: [{ type: "text", text: "Kanri isn't running. Open Kanri and retry." }],
+    });
+  });
+
+  it("stays connected to Kanri while the agent is, so Kanri can show it as connected", async () => {
+    const socket = join(tempDir(), "agent.sock");
+    const kanri = await fakeKanri(socket);
+    const client = await agent({ KANRI_SOCKET: socket });
+
+    await expect.poll(kanri.open).toBe(1);
+    await client.close();
+    await expect.poll(kanri.open).toBe(0);
+  });
+
+  it("connects once Kanri opens, and again after Kanri restarts", async () => {
+    const socket = join(tempDir(), "agent.sock");
+    await agent({ KANRI_SOCKET: socket });
+
+    const first = await fakeKanri(socket);
+    await expect.poll(first.open).toBe(1);
+
+    await first.quit();
+    const second = await fakeKanri(socket);
+    await expect.poll(second.open).toBe(1);
   });
 });

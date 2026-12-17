@@ -11,11 +11,16 @@
 //! writes back the matching `agent://reply`, or an error if none arrives in
 //! time. It holds no board data: the frontend's agent request handler does the
 //! work. The event names and reply shape are shared with `agent/protocol.ts`.
+//!
+//! It also reports, as `agent://status`, whether any helper is connected: each
+//! helper keeps one idle connection open while its agent runs. While agent
+//! access is off, it leaves `<socket>.off` holding Kanri's process ID, so the
+//! helper can tell "switched off" from "Kanri closed".
 
 use std::collections::HashMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -30,6 +35,7 @@ use tokio::sync::oneshot;
 const REQUEST_EVENT: &str = "agent://request";
 const REPLY_EVENT: &str = "agent://reply";
 const ACCESS_EVENT: &str = "agent://access";
+const STATUS_EVENT: &str = "agent://status";
 
 /// How long to wait for the webview, which may be reloading or hidden.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(15);
@@ -44,6 +50,8 @@ type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
 
 struct Running {
     task: JoinHandle<()>,
+    /// One task per open connection, closed with the socket
+    connections: Arc<Mutex<Vec<JoinHandle<()>>>>,
     path: PathBuf,
 }
 
@@ -52,6 +60,7 @@ pub struct AgentRelay {
     running: Mutex<Option<Running>>,
     pending: Pending,
     next_id: Arc<AtomicU64>,
+    open_connections: AtomicUsize,
 }
 
 #[derive(Deserialize)]
@@ -80,8 +89,16 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) {
     let handle = app.clone();
     app.listen_any(ACCESS_EVENT, move |event| {
         match serde_json::from_str::<AccessPayload>(event.payload()) {
-            Ok(AccessPayload { enabled: true }) => start(&handle),
-            Ok(AccessPayload { enabled: false }) => stop(&handle),
+            Ok(AccessPayload { enabled: true }) => {
+                remove_off_marker(&handle);
+                start(&handle);
+                // Also answers a webview that reloaded and lost track
+                emit_status(&handle);
+            }
+            Ok(AccessPayload { enabled: false }) => {
+                stop(&handle);
+                write_off_marker(&handle);
+            }
             Err(error) => log::warn!("Ignoring a malformed {ACCESS_EVENT} event: {error}"),
         }
     });
@@ -119,6 +136,8 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
     log::info!("Agent access listening on {}", path.display());
 
     let handle = app.clone();
+    let connections: Arc<Mutex<Vec<JoinHandle<()>>>> = Arc::default();
+    let serving = connections.clone();
     let task = tauri::async_runtime::spawn(async move {
         // Converted here, because tokio sockets need the runtime, which event handlers may not run in
         let listener = match UnixListener::from_std(listener) {
@@ -131,25 +150,93 @@ fn start<R: Runtime>(app: &AppHandle<R>) {
         loop {
             match listener.accept().await {
                 Ok((stream, _)) => {
-                    let handle = handle.clone();
-                    tauri::async_runtime::spawn(serve(handle, stream));
+                    let connection = Connection::open(handle.clone());
+                    let task = tauri::async_runtime::spawn(serve(connection, stream));
+                    let mut serving = serving.lock().unwrap();
+                    serving.retain(|task| !task.inner().is_finished());
+                    serving.push(task);
                 }
                 Err(error) => log::warn!("Agent access socket accept failed: {error}"),
             }
         }
     });
-    *running = Some(Running { task, path });
+    *running = Some(Running { task, connections, path });
 }
 
-/// Closes the socket and removes its file, so agents see Kanri as unreachable.
-pub fn stop<R: Runtime>(app: &AppHandle<R>) {
+/// Closes the socket and its connections and removes its file, so agents see Kanri as unreachable.
+fn stop<R: Runtime>(app: &AppHandle<R>) {
     let relay = app.state::<AgentRelay>();
-    let Some(Running { task, path }) = relay.running.lock().unwrap().take() else {
+    let Some(Running { task, connections, path }) = relay.running.lock().unwrap().take() else {
         return;
     };
     task.abort();
+    for connection in connections.lock().unwrap().drain(..) {
+        connection.abort();
+    }
     let _ = std::fs::remove_file(&path);
     log::info!("Agent access stopped");
+}
+
+/// Called as Kanri quits: removes the socket and the off marker, so agents see Kanri as closed.
+pub fn shutdown<R: Runtime>(app: &AppHandle<R>) {
+    stop(app);
+    remove_off_marker(app);
+}
+
+/// Counts an open connection for as long as it lives, and reports the count's changes.
+struct Connection<R: Runtime> {
+    app: AppHandle<R>,
+}
+
+impl<R: Runtime> Connection<R> {
+    fn open(app: AppHandle<R>) -> Self {
+        app.state::<AgentRelay>().open_connections.fetch_add(1, Ordering::SeqCst);
+        emit_status(&app);
+        Self { app }
+    }
+}
+
+impl<R: Runtime> Drop for Connection<R> {
+    // Also runs when the connection's task is aborted
+    fn drop(&mut self) {
+        self.app.state::<AgentRelay>().open_connections.fetch_sub(1, Ordering::SeqCst);
+        emit_status(&self.app);
+    }
+}
+
+/// Tells the webview whether any helper is connected.
+fn emit_status<R: Runtime>(app: &AppHandle<R>) {
+    let connected = app.state::<AgentRelay>().open_connections.load(Ordering::SeqCst) > 0;
+    if let Err(error) = app.emit(STATUS_EVENT, json!({ "connected": connected })) {
+        log::warn!("Could not report the agent connection status: {error}");
+    }
+}
+
+fn data_dir<R: Runtime>(app: &AppHandle<R>) -> std::io::Result<PathBuf> {
+    app.path()
+        .app_data_dir()
+        .map_err(|error| std::io::Error::other(error.to_string()))
+}
+
+fn off_marker<R: Runtime>(app: &AppHandle<R>) -> std::io::Result<PathBuf> {
+    Ok(data_dir(app)?.join(format!("{SOCKET_NAME}.off")))
+}
+
+/// Leaves the marker that tells helpers agent access is off rather than Kanri closed.
+fn write_off_marker<R: Runtime>(app: &AppHandle<R>) {
+    let written = off_marker(app).and_then(|path| {
+        std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
+        std::fs::write(&path, std::process::id().to_string())
+    });
+    if let Err(error) = written {
+        log::warn!("Could not mark agent access as off: {error}");
+    }
+}
+
+fn remove_off_marker<R: Runtime>(app: &AppHandle<R>) {
+    if let Ok(path) = off_marker(app) {
+        let _ = std::fs::remove_file(path);
+    }
 }
 
 /// Binds the socket with owner-only permissions. It is bound under a temporary
@@ -158,10 +245,7 @@ pub fn stop<R: Runtime>(app: &AppHandle<R>) {
 fn bind<R: Runtime>(
     app: &AppHandle<R>,
 ) -> std::io::Result<(std::os::unix::net::UnixListener, PathBuf)> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| std::io::Error::other(error.to_string()))?;
+    let dir = data_dir(app)?;
     std::fs::create_dir_all(&dir)?;
 
     let path = dir.join(SOCKET_NAME);
@@ -177,12 +261,13 @@ fn bind<R: Runtime>(
 }
 
 /// Answers each request line on one connection, in order.
-async fn serve<R: Runtime>(app: AppHandle<R>, stream: UnixStream) {
+async fn serve<R: Runtime>(connection: Connection<R>, stream: UnixStream) {
+    let app = &connection.app;
     let (read, mut write) = stream.into_split();
     let mut lines = BufReader::new(read).lines();
 
     while let Ok(Some(line)) = lines.next_line().await {
-        let reply = relay(&app, &line).await;
+        let reply = relay(app, &line).await;
         let mut text = reply.to_string();
         text.push('\n');
         if write.write_all(text.as_bytes()).await.is_err() {

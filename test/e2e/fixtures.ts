@@ -50,10 +50,12 @@ type StubOptions = {
   failing: string[];
   /** File contents by path. The open dialog picks all of them, and any files the app wrote. */
   files: Record<string, string>;
+  /** The operating system Kanri reports, as `@tauri-apps/plugin-os` names it. */
+  platform: "macos" | "linux" | "windows";
 };
 
 /** Stands in for the Tauri backend. Saved data lives in localStorage, so it survives reloads. */
-const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
+const installTauriStub = ({ saved: initial, failing, files, platform }: StubOptions) => {
   const key = "tauri-stub";
   const data: Record<string, unknown> = JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
   const persist = () => localStorage.setItem(key, JSON.stringify(data));
@@ -81,6 +83,11 @@ const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
       }
       return reply;
     },
+    /** Sends an event from Kanri's Rust side to the page's listeners. */
+    deliver: async (event: string, payload: unknown) => {
+      while (!listeners[event]?.length) await new Promise((resolve) => setTimeout(resolve, 20));
+      for (const handler of listeners[event] ?? []) callbacks.get(handler)?.({ event, id: 0, payload });
+    },
   };
 
   const storeCommands: Record<string, (args: { key: string; value?: unknown }) => unknown> = {
@@ -105,7 +112,7 @@ const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
   Object.assign(window, {
     __KANRI_AGENT__: agent,
     __TAURI_OS_PLUGIN_INTERNALS__: {
-      platform: "macos", os_type: "macos", family: "unix", arch: "aarch64", version: "15", eol: "\n", exe_extension: "",
+      platform, os_type: platform, family: platform === "windows" ? "windows" : "unix", arch: "aarch64", version: "15", eol: "\n", exe_extension: "",
     },
     __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
     __TAURI_INTERNALS__: {
@@ -152,7 +159,11 @@ const installTauriStub = ({ saved: initial, failing, files }: StubOptions) => {
   });
 };
 
-type AgentStub = { request: (tool: string, args: unknown) => Promise<unknown>; emitted: { event: string; payload: unknown }[] };
+type AgentStub = {
+  request: (tool: string, args: unknown) => Promise<unknown>;
+  deliver: (event: string, payload: unknown) => Promise<void>;
+  emitted: { event: string; payload: unknown }[];
+};
 
 /** Sends an agent tool request into the page, as Kanri's socket relay does, and returns the tool result. */
 export const agentRequest = (page: Page, tool: string, args: unknown = {}) =>
@@ -165,6 +176,13 @@ export const agentRequest = (page: Page, tool: string, args: unknown = {}) =>
 export const emittedEvents = (page: Page) =>
   page.evaluate(() => (window as unknown as { __KANRI_AGENT__: AgentStub }).__KANRI_AGENT__.emitted);
 
+/** Sends an event into the page as Kanri's Rust side does, once the page listens for it. */
+export const deliverEvent = (page: Page, event: string, payload: unknown) =>
+  page.evaluate(
+    ([event, payload]) => (window as unknown as { __KANRI_AGENT__: AgentStub }).__KANRI_AGENT__.deliver(event as string, payload),
+    [event, payload] as const,
+  );
+
 export const savedData = (page: Page): Promise<SavedData> =>
   page.evaluate(() => JSON.parse(localStorage.getItem("tauri-stub") ?? "{}"));
 
@@ -173,6 +191,7 @@ export const test = base.extend<StubOptions & { pageErrors: string[] }>({
   saved: [async ({}, use) => use(sampleData()), { option: true }],
   failing: [[], { option: true }],
   files: [{}, { option: true }],
+  platform: ["macos", { option: true }],
   pageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];
@@ -182,8 +201,8 @@ export const test = base.extend<StubOptions & { pageErrors: string[] }>({
     },
     { auto: true },
   ],
-  page: async ({ page, saved, failing, files }, use) => {
-    await page.addInitScript(installTauriStub, { saved, failing, files });
+  page: async ({ page, saved, failing, files, platform }, use) => {
+    await page.addInitScript(installTauriStub, { saved, failing, files, platform });
     await use(page);
   },
 });
