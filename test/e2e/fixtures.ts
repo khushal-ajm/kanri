@@ -34,14 +34,15 @@ export const sampleData = (): SavedData => ({
       lastEdited: "2026-12-10T09:00:00.000Z",
       globalTags: [],
       columns: [
-        { id: "todo", title: "Backlog", cards: [card("c1", "Write pricing page copy"), card("c2", "Explore offline sync")] },
-        { id: "doing", title: "In Progress", cards: [card("c3", "Fix import crash", { color: "bg-red-600" })] },
+        { id: "todo", title: "Backlog", cards: [card("c1", "Write pricing page copy", { number: 1 }), card("c2", "Explore offline sync", { number: 2 })] },
+        { id: "doing", title: "In Progress", cards: [card("c3", "Fix import crash", { color: "bg-red-600", number: 3 })] },
       ],
     },
     { id: "reading", title: "Reading List", createdAt: "2026-11-02T09:00:00.000Z", lastEdited: "2026-12-12T09:00:00.000Z", columns: [] },
     { id: "home", title: "Home Renovation", createdAt: "2026-11-03T09:00:00.000Z", lastEdited: "2026-12-01T09:00:00.000Z", columns: [] },
   ],
   pins: [{ id: "launch", title: "Product Launch" }],
+  lastCardNumber: 3,
 });
 
 type StubOptions = {

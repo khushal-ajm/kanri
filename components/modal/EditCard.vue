@@ -37,6 +37,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         </button>
 
         <div class="content custom-scrollbar">
+          <p v-if="card.number" class="card-number text-dim-2" :title="$t('modals.editCard.cardNumber')">
+            #{{ card.number }}
+          </p>
           <CardEditorName :name="card.name" @save="(name) => $emit('setCardTitle', columnId, card?.id, name)" />
           <KanbanDescriptionEditor
             :description="card.description ?? ''"
@@ -210,6 +213,14 @@ const editBoardTags = () => {
   min-width: 0;
   padding: 28px 36px;
   overflow-y: auto;
+}
+
+/* Sits just above the name, closer than the gap between sections */
+.card-editor .card-number {
+  margin-bottom: -20px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Long content scrolls, instead of being squeezed */
