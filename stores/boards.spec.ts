@@ -20,8 +20,41 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBoardsStore } from "./boards";
+
+// The Tauri store plugin is the one external system here: an in-memory file
+// whose `disk` holds what the last successful save wrote.
+const tauriFile = vi.hoisted(() => ({
+  data: {} as Record<string, unknown>,
+  disk: {} as Record<string, unknown>,
+  saves: 0,
+  failSaves: false,
+  reset(disk: Record<string, unknown> = {}) {
+    this.disk = JSON.parse(JSON.stringify(disk));
+    this.data = JSON.parse(JSON.stringify(disk));
+    this.saves = 0;
+    this.failSaves = false;
+  },
+}));
+
+vi.mock("@tauri-apps/plugin-store", () => ({
+  LazyStore: class {
+    async get(key: string) {
+      return tauriFile.data[key];
+    }
+    async set(key: string, value: unknown) {
+      tauriFile.data[key] = JSON.parse(JSON.stringify(value));
+    }
+    async save() {
+      if (tauriFile.failSaves) throw new Error("disk full");
+      tauriFile.saves++;
+      tauriFile.disk = JSON.parse(JSON.stringify(tauriFile.data));
+    }
+  },
+}));
+
+const savedBoards = () => tauriFile.disk.boards as { id: string; title: string; columns: { cards: { id?: string; name: string }[] }[] }[];
 
 describe("boards store", () => {
   beforeEach(() => setActivePinia(createPinia()));
@@ -144,6 +177,85 @@ describe("boards store", () => {
       cards[3]!.tasks![0]!.finished = true;
       expect(cards[0]!.tasks![0]!.finished).toBe(false);
       expect(cards[3]!.id).not.toBe("a");
+    });
+  });
+
+  describe("saving", () => {
+    const loaded = async () => {
+      tauriFile.reset({ boards: [{ id: "b1", title: "Trip", columns: [{ id: "todo", title: "Todo", cards: [] }] }] });
+      const store = useBoardsStore();
+      await store.init();
+      return store;
+    };
+
+    it("waits until a change has been written to disk", async () => {
+      const store = await loaded();
+      store.renameBoard("b1", "Holiday");
+      await store.whenSaved();
+      expect(savedBoards()[0]!.title).toBe("Holiday");
+    });
+
+    it("fails when the change could not be written", async () => {
+      const store = await loaded();
+      tauriFile.failSaves = true;
+      store.renameBoard("b1", "Holiday");
+      await expect(store.whenSaved()).rejects.toThrow("disk full");
+      expect(savedBoards()[0]!.title).toBe("Trip");
+    });
+
+    it("lets several changes made close together wait on one save", async () => {
+      const store = await loaded();
+      store.renameBoard("b1", "Holiday");
+      const first = store.whenSaved();
+      store.addColumn("b1", "Done");
+      const second = store.whenSaved();
+      await Promise.all([first, second]);
+      expect(tauriFile.saves).toBe(1);
+      expect(savedBoards()[0]).toMatchObject({ title: "Holiday" });
+      expect(savedBoards()[0]!.columns).toHaveLength(2);
+    });
+
+    it("still saves changes nobody waits for", async () => {
+      const store = await loaded();
+      store.renameBoard("b1", "Holiday");
+      await vi.waitFor(() => expect(savedBoards()[0]!.title).toBe("Holiday"));
+    });
+
+    it("cannot be waited on before the boards have loaded", async () => {
+      const store = useBoardsStore();
+      await expect(store.whenSaved()).rejects.toThrow("not loaded");
+    });
+  });
+
+  describe("loading", () => {
+    it("gives every card an ID, on every board, keeping existing IDs", async () => {
+      tauriFile.reset({
+        boards: [
+          { id: "b1", title: "Opened", columns: [{ id: "c1", title: "Todo", cards: [{ id: "keep", name: "a" }, { name: "b" }] }] },
+          { id: "b2", title: "Never opened", columns: [
+            { id: "c2", title: "Todo", cards: [{ name: "c" }, { name: "---" }] },
+            { id: "c3", title: "Done", cards: [{ id: "", name: "d" }] },
+          ] },
+        ],
+      });
+      const store = useBoardsStore();
+      await store.init();
+
+      const cards = store.boards.flatMap((b) => b.columns.flatMap((c) => c.cards));
+      const ids = cards.map((c) => c.id);
+      expect(ids[0]).toBe("keep");
+      for (const id of ids.slice(1)) expect(id).toMatch(/^[a-z0-9]{10,}$/);
+      expect(new Set(ids).size).toBe(5);
+    });
+
+    it("saves the IDs it gives out", async () => {
+      tauriFile.reset({ boards: [{ id: "b1", title: "Trip", columns: [{ id: "c1", title: "Todo", cards: [{ name: "a" }] }] }] });
+      const store = useBoardsStore();
+      await store.init();
+      await store.whenSaved();
+      const id = store.boards[0]!.columns[0]!.cards[0]!.id;
+      expect(id).toBeTruthy();
+      expect(savedBoards()[0]!.columns[0]!.cards[0]!.id).toBe(id);
     });
   });
 });
