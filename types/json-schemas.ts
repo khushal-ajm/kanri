@@ -39,7 +39,7 @@ export const kanriThemeSchema = z.object({
 const kanriTagSchema = z.object({
   id: z.string().optional(),
   text: z.string(),
-  color: z.string().optional(),
+  color: z.string().optional().nullable(),
   style: z.string().optional(),
 });
 
@@ -58,6 +58,8 @@ const kanriCardSchema = z.object({
     )
     .optional(),
   dueDate: z.string().optional().nullable(),
+  isDueDateCounterRelative: z.boolean().optional(),
+  isDueDateCompleted: z.boolean().optional(),
   // A value this version does not know is left out, instead of rejecting the whole file
   type: z.enum(["story", "task", "bug"]).optional().catch(undefined),
   priority: z.enum(["urgent", "high", "medium", "low"]).optional().catch(undefined),
@@ -85,6 +87,7 @@ export const kanriBoardSchema = z.object({
   columns: z.array(kanriColumnSchema),
   id: z.string(),
   lastEdited: z.string().optional(),
+  createdAt: z.string().optional(),
   title: z.string(),
 });
 
@@ -95,11 +98,12 @@ export const kanbanElectronBoardSchema = z.object({
 });
 
 export const kanriJsonSchema = z.object({
-  activeTheme: z.string(),
+  // The theme is only saved once it is changed, so an export can hold null for it
+  activeTheme: z.string().optional().nullable(),
   animationsEnabled: z.boolean().optional().nullable(),
   boardSortingOption: z.string().optional().nullable(),
   boards: z.array(kanriBoardSchema),
-  colors: kanriThemeSchema,
+  colors: kanriThemeSchema.optional().nullable(),
   columnZoomLevel: z.number().optional().nullable(),
   lastInstalledVersion: z.string().optional().nullable(),
   savedCustomTheme: kanriThemeSchema.optional().nullable(),
