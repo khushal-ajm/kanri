@@ -66,20 +66,20 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
-test("tasks can be finished, renamed, deleted and typed in a row", async ({ page }) => {
+test("subtasks can be finished, renamed, deleted and typed in a row", async ({ page }) => {
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("1 of 3")).toBeVisible();
+  await expect(dialog.getByText("1 of 3 subtasks")).toBeVisible();
   await dialog.getByRole("checkbox", { name: "Review" }).check();
-  await expect(dialog.getByText("2 of 3")).toBeVisible();
+  await expect(dialog.getByText("2 of 3 subtasks")).toBeVisible();
 
   await dialog.getByRole("button", { name: "Ship", exact: true }).click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Ship it");
   await page.keyboard.press("Enter");
   await dialog.getByText("Draft").hover();
-  await dialog.getByRole("button", { name: "Delete task Draft" }).click();
+  await dialog.getByRole("button", { name: "Delete subtask Draft" }).click();
 
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add subtask" }).click();
   for (const name of ["One", "Two"]) {
     await page.keyboard.type(name);
     await page.keyboard.press("Enter");
@@ -91,7 +91,22 @@ test("tasks can be finished, renamed, deleted and typed in a row", async ({ page
   await expect.poll(() => taskNames(page)).toEqual(["Review", "Ship it", "One", "Two", "Three"]);
 });
 
-test("tasks can be reordered by dragging", async ({ page }) => {
+test("checklist entries are called subtasks, while the Task card type keeps its name", async ({ page }) => {
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Subtasks" })).toBeVisible();
+  await expect(dialog.getByRole("progressbar", { name: "Subtasks" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Ship", exact: true })).toHaveAttribute("title", "Click to rename subtask");
+  await dialog.getByRole("button", { name: "Ship", exact: true }).click();
+  await expect(dialog.getByRole("textbox", { name: "Subtask name" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await dialog.getByRole("button", { name: "Add subtask" }).click();
+  await expect(dialog.getByPlaceholder("Enter a subtask...")).toBeFocused();
+
+  await expect(dialog.getByLabel("Card type").getByRole("option", { name: "Task", exact: true })).toHaveCount(1);
+});
+
+test("subtasks can be reordered by dragging", async ({ page }) => {
   const from = (await page.getByRole("button", { name: "Draft", exact: true }).boundingBox())!;
   const to = (await page.getByRole("button", { name: "Ship", exact: true }).boundingBox())!;
   await page.mouse.move(from.x + 20, from.y + 15);
@@ -144,12 +159,12 @@ test("typed text is kept and the click still lands when it is on something else"
   await expect.poll(async () => (await card(page)).color).toBe("bg-blue-600");
 
   for (const name of ["One", "Two", "Three", "Four", "Five"]) {
-    await dialog.getByRole("button", { name: "Add task" }).click();
+    await dialog.getByRole("button", { name: "Add subtask" }).click();
     await page.keyboard.type(name);
     await dialog.getByRole("button", { name: "Green" }).click();
     await dialog.getByRole("button", { name: "Red", exact: true }).click();
   }
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add subtask" }).click();
   await page.keyboard.type("Six");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect.poll(() => taskNames(page)).toEqual([...["Draft", "Review", "Ship"], "One", "Two", "Three", "Four", "Five", "Six"]);
@@ -213,8 +228,8 @@ test.describe("a card with very long content", () => {
   test("scrolls on the left while the sidebar stays in place", async ({ page }) => {
     const dialog = page.getByRole("dialog");
     const before = (await dialog.boundingBox())!;
-    await dialog.getByRole("button", { name: "Add task" }).scrollIntoViewIfNeeded();
-    await expect(dialog.getByRole("button", { name: "Add task" })).toBeInViewport();
+    await dialog.getByRole("button", { name: "Add subtask" }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole("button", { name: "Add subtask" })).toBeInViewport();
     for (const name of ["Close", "Duplicate"]) {
       await expect(dialog.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
