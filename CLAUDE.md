@@ -29,11 +29,18 @@ pnpm embed-licenses   # regenerate pages/licenses/{index,rust}.vue; needs cargo-
 
 `pnpm dev` alone serves the UI in a browser, where Tauri plugin calls (storage, dialogs, logging) fail. Use `pnpm tauri dev` to exercise real behaviour.
 
-**Tests do not currently run.** `vitest.config.ts` and two specs (`utils/colorUtils.spec.ts`, `pages/index.spec.ts`) exist, but there is no `test` script, `vitest`, `@nuxt/test-utils`, `@vue/test-utils` and `jsdom` are not in `package.json`, and `test/setup.ts` imports `@/locales/en.json`, which now lives in `i18n/locales/`. Once those are fixed, a single spec runs with `pnpm exec vitest run utils/colorUtils.spec.ts`. Until then, verify manually, especially board CRUD.
+Unit tests use Vitest (jsdom); end-to-end tests use Playwright against `nuxt dev` with a stubbed Tauri backend (`test/e2e/fixtures.ts`). In a fresh checkout or worktree, run `pnpm exec nuxt prepare` once before Vitest.
+
+```bash
+pnpm test                               # every unit spec, including agent-helper/
+pnpm exec vitest run utils/agentSetup.spec.ts   # one spec
+pnpm test:e2e                           # chromium and webkit, ~6 min
+E2E_PORT=3955 pnpm test:e2e             # own port: an existing server on the default 3477 is reused, even another checkout's
+```
 
 ## Architecture
 
-The Rust side (`src-tauri/src/lib.rs`) only registers plugins and has no custom commands; all app logic is in the frontend, calling `@tauri-apps/plugin-*` directly. New plugin APIs or external URLs must be permitted in `src-tauri/capabilities/main.json`.
+The Rust side (`src-tauri/src/lib.rs`) registers plugins and the agent relay, and has no custom commands; all app logic is in the frontend, calling `@tauri-apps/plugin-*` directly. New plugin APIs or external URLs must be permitted in `src-tauri/capabilities/main.json`.
 
 ### State and persistence
 
@@ -43,7 +50,7 @@ All data lives in one Tauri `LazyStore` file, `.kanri.dat`, exposed by `stores/t
 - **Settings, theme, layout**: no autosave. Each setter updates state and calls `store.set` itself.
 - **Board UI** goes through `composables/useBoard.ts`, a wrapper that binds the boards store to one board ID. `pages/kanban/[id].vue` owns that instance; `Column`, `Card` and `EditCard` emit events up to it instead of touching the store (`MoveTo.vue` is an exception, since it works across boards).
 
-Writing `boards` straight to the Tauri store leaves Pinia stale, and the next autosave overwrites the write. `pages/import.vue` does this, so an import path must end in `router.go(0)` to reload (`importFromKanriBoard` currently does not). The `custom/no-store-outside-stores` lint rule warns about this pattern.
+Writing `boards` straight to the Tauri store leaves Pinia stale, and the next autosave overwrites the write. `pages/import.vue` does this, so an import path must end in `router.go(0)` to reload. The `custom/no-store-outside-stores` lint rule warns about this pattern.
 
 ### Changes that span several files
 
@@ -57,6 +64,16 @@ Writing `boards` straight to the Tauri store leaves Pinia stale, and the next au
 - Theme colours are CSS variables set in `layouts/default.vue` from the theme store, used through custom classes defined there (`bg-elevation-1`, `text-dim-2`, `bg-accent`). Use these rather than fixed Tailwind colours so custom themes work.
 - `utils/emitter.ts` is a typed mitt bus for signals between distant components: passing data to modals as they open, toggling drag, keyboard shortcuts. Add new events to its `Events` type and unsubscribe on unmount.
 - Confirmation modals pair `useConfirmDialog` with an `openModalWithCustomDescription` event that carries the text.
+
+### Agent access
+
+AI coding agents reach a running Kanri over MCP, in three parts:
+
+- **Helper** (`agent-helper/`): the stdio MCP server agents start. It lists tools and forwards each call to Kanri's socket. Build it with `pnpm build:agent-helper`.
+- **Relay** (`src-tauri/src/agent_relay.rs`, Unix only): owns `agent.sock` (`agent-dev.sock` in debug builds) in the app data folder while agent access is on, and passes requests to the webview as Tauri events.
+- **Handler** (`agent/`): runs each request in the webview. One file per tool in `agent/tools/`.
+
+`agent/catalogue.ts` is the single list of tools, descriptions and input schemas, shared by the helper and the handler. It is bundled into the helper, so it must not import UI code. Agent writes go through boards-store actions (`changeCard` in `agent/writes.ts` for existing cards) and await `boards.whenSaved()` before replying.
 
 <!--
 SPDX-FileCopyrightText: Copyright (c) 2022-2026 trobonox <hello@trobo.dev>

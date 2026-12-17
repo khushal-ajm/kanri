@@ -22,11 +22,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // Finding the board, column or card an agent named. Each lookup throws an
 // AgentError that names what was not found and which tool lists the real ones.
 
-import type { useBoardsStore } from "@/stores/boards";
 import type { Board, Card, Column, Tag, Task } from "@/types/kanban-types";
-import { AgentError } from "./tools/tool";
-
-type Boards = ReturnType<typeof useBoardsStore>;
+import { AgentError, type Boards } from "./tools/tool";
 
 export const unknownBoard = (boardId: string) =>
   new AgentError(`No board with ID "${boardId}". Call kanri_list_boards to see board IDs.`);

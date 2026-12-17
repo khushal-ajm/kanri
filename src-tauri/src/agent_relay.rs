@@ -301,7 +301,8 @@ async fn relay<R: Runtime>(app: &AppHandle<R>, line: &str) -> Value {
         Ok(Ok(result)) => json!({ "id": request.id, "result": result }),
         _ => {
             relay.pending.lock().unwrap().remove(&id);
-            json!({ "id": request.id, "error": "Kanri didn't answer in time. It may be reloading; retry shortly." })
+            // Same text as `messages.timedOut` in agent/protocol.ts
+            json!({ "id": request.id, "error": "Kanri didn't answer in time. The change may still have been applied: call kanri_get_card to check before retrying." })
         }
     }
 }

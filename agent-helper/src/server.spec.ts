@@ -39,7 +39,7 @@ const tempDir = () => {
 
 const fakes: NetServer[] = [];
 
-/** Stands in for Kanri's socket relay. Answers each request line with `reply(request)`. */
+/** Stands in for Kanri's socket relay. Answers each request line with `reply(request)`, unless that is undefined. */
 const fakeKanri = async (path: string, reply: (request: Record<string, unknown>) => unknown = (request) => ({
   id: request.id,
   result: { content: [{ type: "text", text: "{}" }], structuredContent: {} },
@@ -63,7 +63,8 @@ const fakeKanri = async (path: string, reply: (request: Record<string, unknown>)
         buffer = buffer.slice(newline + 1);
         requests.push(request);
         requestConnections.push(connection);
-        socket.write(JSON.stringify(reply(request)) + "\n");
+        const answer = reply(request);
+        if (answer !== undefined) socket.write(JSON.stringify(answer) + "\n");
       }
     });
   });
@@ -80,8 +81,8 @@ const fakeKanri = async (path: string, reply: (request: Record<string, unknown>)
 
 /** An agent connected to the helper, as Claude Code is over stdio. */
 const clients: Client[] = [];
-const agent = async (env: Record<string, string | undefined>) => {
-  const server = createHelperServer({ env, platform: "darwin", reconnectMs: 20 });
+const agent = async (env: Record<string, string | undefined>, replyTimeoutMs?: number) => {
+  const server = createHelperServer({ env, platform: "darwin", reconnectMs: 20, replyTimeoutMs });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: "test-agent", version: "1.0.0" });
@@ -175,6 +176,16 @@ describe("helper program", () => {
       isError: true,
       content: [{ type: "text", text: "Kanri didn't answer in time. Retry shortly." }],
     });
+  });
+
+  it("warns that a change may have been applied when Kanri doesn't answer in time", async () => {
+    const socket = join(tempDir(), "agent.sock");
+    await fakeKanri(socket, () => undefined);
+    const client = await agent({ KANRI_SOCKET: socket }, 50);
+
+    const result = await client.callTool({ name: "kanri_update_card", arguments: { cardNumber: 1, version: "v", name: "x" } });
+    expect(result.isError).toBe(true);
+    expect((result.content as { text: string }[])[0]!.text).toMatch(/may still have been applied.*kanri_get_card/);
   });
 
   it("uses the installed app's socket unless KANRI_SOCKET says otherwise", async () => {

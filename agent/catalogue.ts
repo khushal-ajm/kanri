@@ -28,6 +28,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // No tool deletes anything, so none is marked destructive.
 
 import { z } from "zod/v4";
+// A relative import: the helper program bundles this file without the app's @/ alias
+import { CARD_PRIORITY_VALUES, CARD_TYPE_VALUES, DIVIDER_NAME } from "../utils/cardValues";
 
 export interface ToolAnnotations {
   readOnlyHint: boolean;
@@ -44,14 +46,14 @@ const additiveWrite: ToolAnnotations = { readOnlyHint: false, destructiveHint: f
 const readOnly: ToolAnnotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 export const cardNumber = z.number().int().positive();
-export const cardTypes = ["story", "task", "bug"] as const;
-export const cardPriorities = ["urgent", "high", "medium", "low"] as const;
+export const cardTypes = CARD_TYPE_VALUES;
+export const cardPriorities = CARD_PRIORITY_VALUES;
 /** A date (2026-12-20, the whole day in the user's time zone) or a date and time (2026-12-20T09:00:00Z). */
 export const isoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })], {
   error: "Expected an ISO 8601 date such as 2026-12-20 or a date and time such as 2026-12-20T09:00:00Z",
 });
 /** The name a divider has; no card may be given it. */
-export const dividerName = "---";
+export const dividerName = DIVIDER_NAME;
 /** Most characters in a card, subtask, board or column name. */
 export const maxNameLength = 500;
 /** Most characters in a description, as Markdown. */
@@ -62,26 +64,17 @@ const trimmedName = (what: string) =>
   z
     .string()
     .trim()
-    .min(1, `${what} must not be empty`)
+    .min(1, `${what} must not be empty: it takes 1 to ${maxNameLength} characters`)
     .max(maxNameLength, `${what} must be at most ${maxNameLength} characters`);
 
-export const descriptionMarkdown = z
-  .string()
-  .max(maxDescriptionLength, `Descriptions must be at most ${maxDescriptionLength.toLocaleString("en-US")} characters of Markdown`);
+/** The error for a description over the limit, measured in Markdown characters. */
+export const descriptionTooLong = `Descriptions must be at most ${maxDescriptionLength.toLocaleString("en-US")} characters of Markdown`;
+export const descriptionMarkdown = z.string().max(maxDescriptionLength, descriptionTooLong);
 /** The version from the agent's latest read of the card; a change to a card that changed since is refused. */
 export const version = z.string().describe("The card's version, from your latest kanri_get_card of it.");
-export const subtaskName = z
-  .string()
-  .trim()
-  .min(1, { error: "A subtask name can't be empty" })
-  .max(maxNameLength, { error: `A subtask name can be at most ${maxNameLength} characters` });
+export const subtaskName = trimmedName("Subtask name");
 /** A card name: trimmed, 1 to 500 characters, and not the divider name. */
-export const cardName = z
-  .string()
-  .trim()
-  .min(1, "Card names must be 1 to 500 characters long, not empty")
-  .max(maxNameLength, "Card names must be 1 to 500 characters long")
-  .refine((name) => name !== dividerName, `A card can't be named ${dividerName} : that name makes it a divider`);
+export const cardName = trimmedName("Card name").refine((name) => name !== dividerName, `A card can't be named ${dividerName} : that name makes it a divider`);
 /** A card colour as #rrggbb. */
 export const cardColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a colour as #rrggbb, such as #ff8800");
 
@@ -140,7 +133,8 @@ export const catalogue = {
     title: "Create board",
     description:
       "Creates a new, empty board and returns its ID and columns (ID, title). " +
-      "Without columns it gets Backlog, Todo, Work in progress and Done. It never adds example cards.",
+      "Without columns it gets Backlog, Todo, Work in progress and Done. It never adds example cards. " +
+      "If a call times out, the board may still have been created: check kanri_list_boards before calling again.",
     input: z.strictObject({
       title: trimmedName("Board title"),
       columns: z
@@ -156,7 +150,8 @@ export const catalogue = {
     description:
       "Adds a new card at the end of a column and returns its card number (the N in #N), the card as kanri_get_card shows it, and its version. " +
       `Names are trimmed and must be 1 to ${maxNameLength} characters; "${dividerName}" is reserved for dividers. ` +
-      "Tags and subtasks are added afterwards with their own tools.",
+      "Tags and subtasks are added afterwards with their own tools. " +
+      "If a call times out, the card may still have been created: check kanri_get_board before calling again.",
     input: z.strictObject({
       boardId: z.string().describe("The board's ID, from kanri_list_boards."),
       columnId: z.string().describe("The column's ID on that board, from kanri_list_boards or kanri_get_board."),
@@ -175,7 +170,8 @@ export const catalogue = {
       "Changes a card's description, written in Markdown: paragraphs, headings, bold, italic, strikethrough, inline code, " +
       "code blocks, bullet and numbered lists, blockquotes, horizontal rules and line breaks. Links and images become text, " +
       "with their address in brackets, and tables stay as plain text. Mode replace rewrites the whole description; " +
-      "mode append adds the Markdown as new paragraphs at the end, leaving what is there alone, so use it for notes. " +
+      "mode append adds the Markdown as new paragraphs at the end, leaving what is there alone, so use it for notes; " +
+      `the whole description must stay within ${maxDescriptionLength.toLocaleString("en-US")} characters. ` +
       "Needs the card's version from your latest kanri_get_card, and returns the new version and the previous description.",
     input: z.strictObject({
       cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),

@@ -19,10 +19,10 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import type { Board, Card, Column } from "@/types/kanban-types";
+import type { Board, Card, Column, Tag } from "@/types/kanban-types";
 import { isDivider } from "@/utils/cardFields";
 import { maxSearchPage } from "../catalogue";
-import { cardSummary, searchableText } from "../cards";
+import { cardSummary, isBoardTag, searchableText } from "../cards";
 import { findBoard, findColumn, findColumnAnywhere } from "../lookup";
 import { AgentError, type ToolImplementation } from "./tool";
 
@@ -59,12 +59,16 @@ export const searchCards = ((input, { boards }) => {
   }
 
   // A tag filter means the tags, on the boards searched, with that ID or name
-  let tagIds: Set<string> | undefined;
+  let wantedTags: Map<Board, Tag[]> | undefined;
   if (input.tag) {
     const wanted = input.tag.toLowerCase();
-    const tags = scope.flatMap(({ board }) => board.globalTags ?? []);
-    tagIds = new Set(tags.filter((tag) => tag.id === input.tag || tag.text.toLowerCase() === wanted).map((tag) => tag.id!));
-    if (tagIds.size === 0) {
+    wantedTags = new Map(
+      scope.map(({ board }) => [
+        board,
+        (board.globalTags ?? []).filter((tag) => tag.id === input.tag || tag.text.toLowerCase() === wanted),
+      ]),
+    );
+    if (![...wantedTags.values()].some((tags) => tags.length > 0)) {
       throw new AgentError(`No tag with ID or name "${input.tag}" on the boards searched. Call kanri_get_board to see a board's tags.`);
     }
   }
@@ -72,11 +76,14 @@ export const searchCards = ((input, { boards }) => {
   const text = input.text?.toLowerCase();
   const dueFrom = input.dueFrom ? bound(input.dueFrom, false) : undefined;
   const dueTo = input.dueTo ? bound(input.dueTo, true) : undefined;
-  const matches = (card: Card) => {
+  const matches = (card: Card, board: Board) => {
     if (isDivider(card)) return false;
     if (input.cardType && card.type !== input.cardType) return false;
     if (input.priority && card.priority !== input.priority) return false;
-    if (tagIds && !card.tags?.some((tag) => tag.id && tagIds.has(tag.id))) return false;
+    if (wantedTags) {
+      const tags = wantedTags.get(board) ?? [];
+      if (!card.tags?.some((cardTag) => tags.some((tag) => isBoardTag(cardTag, tag)))) return false;
+    }
     if (dueFrom !== undefined || dueTo !== undefined) {
       const due = card.dueDate ? new Date(card.dueDate).getTime() : Number.NaN;
       if (Number.isNaN(due)) return false;
@@ -89,7 +96,7 @@ export const searchCards = ((input, { boards }) => {
 
   const found = scope.flatMap(({ board, columns }) =>
     columns.flatMap((column) =>
-      column.cards.filter(matches).map((card) => ({
+      column.cards.filter((card) => matches(card, board)).map((card) => ({
         ...cardSummary(card, board),
         board: { id: board.id, title: board.title },
         column: { id: column.id, title: column.title },

@@ -37,6 +37,13 @@ export const isoDate = (value: Date | string | null | undefined): string | null 
 /** A board's tag, as agents see it. */
 export const serializeTag = (tag: Tag) => ({ id: tag.id ?? null, name: tag.text, color: tag.color ?? null });
 
+/**
+ * Whether a card's tag is the board's tag. Tags saved without an ID match by
+ * name, as the card editor does.
+ */
+export const isBoardTag = (cardTag: Tag, boardTag: Tag) =>
+  cardTag.id ? cardTag.id === boardTag.id : cardTag.text === boardTag.text;
+
 /** The board's tags, as agents see them. */
 export const boardTags = (board: Board) => (board.globalTags ?? []).map(serializeTag);
 

@@ -20,9 +20,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { countCards } from "@/utils/boardList";
+import { isDivider } from "@/utils/cardFields";
 import type { ToolImplementation } from "./tool";
-
-const isDivider = (card: { name: string }) => card.name === "---";
 
 export const listBoards = ((_input, { boards }) => ({
   boards: boards.boards.map((board) => ({

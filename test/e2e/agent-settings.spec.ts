@@ -21,10 +21,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { deliverEvent, emittedEvents, expect, sampleData, test } from "./fixtures";
+import { appDataDir, deliverEvent, emittedEvents, expect, sampleData, test } from "./fixtures";
 
 /** The helper program in the source folder this Kanri was built from. */
 const helperPath = fileURLToPath(new URL("../../agent-helper/dist/kanri-agent.js", import.meta.url));
+/** The socket of a development build, which these tests run against, separate from the installed app's. */
+const devSocket = `${appDataDir}/agent-dev.sock`;
 
 /** Records clipboard writes, since test browsers don't all allow reading the clipboard. */
 const recordClipboard = (page: Page) =>
@@ -68,11 +70,11 @@ test.describe("with agent access on", () => {
   });
 });
 
-test("the Claude Code command and Cursor configuration name the helper's path and can be copied", async ({ page }) => {
+test("the Claude Code command and Cursor configuration name the helper's path and the development socket, and can be copied", async ({ page }) => {
   await recordClipboard(page);
   await page.goto("/settings");
 
-  const command = `claude mcp add --scope user kanri -- node ${helperPath}`;
+  const command = `claude mcp add --scope user kanri --env 'KANRI_SOCKET=${devSocket}' -- node ${helperPath}`;
   await expect(page.getByRole("region", { name: "Agents" })).toContainText(command);
   await page.getByRole("button", { name: "Copy the Claude Code command" }).click();
   expect(await copiedText(page)).toBe(command);
@@ -80,7 +82,7 @@ test("the Claude Code command and Cursor configuration name the helper's path an
 
   await page.getByRole("button", { name: "Copy the Cursor configuration" }).click();
   expect(JSON.parse((await copiedText(page))!)).toEqual({
-    mcpServers: { kanri: { command: "node", args: [helperPath] } },
+    mcpServers: { kanri: { command: "node", args: [helperPath], env: { KANRI_SOCKET: devSocket } } },
   });
 });
 

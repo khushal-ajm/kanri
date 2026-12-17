@@ -26,10 +26,26 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 const shellQuote = (word: string): string =>
   /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
 
-/** The terminal command that registers the helper in Claude Code for all projects. */
-export const claudeCodeCommand = (helperPath: string): string =>
-  `claude mcp add --scope user kanri -- node ${shellQuote(helperPath)}`;
+/**
+ * The terminal command that registers the helper in Claude Code for all
+ * projects. A development build passes its own socket, so the helper reaches
+ * it instead of the installed app.
+ */
+export const claudeCodeCommand = (helperPath: string, socketPath?: string): string =>
+  [
+    "claude mcp add --scope user kanri",
+    ...(socketPath ? [`--env ${shellQuote(`KANRI_SOCKET=${socketPath}`)}`] : []),
+    `-- node ${shellQuote(helperPath)}`,
+  ].join(" ");
 
 /** The `~/.cursor/mcp.json` content that registers the helper in Cursor for all projects. */
-export const cursorConfig = (helperPath: string): string =>
-  JSON.stringify({ mcpServers: { kanri: { command: "node", args: [helperPath] } } }, null, 2);
+export const cursorConfig = (helperPath: string, socketPath?: string): string =>
+  JSON.stringify(
+    {
+      mcpServers: {
+        kanri: { command: "node", args: [helperPath], ...(socketPath ? { env: { KANRI_SOCKET: socketPath } } : {}) },
+      },
+    },
+    null,
+    2,
+  );

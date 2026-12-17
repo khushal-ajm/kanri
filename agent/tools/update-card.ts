@@ -43,5 +43,5 @@ export const updateCard = (({ cardNumber, version, ...patch }, { boards }) =>
       if (patch.isDueDateCompleted !== undefined) c.isDueDateCompleted = patch.isDueDateCompleted;
       if (patch.color !== undefined) c.color = patch.color ?? "";
     });
-    return previous;
+    return { previous };
   })) satisfies ToolImplementation<"kanri_update_card">;

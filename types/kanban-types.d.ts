@@ -54,9 +54,9 @@ export declare interface Tag {
   color?: string | null;
 }
 
-export declare type CardType = "story" | "task" | "bug";
+export declare type CardType = (typeof import("../utils/cardValues").CARD_TYPE_VALUES)[number];
 
-export declare type CardPriority = "urgent" | "high" | "medium" | "low";
+export declare type CardPriority = (typeof import("../utils/cardValues").CARD_PRIORITY_VALUES)[number];
 
 export declare interface Card {
   color?: string;

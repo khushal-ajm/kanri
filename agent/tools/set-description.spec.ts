@@ -144,6 +144,22 @@ describe("kanri_set_description", () => {
     await call.ok("kanri_set_description", { cardNumber: 7, version, mode: "replace", markdown: "a".repeat(50_000) });
   });
 
+  it("refuses an append that would take the description over 50,000 characters, and writes nothing", async () => {
+    const { call, version } = await kanriWith(`<p>${"a".repeat(40_000)}</p>`);
+
+    const error = await call.error("kanri_set_description", {
+      cardNumber: 7,
+      version,
+      mode: "append",
+      markdown: "b".repeat(10_000),
+    });
+
+    expect(error).toContain("50,000");
+    expect(savedDescription()).toBe(`<p>${"a".repeat(40_000)}</p>`);
+    // Two paragraphs are 40,000 + 2 newlines + 9,998: exactly at the limit
+    await call.ok("kanri_set_description", { cardNumber: 7, version, mode: "append", markdown: "b".repeat(9_998) });
+  });
+
   it("refuses an unknown mode or card", async () => {
     const { call, version } = await kanriWith("");
 

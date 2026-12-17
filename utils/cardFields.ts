@@ -21,6 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import type { Component } from "vue";
 import type { Card, CardPriority, CardType } from "@/types/kanban-types";
+import { CARD_PRIORITY_VALUES, CARD_TYPE_VALUES } from "./cardValues";
 import {
   PhBookmarkSimple,
   PhBug,
@@ -31,8 +32,7 @@ import {
   PhEquals,
 } from "@phosphor-icons/vue";
 
-/** A divider is a card named `---`: it holds no work, so it has no card number. */
-export const isDivider = (card: Pick<Card, "name">) => card.name === "---";
+export { isDivider } from "./cardValues";
 
 /**
  * Removes the card numbers from boards being imported. They are numbered again
@@ -53,15 +53,21 @@ export interface CardFieldOption<T> {
   color: string;
 }
 
-export const CARD_TYPES: CardFieldOption<CardType>[] = [
-  { value: "story", icon: PhBookmarkSimple, color: "#16a34a" },
-  { value: "task", icon: PhCheckSquare, color: "#2563eb" },
-  { value: "bug", icon: PhBug, color: "#dc2626" },
-];
+type Look = Omit<CardFieldOption<never>, "value">;
 
-export const CARD_PRIORITIES: CardFieldOption<CardPriority>[] = [
-  { value: "urgent", icon: PhCaretDoubleUp, color: "#dc2626" },
-  { value: "high", icon: PhCaretUp, color: "#ea580c" },
-  { value: "medium", icon: PhEquals, color: "#ca8a04" },
-  { value: "low", icon: PhCaretDown, color: "#2563eb" },
-];
+const typeLooks: Record<CardType, Look> = {
+  story: { icon: PhBookmarkSimple, color: "#16a34a" },
+  task: { icon: PhCheckSquare, color: "#2563eb" },
+  bug: { icon: PhBug, color: "#dc2626" },
+};
+
+const priorityLooks: Record<CardPriority, Look> = {
+  urgent: { icon: PhCaretDoubleUp, color: "#dc2626" },
+  high: { icon: PhCaretUp, color: "#ea580c" },
+  medium: { icon: PhEquals, color: "#ca8a04" },
+  low: { icon: PhCaretDown, color: "#2563eb" },
+};
+
+export const CARD_TYPES: CardFieldOption<CardType>[] = CARD_TYPE_VALUES.map((value) => ({ value, ...typeLooks[value] }));
+
+export const CARD_PRIORITIES: CardFieldOption<CardPriority>[] = CARD_PRIORITY_VALUES.map((value) => ({ value, ...priorityLooks[value] }));

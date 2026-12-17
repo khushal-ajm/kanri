@@ -25,7 +25,7 @@ import { createConnection } from "node:net";
 import { messages, toolError, type SocketReply, type ToolResult } from "../../agent/protocol";
 
 /** Longer than the relay's own timeout, so the relay normally answers first. */
-const replyTimeoutMs = 20_000;
+const defaultReplyTimeoutMs = 20_000;
 
 /** Socket errors that mean nothing is listening: Kanri is closed, or agent access is off. */
 const notListening = new Set(["ENOENT", "ECONNREFUSED", "ENOTSOCK"]);
@@ -34,7 +34,12 @@ const notListening = new Set(["ENOENT", "ECONNREFUSED", "ENOTSOCK"]);
  * Sends one tool call to Kanri over a fresh connection, as one line of JSON,
  * and waits for the reply line. Never throws: every failure becomes a tool error.
  */
-export const callKanri = (socketPath: string, tool: string, args: unknown): Promise<ToolResult> =>
+export const callKanri = (
+  socketPath: string,
+  tool: string,
+  args: unknown,
+  replyTimeoutMs = defaultReplyTimeoutMs,
+): Promise<ToolResult> =>
   new Promise((resolve) => {
     const id = randomUUID();
     const socket = createConnection(socketPath);
@@ -48,7 +53,7 @@ export const callKanri = (socketPath: string, tool: string, args: unknown): Prom
       resolve(result);
     };
 
-    socket.setTimeout(replyTimeoutMs, () => finish(toolError("Kanri didn't answer in time. Retry shortly.")));
+    socket.setTimeout(replyTimeoutMs, () => finish(toolError(messages.timedOut)));
     socket.on("connect", () => socket.write(JSON.stringify({ id, tool, arguments: args }) + "\n"));
     socket.on("data", (chunk) => {
       buffer += chunk.toString("utf8");

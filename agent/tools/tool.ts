@@ -22,8 +22,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import type { useBoardsStore } from "@/stores/boards";
 import type { ToolInput, ToolName } from "../catalogue";
 
+/** The boards store, as agent code reaches it. */
+export type Boards = ReturnType<typeof useBoardsStore>;
+
 export interface ToolContext {
-  boards: ReturnType<typeof useBoardsStore>;
+  boards: Boards;
 }
 
 /**

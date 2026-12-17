@@ -153,6 +153,15 @@ describe("kanri_update_card", () => {
     expect([due.getFullYear(), due.getMonth() + 1, due.getDate(), due.getHours()]).toEqual([2027, 1, 5, 0]);
   });
 
+  it("stores a due date as the same type create_card and the card editor do", async () => {
+    const { call, read, boards } = await setup();
+    await call.ok("kanri_update_card", { cardNumber: 7, version: await read(), dueDate: "2027-01-05T09:00:00Z" });
+    const { card: created } = await call.ok("kanri_create_card", { boardId: "app", columnId: "todo", name: "New", dueDate: "2027-01-05" });
+
+    expect(boards.cardByNumber(7)!.card.dueDate).toBeInstanceOf(Date);
+    expect(boards.cardByNumber(created.number!)!.card.dueDate).toBeInstanceOf(Date);
+  });
+
   it("writes nothing when the card changed since the agent read it", async () => {
     const { call, read, savedCard, boards } = await setup();
     const version = await read();

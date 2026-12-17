@@ -225,6 +225,19 @@ const exportSingleBoard = async (boardId: string) => {
   });
 };
 
+/**
+ * Saves a card counter at least as high as any number handed out so far: in
+ * this session (which may not be saved yet), on disk, or in an imported file.
+ * Imported cards lose their numbers and are numbered after it on reload.
+ */
+const keepCardCounterAhead = async (imported = 0) => {
+  await store.set("lastCardNumber", Math.max(
+    boardsStore.lastCardNumber,
+    (await store.get<number>("lastCardNumber")) ?? 0,
+    imported,
+  ));
+};
+
 const importFromKanriFull = async () => {
   const selected = await open({
     filters: [
@@ -281,11 +294,7 @@ const importFromKanriFull = async () => {
 
   // Imported cards get fresh numbers on reload, after any number handed out here or in the export
   forgetCardNumbers(zodParsed.boards);
-  store.set("lastCardNumber", Math.max(
-    boardsStore.lastCardNumber,
-    (await store.get<number>("lastCardNumber")) ?? 0,
-    zodParsed.lastCardNumber ?? 0,
-  ));
+  await keepCardCounterAhead(zodParsed.lastCardNumber);
   store.set("boards", zodParsed.boards);
   store.set("pins", zodParsed.pins);
   store.set("colors", zodParsed.colors);
@@ -313,9 +322,7 @@ const importFromKanriFull = async () => {
   if (typeof zodParsed.sidebarCollapsed === "boolean") {
     store.set("sidebarCollapsed", zodParsed.sidebarCollapsed);
   }
-  if (typeof zodParsed.agentAccessEnabled === "boolean") {
-    store.set("agentAccessEnabled", zodParsed.agentAccessEnabled);
-  }
+  // agentAccessEnabled is exported but never imported: a file must not be able to let agents in
 
   globalSettingsStore.loadSettings();
   theme.loadThemeSettings();
@@ -479,6 +486,8 @@ const importFromKanriBoard = async () => {
 
   if (convertedBoards.length === 0) return;
 
+  // The imported cards are numbered on reload: after every number handed out, even one not saved yet
+  await keepCardCounterAhead();
   await store.set("boards", convertedBoards);
 
   await message(t("pages.import.importSuccessPartial"), { kind: "info" });

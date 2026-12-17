@@ -43,4 +43,22 @@ describe("agent setup", () => {
       mcpServers: { kanri: { command: "node", args: ["/Users/me/My Code/kanri-agent.js"] } },
     });
   });
+
+  describe("for a development build", () => {
+    const socket = "/Users/me/Library/Application Support/tech.trobonox.kanri/agent-dev.sock";
+
+    it("points Claude Code at the development socket", () => {
+      expect(claudeCodeCommand("/Users/me/kanri/kanri-agent.js", socket)).toBe(
+        "claude mcp add --scope user kanri " +
+          "--env 'KANRI_SOCKET=/Users/me/Library/Application Support/tech.trobonox.kanri/agent-dev.sock' " +
+          "-- node /Users/me/kanri/kanri-agent.js",
+      );
+    });
+
+    it("points Cursor at the development socket", () => {
+      expect(JSON.parse(cursorConfig("/Users/me/kanri/kanri-agent.js", socket))).toEqual({
+        mcpServers: { kanri: { command: "node", args: ["/Users/me/kanri/kanri-agent.js"], env: { KANRI_SOCKET: socket } } },
+      });
+    });
+  });
 });

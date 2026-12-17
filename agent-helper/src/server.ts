@@ -34,12 +34,15 @@ export interface HelperOptions {
   platform?: NodeJS.Platform;
   /** How often to retry the connection that shows the agent as connected in Kanri. */
   reconnectMs?: number;
+  /** How long to wait for Kanri to answer a tool call. */
+  replyTimeoutMs?: number;
 }
 
 export const createHelperServer = ({
   env = process.env,
   platform = process.platform,
   reconnectMs = 2000,
+  replyTimeoutMs,
 }: HelperOptions = {}) => {
   const socketPath = resolveSocketPath(env, platform);
   const server = new Server({ name: "kanri", version: "0.1.0" }, { capabilities: { tools: {} } });
@@ -48,7 +51,7 @@ export const createHelperServer = ({
   server.setRequestHandler("tools/call", async (request) => {
     const { name, arguments: args = {} } = request.params;
     if (!isToolName(name)) throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${name}`);
-    return callKanri(socketPath, name, args);
+    return callKanri(socketPath, name, args, replyTimeoutMs);
   });
 
   // Shown as connected in Kanri's Settings from when the agent connects until it goes away
