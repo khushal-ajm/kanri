@@ -17,7 +17,8 @@
     "lint": "eslint . --fix",
     "embed-licenses": "node ./scripts/embed-license-reports.js",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:agent-helper": "pnpm --filter kanri-agent-helper build"
   },
   "devDependencies": {
     "@nuxt/eslint": "1.16.0",
