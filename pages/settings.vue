@@ -114,6 +114,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         :value="settings.agentAccessEnabled"
         @change="settings.setAgentAccessEnabled"
       />
+      <AgentAccessSetup />
     </SettingGroup>
 
     <SettingGroup :title="$t('pages.settings.groupData')">

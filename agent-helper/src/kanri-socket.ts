@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { messages, toolError, type SocketReply, type ToolResult } from "../../agent/protocol";
 
@@ -56,10 +57,33 @@ export const callKanri = (socketPath: string, tool: string, args: unknown): Prom
       finish(toResult(buffer.slice(0, newline)));
     });
     socket.on("error", (error: NodeJS.ErrnoException) => {
-      finish(toolError(notListening.has(error.code ?? "") ? messages.notRunning : `Couldn't reach Kanri: ${error.message}`));
+      if (!notListening.has(error.code ?? "")) return finish(toolError(`Couldn't reach Kanri: ${error.message}`));
+      finish(toolError(accessSwitchedOff(socketPath) ? messages.accessOff : messages.notRunning));
     });
     socket.on("close", () => finish(toolError("Kanri closed the connection before answering. Retry shortly.")));
   });
+
+/**
+ * Whether a running Kanri has agent access switched off. While it is off, the
+ * relay leaves `<socket>.off` holding Kanri's process ID; the ID tells a live
+ * marker from one a crashed Kanri left behind.
+ */
+const accessSwitchedOff = (socketPath: string): boolean => {
+  let pid: number;
+  try {
+    pid = Number.parseInt(readFileSync(`${socketPath}.off`, "utf8"), 10);
+  } catch {
+    return false;
+  }
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    // Gone, or (EPERM) another user's process that reused the ID: not this user's Kanri
+    return false;
+  }
+};
 
 const toResult = (line: string): ToolResult => {
   let reply: SocketReply;
