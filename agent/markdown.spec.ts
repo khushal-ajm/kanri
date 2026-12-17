@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { describe, expect, it } from "vitest";
-import { htmlToMarkdown } from "./markdown";
+import { htmlToMarkdown, markdownToHtml } from "./markdown";
 
 // HTML as the description editor (TipTap StarterKit + TextAlign) writes it
 describe("htmlToMarkdown", () => {
@@ -94,5 +94,70 @@ describe("htmlToMarkdown", () => {
 
   it("converts links", () => {
     expect(htmlToMarkdown('<p><a href="https://example.com">site</a></p>')).toBe("[site](https://example.com)");
+  });
+});
+
+// Markdown from agents, converted to the HTML the description editor stores
+describe("markdownToHtml", () => {
+  it("returns an empty description for empty Markdown", () => {
+    expect(markdownToHtml("")).toBe("");
+    expect(markdownToHtml("  \n\n ")).toBe("");
+  });
+
+  it("converts paragraphs, headings and inline formatting", () => {
+    expect(markdownToHtml("# Title\n\nSome **bold**, *italic*, ~~gone~~ and `code`.")).toBe(
+      "<h1>Title</h1><p>Some <strong>bold</strong>, <em>italic</em>, <s>gone</s> and <code>code</code>.</p>",
+    );
+  });
+
+  it("converts lists, nested lists and numbered lists that start later", () => {
+    expect(markdownToHtml("- One\n- Two\n  1. Nested")).toBe(
+      "<ul><li><p>One</p></li><li><p>Two</p><ol><li><p>Nested</p></li></ol></li></ul>",
+    );
+    expect(markdownToHtml("3. Third")).toBe('<ol start="3"><li><p>Third</p></li></ol>');
+  });
+
+  it("converts code blocks with their language, blockquotes, rules and line breaks", () => {
+    expect(markdownToHtml("```ts\nconst a = 1 * 2;\n```")).toBe(
+      '<pre><code class="language-ts">const a = 1 * 2;</code></pre>',
+    );
+    expect(markdownToHtml("> Quoted\n\n---\n\nLine one\\\nLine two")).toBe(
+      "<blockquote><p>Quoted</p></blockquote><hr><p>Line one<br>Line two</p>",
+    );
+  });
+
+  it("keeps HTML in the Markdown as text", () => {
+    expect(markdownToHtml("<script>alert(1)</script> & <b>x</b>")).toBe(
+      "<p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;x&lt;/b&gt;</p>",
+    );
+  });
+
+  it("keeps a link's address as text, since the editor has no links", () => {
+    expect(markdownToHtml("See [the docs](https://example.com/a) or <https://example.com>")).toBe(
+      "<p>See the docs (https://example.com/a) or https://example.com</p>",
+    );
+  });
+
+  it("writes tables and images, which the editor lacks, as text", () => {
+    expect(markdownToHtml("| a |\n| - |\n| b |")).toBe("<p>| a |<br>| - |<br>| b |</p>");
+    expect(markdownToHtml("![logo](https://example.com/logo.png)")).toBe("<p>logo (https://example.com/logo.png)</p>");
+  });
+
+  // Descriptions the editor can write survive a trip to Markdown and back
+  it.each([
+    "<p>One</p><p>Two</p>",
+    "<h1>Title</h1><h3>Small</h3>",
+    "<p><strong>b</strong> <em>i</em> <s>s</s> <code>x()</code></p>",
+    "<p><code>a `b` c</code></p>",
+    "<ul><li><p>One</p></li><li><p>Two</p><ol><li><p>Nested</p></li><li><p>Again</p></li></ol></li></ul>",
+    '<ol start="3"><li><p>Third</p></li></ol>',
+    '<pre><code class="language-ts">const a = 1 * 2;\nif (a) {}</code></pre>',
+    "<pre><code>```</code></pre>",
+    "<blockquote><p>Quoted</p><p>More</p></blockquote><hr><p>Line one<br>Line two</p>",
+    "<p>2 * 3 and `tick` and a\\b, snake_case and _lead</p>",
+    "<p># not a heading</p><p>- not a list</p><p>1. not a list</p>",
+    "<p>Tom &amp; Jerry &lt;3</p>",
+  ])("round-trips %s", (html) => {
+    expect(markdownToHtml(htmlToMarkdown(html))).toBe(html);
   });
 });

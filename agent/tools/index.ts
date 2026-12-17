@@ -27,6 +27,7 @@ import { getBoard } from "./get-board";
 import { getCard } from "./get-card";
 import { listBoards } from "./list-boards";
 import { searchCards } from "./search-cards";
+import { setDescription } from "./set-description";
 import type { ToolImplementation } from "./tool";
 
 export const tools = {
@@ -34,6 +35,7 @@ export const tools = {
   kanri_get_board: getBoard,
   kanri_get_card: getCard,
   kanri_search_cards: searchCards,
+  kanri_set_description: setDescription,
 } satisfies { [N in ToolName]: ToolImplementation<N> };
 
 /** What a tool returns as its structured content. */

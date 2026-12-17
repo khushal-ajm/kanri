@@ -68,6 +68,9 @@ importers:
       '@tiptap/vue-3':
         specifier: ^2.10.3
         version: 2.27.2(@tiptap/core@2.27.2(@tiptap/pm@2.27.2))(@tiptap/pm@2.27.2)(vue@3.5.39(typescript@5.9.3))
+      markdown-it:
+        specifier: ^14.2.0
+        version: 14.2.0
       mitt:
         specifier: 3.0.1
         version: 3.0.1
@@ -111,6 +114,9 @@ importers:
       '@tauri-apps/cli':
         specifier: 2.11.4
         version: 2.11.4
+      '@types/markdown-it':
+        specifier: ^14.1.2
+        version: 14.1.2
       '@types/node':
         specifier: 25.9.4
         version: 25.9.4

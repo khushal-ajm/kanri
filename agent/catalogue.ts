@@ -46,6 +46,13 @@ export const cardPriorities = ["urgent", "high", "medium", "low"] as const;
 export const isoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime({ offset: true, local: true })], {
   error: "Expected an ISO 8601 date such as 2026-12-20 or a date and time such as 2026-12-20T09:00:00Z",
 });
+/** A card's version, from kanri_get_card; a change to a card is refused when it no longer matches. */
+export const version = z.string().describe("The card's version from your latest kanri_get_card.");
+/** Longest description, in Markdown characters. */
+export const maxDescriptionLength = 50_000;
+export const descriptionMarkdown = z
+  .string()
+  .max(maxDescriptionLength, { error: "Descriptions are limited to 50,000 characters" });
 /** Most cards one search page returns. */
 export const maxSearchPage = 50;
 
@@ -96,6 +103,22 @@ export const catalogue = {
       cursor: z.string().optional().describe("The nextCursor of the previous page."),
     }),
     annotations: readOnly,
+  },
+  kanri_set_description: {
+    title: "Set card description",
+    description:
+      "Changes a card's description, written in Markdown: paragraphs, headings, bold, italic, strikethrough, inline code, " +
+      "code blocks, bullet and numbered lists, blockquotes, horizontal rules and line breaks. Links and images become text, " +
+      "with their address in brackets, and tables stay as plain text. Mode replace rewrites the whole description; " +
+      "mode append adds the Markdown as new paragraphs at the end, leaving what is there alone, so use it for notes. " +
+      "Needs the card's version from your latest kanri_get_card, and returns the new version and the previous description.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      version,
+      mode: z.enum(["replace", "append"]).describe("replace rewrites the description; append adds to its end."),
+      markdown: descriptionMarkdown.describe("The description, or the text to append, as Markdown. At most 50,000 characters."),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
 } satisfies Record<string, { title: string; description: string; input: z.ZodType; annotations: ToolAnnotations }>;
 

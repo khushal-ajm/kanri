@@ -24,7 +24,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // the editor's formatting: paragraphs, headings, bold, italic, strikethrough,
 // inline code, code blocks, bullet and numbered lists, blockquotes, horizontal
 // rules and line breaks. Alignment has no Markdown form and is dropped.
-// Markdown to HTML, for writing descriptions, belongs here too.
+// Markdown from agents is parsed into the editor's own schema and written out
+// as the editor would, so it holds only what the editor can show.
+
+import { getHTMLFromFragment, getSchema } from "@tiptap/core";
+import { MarkdownParser } from "@tiptap/pm/markdown";
+import MarkdownIt from "markdown-it";
+import type Token from "markdown-it/lib/token.mjs";
+import { descriptionExtensions } from "@/utils/descriptionEditor";
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html").body;
 
@@ -186,3 +193,69 @@ const renderBlocks = (container: Element) => renderBlockList(container).join("\n
 
 /** A description as Markdown. */
 export const htmlToMarkdown = (html: string): string => (html ? renderBlocks(parse(html)) : "");
+
+const schema = getSchema(descriptionExtensions());
+
+// Raw HTML stays text. A single newline is a line break, as agents tend to mean it.
+const markdownIt = new MarkdownIt("default", { html: false, breaks: true }).disable(["table"]);
+
+/** Turns a link's or image's address into text, as the editor has neither. */
+const withAddress = (label: string, href: string) =>
+  !href || href === label || href === `mailto:${label}` ? label : label ? `${label} (${href})` : href;
+
+const flattenLinksAndImages = (tokens: Token[]) => {
+  for (const token of tokens) {
+    if (token.children) flattenLinksAndImages(token.children);
+    if (token.type !== "inline" || !token.children) continue;
+    const open: { token: Token; label: string }[] = [];
+    for (const child of token.children) {
+      if (child.type === "link_open") {
+        open.push({ token: child, label: "" });
+        Object.assign(child, { type: "text", content: "" });
+      } else if (child.type === "link_close") {
+        const link = open.pop();
+        const href = link?.token.attrGet("href") ?? "";
+        const label = link?.label ?? "";
+        Object.assign(child, { type: "text", content: withAddress(label, href).slice(label.length) });
+      } else if (child.type === "image") {
+        const alt = child.children?.map((t) => t.content).join("") ?? child.content;
+        Object.assign(child, { type: "text", content: withAddress(alt, child.attrGet("src") ?? ""), children: null });
+      }
+      if (child.type === "text" || child.type === "code_inline") open.forEach((link) => (link.label += child.content));
+    }
+  }
+  return tokens;
+};
+
+const parser = new MarkdownParser(
+  schema,
+  { parse: (text: string, env: object) => flattenLinksAndImages(markdownIt.parse(text, env)) } as unknown as MarkdownIt,
+  {
+    blockquote: { block: "blockquote" },
+    paragraph: { block: "paragraph" },
+    list_item: { block: "listItem" },
+    bullet_list: { block: "bulletList" },
+    ordered_list: { block: "orderedList", getAttrs: (tok) => ({ start: Number(tok.attrGet("start")) || 1 }) },
+    heading: { block: "heading", getAttrs: (tok) => ({ level: Number(tok.tag.slice(1)) }) },
+    code_block: { block: "codeBlock", noCloseToken: true },
+    fence: {
+      block: "codeBlock",
+      getAttrs: (tok) => ({ language: tok.info.trim().split(/\s+/)[0] || null }),
+      noCloseToken: true,
+    },
+    hr: { node: "horizontalRule" },
+    hardbreak: { node: "hardBreak" },
+    softbreak: { node: "hardBreak" },
+    em: { mark: "italic" },
+    strong: { mark: "bold" },
+    s: { mark: "strike" },
+    code_inline: { mark: "code", noCloseToken: true },
+  },
+);
+
+/** Markdown as description HTML, the way the description editor stores it. Empty Markdown is an empty description. */
+export const markdownToHtml = (markdown: string): string => {
+  if (!markdown.trim()) return "";
+  const doc = parser.parse(markdown);
+  return getHTMLFromFragment(doc.content, schema);
+};

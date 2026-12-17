@@ -51,10 +51,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 <script setup lang="ts">
 import type { ChainedCommands } from "@tiptap/core";
 import type { Component } from "vue";
-import Typography from "@tiptap/extension-typography";
-import StarterKit from "@tiptap/starter-kit";
-import TextAlign from "@tiptap/extension-text-align";
-import { EditorContent, useEditor } from "@tiptap/vue-3";
+import { EditorContent, useEditor, type Editor } from "@tiptap/vue-3";
+import { descriptionExtensions } from "@/utils/descriptionEditor";
 import {
   PhCode,
   PhFileCode,
@@ -104,11 +102,13 @@ const tools: Tool[] = [
   align("justify", PhTextAlignJustify),
 ];
 
+// Whether I have typed since the last save, that is, I am mid-edit
 let changed = false;
+const html = (editor: Editor) => (editor.isEmpty ? "" : editor.getHTML());
 
 const editor = useEditor({
   content: props.description,
-  extensions: [StarterKit, Typography, TextAlign.configure({ types: ["heading", "paragraph"] })],
+  extensions: descriptionExtensions(),
   editorProps: {
     attributes: {
       "aria-label": t("modals.editCard.descriptionTitle"),
@@ -123,9 +123,23 @@ const editor = useEditor({
   onBlur: ({ editor }) => {
     if (!changed) return;
     changed = false;
-    emit("save", editor.isEmpty ? "" : editor.getHTML());
+    emit("save", html(editor));
   },
 });
+
+// The description can change from outside while the editor is open, as when
+// an agent edits it. Show the new text unless I am mid-edit, so that my next
+// save builds on it instead of writing my stale copy over it.
+watch(
+  () => props.description,
+  (description) => {
+    const current = editor.value;
+    if (!current || changed || description === html(current)) return;
+    const { from, to } = current.state.selection;
+    current.commands.setContent(description, false);
+    if (current.isFocused) current.commands.setTextSelection({ from, to });
+  },
+);
 </script>
 
 <style scoped>
