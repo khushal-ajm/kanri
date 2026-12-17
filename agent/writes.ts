@@ -19,9 +19,9 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-// The shared write path for tools that change one card: find it, refuse a
-// stale version, apply the change through the boards store, and reply only
-// once the change is on disk.
+// The one path every change to an existing card goes through: find the card,
+// refuse a stale version, apply the change through the boards store's
+// actions, and reply only once the change is saved to disk.
 
 import type { useBoardsStore } from "@/stores/boards";
 import type { Board, Card, Column } from "@/types/kanban-types";
@@ -34,9 +34,9 @@ type Boards = ReturnType<typeof useBoardsStore>;
 export const staleVersion = () => new AgentError("card changed since you read it; call kanri_get_card and retry");
 
 /**
- * Changes one card. `mutate` applies the change through boards-store actions
- * and returns the previous values of what it changed. Writes nothing when the
- * version is stale.
+ * Changes one card. `mutate` gets the live board, column and card, makes the
+ * change through store actions (or throws an AgentError before changing
+ * anything), and returns the previous value of each field it overwrote.
  */
 export const changeCard = async <Previous extends Record<string, unknown>>(
   store: Boards,
