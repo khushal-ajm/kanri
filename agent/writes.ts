@@ -49,3 +49,14 @@ export const changeCard = async <Previous extends Record<string, unknown>>(
   await store.whenSaved();
   return { cardNumber, version: cardVersion(found.card), previous };
 };
+
+/**
+ * A due date as agents send it, as stored. A date alone means that day in
+ * the user's time zone, so it is stored as local midnight.
+ */
+export const dueDateFromInput = (value: string): string => {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!day) return new Date(value).toISOString();
+  const [, year, month, date] = day.map(Number) as [number, number, number, number];
+  return new Date(year, month - 1, date).toISOString();
+};

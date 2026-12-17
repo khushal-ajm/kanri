@@ -43,7 +43,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     <ModalEditCard
       :open="editCardModalVisible"
       :card="currentlyActiveCardInfo.card"
-      :column-id="currentlyActiveCardInfo.columnId"
+      :column-id="activeCardColumnId"
       :columns="boardContent.columns"
       :global-tags="boardContent?.globalTags ?? []"
       @closeModal="closeEditCardModal"
@@ -273,6 +273,14 @@ const currentlyActiveCardInfo: {
   card: Card | null;
   columnId: string;
 } = reactive({ card: null, columnId: "" });
+
+// The open card's column, found by the card's ID, so edits still reach the
+// card after something else (such as an agent) moves it to another column
+const activeCardColumnId = computed(() => {
+  const cardId = currentlyActiveCardInfo.card?.id;
+  const column = cardId && boardContent.value?.columns.find((c) => c.cards.some((card) => card.id === cardId));
+  return column ? column.id : currentlyActiveCardInfo.columnId;
+});
 
 const removeColumnModalVisible = ref(false);
 const removeAllColumnCardsModalVisible = ref(false);
@@ -526,22 +534,23 @@ const closeEditCardModal = () => {
 };
 
 const moveActiveCard = (columnId: string) => {
-  const { card, columnId: currentColumnId } = currentlyActiveCardInfo;
+  const { card } = currentlyActiveCardInfo;
   if (!card?.id) return;
   const { id } = boardContent.value;
-  boardsStore.moveCard(id, id, currentColumnId, columnId, card.id);
+  boardsStore.moveCard(id, id, activeCardColumnId.value, columnId, card.id);
   currentlyActiveCardInfo.columnId = columnId;
 };
 
 const duplicateActiveCard = () => {
-  const { card, columnId } = currentlyActiveCardInfo;
+  const { card } = currentlyActiveCardInfo;
   if (!card) return;
-  board.duplicateCard(columnId, card.id);
+  board.duplicateCard(activeCardColumnId.value, card.id);
   showMessage(t("components.kanban.card.duplicatedCard", { cardName: card.name }));
 };
 
 const deleteActiveCard = () => {
-  const { card, columnId } = currentlyActiveCardInfo;
+  const { card } = currentlyActiveCardInfo;
+  const columnId = activeCardColumnId.value;
   closeEditCardModal();
   removeCard(columnId, card?.id);
 };

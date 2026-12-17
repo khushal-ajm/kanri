@@ -27,10 +27,12 @@ import { addSubtask } from "./add-subtask";
 import { getBoard } from "./get-board";
 import { getCard } from "./get-card";
 import { listBoards } from "./list-boards";
+import { moveCard } from "./move-card";
 import { searchCards } from "./search-cards";
 import { updateSubtask } from "./update-subtask";
 import { tagCard, untagCard } from "./tag-card";
 import type { ToolImplementation } from "./tool";
+import { updateCard } from "./update-card";
 
 export const tools = {
   kanri_list_boards: listBoards,
@@ -41,6 +43,8 @@ export const tools = {
   kanri_update_subtask: updateSubtask,
   kanri_tag_card: tagCard,
   kanri_untag_card: untagCard,
+  kanri_update_card: updateCard,
+  kanri_move_card: moveCard,
 } satisfies { [N in ToolName]: ToolImplementation<N> };
 
 /** What a tool returns as its structured content. */
