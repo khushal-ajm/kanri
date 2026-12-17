@@ -12,7 +12,7 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] `comments` in the types and Zod schemas; survive export and import.
 - [ ] `kanri_add_comment` (no version; comments are not in the version hash); `kanri_get_card` returns comments oldest first.
@@ -20,3 +20,10 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] Card editor: comment list with author and time, rendered Markdown without raw HTML; add, edit, delete.
 - [ ] A comment count on the board card.
 - [ ] Handler, helper and Playwright tests cover the above.
+
+## Comments
+
+- Implemented in 9dcc80e (merged eeab981), review fixes in 856b546.
+- The user can edit only their own comments, and delete any comment after a confirmation.
+- Links and images in comments render as plain text, as in card descriptions.
+- Comments are not copied when a card is duplicated. Agent client names are trimmed to 100 characters.

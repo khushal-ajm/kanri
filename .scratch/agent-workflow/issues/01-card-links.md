@@ -12,7 +12,7 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Fields in the types and Zod schemas; survive export and import.
 - [ ] Store actions enforce the link rules: no self, divider or missing card; no blocked-by loop; one level of parents.
@@ -20,3 +20,11 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 - [ ] `kanri_get_card` returns blockedBy, parent and children with number, name, board and column, or deleted; summaries return numbers.
 - [ ] Card editor edits both links and clicks through; a parent lists its children with their columns; the board shows a marker.
 - [ ] Store, handler and Playwright tests cover the above.
+
+## Comments
+
+- Implemented in a833cea (merged 544f6c1), review fixes in 856b546.
+- No `kanri_list_cards` tool exists; link numbers are in `kanri_get_board` and `kanri_search_cards` summaries.
+- Import now numbers cards at import time and rewrites links. A full import keeps links to cards outside the file (they read as deleted, and new numbers start above them); a single-board import drops them, since old numbers could match unrelated cards. This departs from story 5 for single-board import.
+- A link to a card deleted since can be kept when links are set again; a deleted card can't be newly linked.
+- Renaming an already-linked card into a divider is not guarded.
