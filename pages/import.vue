@@ -159,11 +159,8 @@ const exportJSON = async () => {
     "displayColumnCardCountEnabled"
   );
   const sidebarCollapsed = await store.get("sidebarCollapsed");
-<<<<<<< HEAD
   const lastCardNumber = await store.get("lastCardNumber");
-=======
   const agentAccessEnabled = await store.get("agentAccessEnabled");
->>>>>>> agent-access
 
   const fileContents = JSON.stringify(
     {
@@ -181,11 +178,8 @@ const exportJSON = async () => {
       addToTopOfColumnButtonEnabled,
       displayColumnCardCountEnabled,
       sidebarCollapsed,
-<<<<<<< HEAD
       lastCardNumber,
-=======
       agentAccessEnabled,
->>>>>>> agent-access
     },
     null,
     2
