@@ -140,7 +140,8 @@ export const catalogue = {
     title: "Create board",
     description:
       "Creates a new, empty board and returns its ID and columns (ID, title). " +
-      "Without columns it gets Backlog, Todo, Work in progress and Done. It never adds example cards.",
+      "Without columns it gets Backlog, Todo, Work in progress and Done. It never adds example cards. " +
+      "If a call times out, the board may still have been created: check kanri_list_boards before calling again.",
     input: z.strictObject({
       title: trimmedName("Board title"),
       columns: z
@@ -156,7 +157,8 @@ export const catalogue = {
     description:
       "Adds a new card at the end of a column and returns its card number (the N in #N), the card as kanri_get_card shows it, and its version. " +
       `Names are trimmed and must be 1 to ${maxNameLength} characters; "${dividerName}" is reserved for dividers. ` +
-      "Tags and subtasks are added afterwards with their own tools.",
+      "Tags and subtasks are added afterwards with their own tools. " +
+      "If a call times out, the card may still have been created: check kanri_get_board before calling again.",
     input: z.strictObject({
       boardId: z.string().describe("The board's ID, from kanri_list_boards."),
       columnId: z.string().describe("The column's ID on that board, from kanri_list_boards or kanri_get_board."),

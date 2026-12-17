@@ -57,6 +57,9 @@ export const messages = {
   notRunning: "Kanri isn't running. Open Kanri and retry.",
   accessOff: "Agent access is turned off in Kanri's Settings.",
   stillLoading: "Kanri is still loading, retry shortly.",
+  // Keep in step with the relay's own timeout error in src-tauri/src/agent_relay.rs
+  timedOut:
+    "Kanri didn't answer in time. The change may still have been applied: call kanri_get_card to check before retrying.",
   loadFailed:
     "Kanri failed to load your boards, so it refuses agent requests to keep your data safe. Ask the user to restart Kanri.",
 } as const;
