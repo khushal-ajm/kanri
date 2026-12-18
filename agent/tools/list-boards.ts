@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { countCards } from "@/utils/boardList";
-import { isDivider } from "@/utils/cardFields";
+import { isDivider } from "@/utils/cardValues";
 import type { ToolImplementation } from "./tool";
 
 export const listBoards = ((_input, { boards }) => ({

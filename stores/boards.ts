@@ -25,7 +25,7 @@ import type { Board, Column, Card, CardComment, Tag } from "@/types/kanban-types
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
-import { isDivider } from "@/utils/cardFields";
+import { isDivider } from "@/utils/cardValues";
 import { CardLinkError, linkProblem, type CardLinks } from "@/utils/cardLinks";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };

@@ -24,7 +24,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // and tags carry their names alongside their IDs.
 
 import type { Board, Card, CardComment, Tag } from "@/types/kanban-types";
-import { isDivider } from "@/utils/cardFields";
+import { isDivider } from "@/utils/cardValues";
 import { sortComments } from "@/utils/comments";
 import { htmlToMarkdown, htmlToText } from "./markdown";
 

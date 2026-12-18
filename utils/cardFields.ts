@@ -32,8 +32,6 @@ import {
   PhEquals,
 } from "@phosphor-icons/vue";
 
-export { isDivider } from "./cardValues";
-
 /**
  * Removes the card numbers from boards being imported. They are numbered again
  * when the boards load, after every number already handed out, so an import

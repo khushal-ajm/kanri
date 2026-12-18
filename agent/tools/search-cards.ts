@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import type { Board, Card, Column, Tag } from "@/types/kanban-types";
-import { isDivider } from "@/utils/cardFields";
+import { isDivider } from "@/utils/cardValues";
 import { maxSearchPage } from "../catalogue";
 import { cardSummary, isBoardTag, searchableText } from "../cards";
 import { findBoard, findColumn, findColumnAnywhere } from "../lookup";

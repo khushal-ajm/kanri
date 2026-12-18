@@ -168,7 +168,8 @@ limitations under the License.
 
 <script setup lang="ts">
 import type { Card } from "@/types/kanban-types";
-import { CARD_PRIORITIES, CARD_TYPES, isDivider as isDividerCard } from "@/utils/cardFields";
+import { CARD_PRIORITIES, CARD_TYPES } from "@/utils/cardFields";
+import { isDivider as isDividerCard } from "@/utils/cardValues";
 import { ensureReadable } from "@/utils/contrast";
 import { formatCountdown, formatDueDate, isOverdue } from "@/utils/dueDate";
 import { cardColors } from "@/utils/tint";
