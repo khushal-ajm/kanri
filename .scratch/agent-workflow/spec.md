@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # Spec: Kanri as an issue tracker for agents
 
-Status: ready-for-agent
+Status: implemented
 
 Builds on: `.scratch/agent-access/spec.md` (agent access, implemented on the `agent-access` branch). Vocabulary: `GLOSSARY.md`.
 

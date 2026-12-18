@@ -12,7 +12,7 @@ Spec: `.scratch/agent-workflow/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** 01 to 04.
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [ ] An agent turns a spec into a parent card and linked child cards, creating the triage tags it needs.
 - [ ] Subagents pick only unblocked cards and post evidence as comments.

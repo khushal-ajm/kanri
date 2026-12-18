@@ -12,7 +12,7 @@ Spec: `.scratch/agent-access/spec.md`. Vocabulary: `GLOSSARY.md`.
 
 **Blocked by:** 01 to 11 (all other tickets).
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [ ] The socket is readable and writable only by the owning user.
 - [ ] An installed Kanri and `pnpm tauri dev` use separate sockets, and `KANRI_SOCKET` selects the dev build.
