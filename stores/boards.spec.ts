@@ -472,3 +472,57 @@ describe("boards store", () => {
     });
   });
 });
+
+describe("card journeys", () => {
+  const start = () => {
+    setActivePinia(createPinia());
+    const store = useBoardsStore();
+    store.boards = [
+      {
+        id: "b",
+        title: "B",
+        columns: [
+          { id: "doing", title: "In progress", cards: [{ id: "a", name: "A", number: 1 }, { id: "c", name: "C", number: 2 }] },
+          { id: "done", title: "Done", cards: [{ id: "old", name: "Old", number: 3 }] },
+        ],
+      },
+    ];
+    return { store, journey: (number: number) => store.cardByNumber(number)!.card.journey };
+  };
+
+  it("dates a card when it is moved to Done, and forgets the date when it is moved back", () => {
+    const { store, journey } = start();
+    store.moveCard("b", "b", "doing", "done", "a");
+    expect(journey(1)?.finishedAt).toBeInstanceOf(Date);
+    store.moveCard("b", "b", "done", "doing", "a");
+    expect(journey(1)).toEqual({});
+  });
+
+  it("dates a card that is dragged to Done", () => {
+    const { store, journey } = start();
+    const [dragged, stays] = store.boards[0]!.columns[0]!.cards;
+    store.reorderCards("b", "doing", [stays!]);
+    store.reorderCards("b", "done", [...store.boards[0]!.columns[1]!.cards, dragged!]);
+    expect(journey(1)?.finishedAt).toBeInstanceOf(Date);
+    expect(journey(3)).toBeUndefined();
+  });
+
+  it("does not date an old finished card when something on its journey changes", () => {
+    const { store, journey } = start();
+    store.changeJourney("b", "done", "old", { points: [] });
+    expect(journey(3)).toEqual({ points: [] });
+  });
+
+  it("sets the order of the cards ahead", () => {
+    const { store, journey } = start();
+    store.setJourneyOrder([2, 1]);
+    expect([journey(1)?.position, journey(2)?.position]).toEqual([1, 0]);
+  });
+
+  it("leaves the journey off a copy", () => {
+    const { store } = start();
+    store.changeJourney("b", "doing", "a", { isOn: true });
+    store.duplicateCard("b", "doing", "a");
+    expect(store.boards[0]!.columns[0]!.cards.at(-1)!.journey).toBeUndefined();
+  });
+});

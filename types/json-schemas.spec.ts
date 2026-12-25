@@ -76,6 +76,26 @@ describe("importing card links", () => {
   });
 });
 
+describe("importing a journey", () => {
+  it("keeps what the user set", () => {
+    const journey = {
+      isOn: true,
+      position: 3,
+      steps: { polish: "todo", qa: "skipped" },
+      points: [{ id: "p1", step: "polish", text: "Align the buttons", finished: false }],
+      finishedAt: "2026-12-20T09:00:00.000Z",
+    };
+    expect(importCard({ journey }).journey).toEqual(journey);
+  });
+
+  it("drops a journey it can't read, keeping the card", () => {
+    for (const journey of ["soon", { steps: { qa: "maybe" } }, { points: [{ text: "No step" }] }]) {
+      const imported = importCard({ journey });
+      expect([imported.name, imported.journey]).toEqual(["Card", undefined]);
+    }
+  });
+});
+
 describe("importing a board", () => {
   // `Required` makes this fail to type-check when the board or card types gain a field
   const card = {
@@ -97,6 +117,13 @@ describe("importing a board", () => {
     ],
     blockedBy: [7, 9],
     parent: 3,
+    journey: {
+      isOn: true,
+      position: 0,
+      steps: { polish: "todo" },
+      points: [{ id: "p", step: "polish", text: "Point", finished: true }],
+      finishedAt: "2026-12-20T09:00:00.000Z",
+    },
   } satisfies Required<Card>;
 
   const board = {

@@ -237,6 +237,11 @@ export function useBoard(id: string | Ref<string>) {
     store.setCardLinks(board.value.id, columnId, cardId, links);
   };
 
+  const setCardOnJourney = (columnId: string, cardId: string | undefined, isOn: boolean) => {
+    if (!board.value || !cardId) return;
+    store.changeJourney(board.value.id, columnId, cardId, { isOn });
+  };
+
   // (Global) Card Tags
   const addGlobalTag = (tag: Tag) => {
     if (!board.value) return;
@@ -299,6 +304,7 @@ export function useBoard(id: string | Ref<string>) {
     editCardComment,
     deleteCardComment,
     setCardLinks,
+    setCardOnJourney,
 
     // global tags
     addGlobalTag,

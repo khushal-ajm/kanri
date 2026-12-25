@@ -72,6 +72,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     <SidebarItem to="/" :label="$t('components.sidebar.home')" :collapsed="collapsed" :active="route.path === '/'">
       <PhHouse class="size-[18px]" />
     </SidebarItem>
+    <SidebarItem to="/journey" :label="$t('pages.journey.heading')" :collapsed="collapsed" :active="route.path === '/journey'">
+      <PhPath class="size-[18px]" />
+    </SidebarItem>
 
     <div class="custom-scrollbar-hidden flex min-h-0 w-full flex-1 flex-col gap-0.5 overflow-y-auto" :class="collapsed ? 'items-center pt-2' : ''">
       <template v-if="pins.length > 0">
@@ -131,6 +134,7 @@ import {
   PhHouse,
   PhKanban,
   PhMagnifyingGlass,
+  PhPath,
   PhPlus,
   PhQuestion,
   PhSidebarSimple,

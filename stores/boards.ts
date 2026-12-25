@@ -21,11 +21,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { defineStore } from "pinia";
 import { toRaw } from "vue";
-import type { Board, Column, Card, CardComment, Tag } from "@/types/kanban-types";
+import type { Board, Column, Card, CardComment, CardJourney, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
 import { isDivider } from "@/utils/cardValues";
+import { journeyView, updateFinishedAt } from "@/utils/journey";
 import { CardLinkError, linkProblem, type CardLinks } from "@/utils/cardLinks";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };
@@ -438,6 +439,7 @@ export const useBoardsStore = defineStore("boards", {
       delete copy.number;
       // The conversation is about the original card
       delete copy.comments;
+      delete copy.journey;
       this._numberCard(copy);
       col.cards.push(copy);
       b.lastEdited = new Date();
@@ -536,12 +538,34 @@ export const useBoardsStore = defineStore("boards", {
       }
       b.lastEdited = new Date();
     },
+    /** Changes a card's journey, and records when the change finishes or reopens it. */
+    changeJourney(boardId: string, columnId: string, cardId: string, changes: Partial<CardJourney>) {
+      const column = this.boardById(boardId)?.columns.find(c => c.id === columnId);
+      if (!column) return;
+      this.mutateCard(boardId, columnId, cardId, (card) => {
+        const wasFinished = journeyView(card, column.title).isFinished;
+        card.journey = { ...card.journey, ...changes };
+        updateFinishedAt(card, column.title, wasFinished);
+      });
+    },
+    /** Puts the cards ahead on the journey in this order, given by card number. */
+    setJourneyOrder(numbers: number[]) {
+      for (const [index, number] of numbers.entries()) {
+        const found = this.cardByNumber(number);
+        if (!found || found.card.journey?.position === index) continue;
+        found.card.journey = { ...found.card.journey, position: index };
+        found.board.lastEdited = new Date();
+      }
+    },
     reorderCards(boardId: string, columnId: string, nextCards: Card[]) {
       const b = this.boardById(boardId);
       if (!b) return;
       const col = b.columns.find(c => c.id === columnId);
       if (!col) return;
+      const before = new Set(col.cards.map(c => c.id));
       col.cards = nextCards;
+      // Dragging a card to another column arrives here, not in moveCard
+      for (const card of col.cards) if (!before.has(card.id)) updateFinishedAt(card, col.title, !!card.journey?.finishedAt);
       b.lastEdited = new Date();
     },
     /** Moves a card to the end of the target column, or to `index` in it (its position once moved). */
@@ -563,6 +587,7 @@ export const useBoardsStore = defineStore("boards", {
       if (card === undefined) return;
       if (index === undefined) targetCol.cards.push(card);
       else targetCol.cards.splice(index, 0, card);
+      if (sourceCol !== targetCol) updateFinishedAt(card, targetCol.title, journeyView(card, sourceCol.title).isFinished);
       targetBoard.lastEdited = new Date();
       sourceBoard.lastEdited = new Date();
     },

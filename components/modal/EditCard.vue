@@ -106,6 +106,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
               />
             </div>
 
+            <CardEditorSelect
+              :label="$t('pages.journey.heading')"
+              :value="onJourney ? 'on' : 'off'"
+              :options="['on', 'off'].map((value) => ({ value, label: $t(`modals.editCard.journey.${value}`) }))"
+              :icon="PhPath"
+              @change="(value) => $emit('setCardOnJourney', columnId, card?.id, value === 'on')"
+            />
+
             <CardEditorLinks :card="card" @update="(links) => $emit('setCardLinks', columnId, card?.id, links)" />
 
             <div class="detail">
@@ -136,7 +144,8 @@ import type { Card, Column, Tag, Task } from "@/types/kanban-types";
 import { CARD_PRIORITIES, CARD_TYPES, type CardFieldOption } from "@/utils/cardFields";
 import type { CardLinks } from "@/utils/cardLinks";
 import { ensureReadable } from "@/utils/contrast";
-import { PhCopy, PhFlag, PhKanban, PhShapes, PhTrash, PhX } from "@phosphor-icons/vue";
+import { isOnJourney } from "@/utils/journey";
+import { PhCopy, PhFlag, PhKanban, PhPath, PhShapes, PhTrash, PhX } from "@phosphor-icons/vue";
 
 const props = defineProps<{
   open: boolean;
@@ -159,6 +168,7 @@ const emit = defineEmits<{
   ];
   setCardTags: [columnId: string, cardId: string | undefined, tags: Tag[]];
   setCardLinks: [columnId: string, cardId: string | undefined, links: CardLinks];
+  setCardOnJourney: [columnId: string, cardId: string | undefined, isOn: boolean];
   setCardTasks: [columnId: string, cardId: string | undefined, tasks: Task[]];
   setCardTitle: [columnId: string, cardId: string | undefined, title: string];
   setCardType: [columnId: string, cardId: string | undefined, type: Card["type"]];
@@ -177,6 +187,9 @@ const { t } = useI18n();
 const settings = useSettingsStore();
 const tokens = useThemeTokens();
 
+const onJourney = computed(
+  () => !!props.card && isOnJourney(props.card, props.columns.find(({ id }) => id === props.columnId)?.title ?? ""),
+);
 const typeOption = computed(() => CARD_TYPES.find(({ value }) => value === props.card?.type));
 const priorityOption = computed(() => CARD_PRIORITIES.find(({ value }) => value === props.card?.priority));
 

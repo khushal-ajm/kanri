@@ -69,6 +69,29 @@ export declare type CardType = (typeof import("../utils/cardValues").CARD_TYPE_V
 
 export declare type CardPriority = (typeof import("../utils/cardValues").CARD_PRIORITY_VALUES)[number];
 
+export declare type JourneyStep = (typeof import("../utils/journeyValues").JOURNEY_STEP_VALUES)[number];
+
+export declare type JourneyStepState = (typeof import("../utils/journeyValues").JOURNEY_STEP_STATE_VALUES)[number];
+
+/** Something to do in one step of a card's journey, such as a point of feedback. */
+export declare interface JourneyPoint {
+  id: string;
+  step: JourneyStep;
+  text: string;
+  finished: boolean;
+}
+
+/** What the user set on a card's journey. Everything else is read from its column and tags. */
+export declare interface CardJourney {
+  /** Whether the user put the card on the journey or took it off. */
+  isOn?: boolean;
+  /** Place among the cards ahead, lowest first. */
+  position?: number;
+  steps?: Partial<Record<JourneyStep, JourneyStepState>>;
+  points?: JourneyPoint[];
+  finishedAt?: Date | string;
+}
+
 export declare interface Card {
   color?: string;
   description?: string;
@@ -89,6 +112,7 @@ export declare interface Card {
   blockedBy?: number[];
   /** Card number of this card's parent card. */
   parent?: number;
+  journey?: CardJourney;
 }
 
 export declare interface Theme {

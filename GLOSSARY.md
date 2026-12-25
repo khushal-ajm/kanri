@@ -44,6 +44,20 @@ _Avoid_: Task, todo, checklist item
 A labelled, coloured marker defined once on a board and applied to any of that board's cards.
 _Avoid_: Label, category
 
+### Journey
+
+**My journey**:
+The page that shows the user's cards from every board as one route: the finished ones, then the ones ahead.
+_Avoid_: Roadmap, timeline
+
+**Step**:
+One stage of a card's journey, from Decide to Confirm, which is done, not needed or still to do. A step the user has not set is read from the card's column and tags.
+_Avoid_: Stage, phase, status
+
+**Point**:
+A thing to do within one step of a card's journey, such as a piece of feedback.
+_Avoid_: Subtask (a subtask belongs to the whole card)
+
 ### Agent access
 
 **Agent**:

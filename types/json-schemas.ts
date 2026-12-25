@@ -22,6 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { z } from "zod";
 import { maxBlockedBy } from "@/utils/cardLinks";
 import { hasCommentText, maxCommentLength } from "@/utils/comments";
+import { JOURNEY_STEP_STATE_VALUES, JOURNEY_STEP_VALUES } from "@/utils/journeyValues";
 
 export const kanriThemeSchema = z.object({
   accent: z.string(),
@@ -52,6 +53,23 @@ const kanriCommentSchema = z.object({
   text: z.string().max(maxCommentLength).refine(hasCommentText),
   createdAt: z.string(),
   editedAt: z.string().optional(),
+});
+
+const kanriJourneySchema = z.object({
+  isOn: z.boolean().optional(),
+  position: z.number().optional(),
+  steps: z
+    .object(
+      Object.fromEntries(JOURNEY_STEP_VALUES.map((step) => [step, z.enum(JOURNEY_STEP_STATE_VALUES).optional()])) as Record<
+        (typeof JOURNEY_STEP_VALUES)[number],
+        z.ZodOptional<z.ZodEnum<typeof JOURNEY_STEP_STATE_VALUES>>
+      >
+    )
+    .optional(),
+  points: z
+    .array(z.object({ id: z.string(), step: z.enum(JOURNEY_STEP_VALUES), text: z.string(), finished: z.boolean() }))
+    .optional(),
+  finishedAt: z.string().optional(),
 });
 
 const kanriCardSchema = z.object({
@@ -90,6 +108,8 @@ const kanriCardSchema = z.object({
     .optional()
     .catch(undefined),
   parent: z.number().int().positive().optional().catch(undefined),
+  // A journey it can't read is dropped: the steps can still be read from the column and tags
+  journey: kanriJourneySchema.optional().catch(undefined),
 });
 
 const kanriColumnSchema = z.object({

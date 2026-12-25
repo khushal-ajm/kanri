@@ -145,6 +145,87 @@
       "importDuplicateBoard": "The board {boardName} already exists (board with the same ID). Do you want to import as a duplicate?",
       "duplicateSuffix": " (duplicate)",
       "importSuccessGithub": "Successfully imported GitHub Projects board(s)."
+    },
+    "journey": {
+      "heading": "My journey",
+      "description": "Your finished cards, then the ones ahead, from every board.",
+      "summary": "{finished} finished, {ahead} ahead",
+      "search": "Search your journey",
+      "allBoards": "All boards",
+      "board": "Board",
+      "showEarlier": "Show earlier work ({n} more)",
+      "ahead": "Now and ahead",
+      "earlier": "Earlier, no date",
+      "progress": "{step}, {passed} of {total} steps",
+      "finished": "Finished",
+      "finishedNotProd": "Finished, not on production",
+      "finishedOn": "Finished: {date}",
+      "uncommitted": "Uncommitted",
+      "empty": "No cards on your journey yet",
+      "emptyText": "Cards show up here when they are in a column such as In progress or Done. You can also open a card and set My journey to On my journey.",
+      "noResults": "No cards on your journey match.",
+      "here": "you are here",
+      "stepsLabel": "Steps",
+      "stateDone": "done",
+      "stateSkipped": "not needed",
+      "stateTodo": "to do",
+      "stateCurrent": "current step",
+      "addPoint": "Add a task to this step",
+      "addFeedback": "Add a point of feedback or a finishing touch",
+      "add": "Add",
+      "removePoint": "Remove “{text}”",
+      "openElsewhere": "{n} open task in other steps | {n} open tasks in other steps",
+      "markDone": "Mark step done",
+      "notNeeded": "Not needed",
+      "reopen": "Reopen step",
+      "left": "What is left",
+      "openCard": "Open card",
+      "moveEarlier": "Move earlier",
+      "moveLater": "Move later",
+      "remove": "Remove from journey",
+      "removed": "Removed “{name}” from your journey",
+      "steps": {
+        "decide": {
+          "name": "Decide",
+          "text": "Get the answers and agree what to build."
+        },
+        "build": {
+          "name": "Build",
+          "text": "Write the code, or do the main work."
+        },
+        "commit": {
+          "name": "Commit",
+          "text": "Commit and push, so the work is not only on this computer."
+        },
+        "polish": {
+          "name": "Polish and feedback",
+          "text": "Work through the feedback and finishing touches. List each point below."
+        },
+        "merge": {
+          "name": "Merge",
+          "text": "Raise the pull request, settle review comments and merge."
+        },
+        "dev": {
+          "name": "Dev",
+          "text": "Release to dev and check it there."
+        },
+        "qa": {
+          "name": "QA",
+          "text": "Release to QA and have it tested."
+        },
+        "stage": {
+          "name": "Stage",
+          "text": "Release to stage and retest."
+        },
+        "prod": {
+          "name": "Production",
+          "text": "Release to production, with any migration it needs."
+        },
+        "confirm": {
+          "name": "Confirm",
+          "text": "Check it on the live site and close the card."
+        }
+      }
     }
   },
   "components": {
@@ -373,6 +454,10 @@
         "hasChildren": "#{number} has child cards, so it can't have a parent: parents are one level deep",
         "repeated": "The blocked-by list names a card more than once",
         "tooMany": "A card can be blocked by at most {limit} cards"
+      },
+      "journey": {
+        "on": "On my journey",
+        "off": "Not on my journey"
       }
     },
     "help": {
