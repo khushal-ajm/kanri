@@ -103,7 +103,7 @@ const keyDownListener = (e: KeyboardEvent) => {
   if (!modalStack.isTopmost()) return;
 
   if (e.key === "Escape") {
-    close();
+    if (modalStack.claim(e)) close();
   } else if (e.key === "Enter") {
     // Focused controls handle Enter themselves
     const target = e.target as HTMLElement | null;
@@ -167,5 +167,11 @@ onBeforeUnmount(() => {
 
 .z-huge {
   z-index: 10000000;
+}
+
+/* For a dialog that must cover another one wherever it is in the page, such as a confirmation */
+.modal.above-modals,
+.menu-panel.above-modals {
+  z-index: 10000001;
 }
 </style>

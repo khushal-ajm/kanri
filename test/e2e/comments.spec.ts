@@ -112,16 +112,15 @@ test("I add, edit and delete my own comments; raw HTML stays text", async ({ pag
     })
     .toEqual([{ author: "user", text: "USD only", edited: true }]);
 
-  // Deleting asks first, and cancelling keeps the comment
+  // Deleting can be undone, so it doesn't ask
+  const undo = page.getByRole("status").getByRole("button", { name: "Undo" });
   await mine.getByRole("button", { name: "Delete comment" }).click();
-  const confirm = page.getByRole("dialog", { name: "Delete comment?" });
-  await expect(confirm).toContainText("USD only");
-  await confirm.getByRole("button", { name: "Cancel" }).click();
-  await expect(confirm).toHaveCount(0);
-  await expect(mine).toHaveCount(1);
+  await expect(mine).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("Deleted the comment");
+  await undo.click();
+  await expect(mine).toContainText("USD only");
 
   await mine.getByRole("button", { name: "Delete comment" }).click();
-  await page.getByRole("dialog", { name: "Delete comment?" }).getByRole("button", { name: "Delete" }).click();
   await expect(comments.getByRole("article")).toHaveCount(0);
   await expect
     .poll(async () => {
@@ -146,6 +145,72 @@ test("an agent's comment can be deleted by me, and keeps its author when I don't
   ]);
 
   await comments.getByRole("article").first().getByRole("button", { name: "Delete comment" }).click();
-  await page.getByRole("dialog", { name: "Delete comment?" }).getByRole("button", { name: "Delete" }).click();
   await expect.poll(() => savedComments(page)).toEqual([expect.objectContaining({ author: "user", text: "EUR" })]);
+});
+
+test("I undo a deletion from the keyboard, though the message is outside the dialog", async ({ page }) => {
+  await page.goto("/kanban/launch");
+  await page.getByRole("group", { name: "Pricing" }).focus();
+  await page.keyboard.press("Enter");
+  const editor = page.getByRole("dialog");
+  const comment = editor.getByRole("article");
+  const undo = page.getByRole("status").getByRole("button", { name: "Undo" });
+  const deleteIt = async () => {
+    await comment.getByRole("button", { name: "Delete comment" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(comment).toHaveCount(0);
+  };
+  await deleteIt();
+  await expect(undo).toHaveAttribute("aria-keyshortcuts", "Meta+Z");
+  await expect(undo).toContainText("⌘Z");
+  await page.keyboard.press("Meta+z");
+  await expect(comment).toHaveCount(1);
+  await expect(undo).toHaveCount(0);
+  await expect(editor).toBeVisible();
+
+  // In a field it is the field's own
+  await deleteIt();
+  for (const field of ["Add a comment", "Description", "Card name"]) {
+    await editor.getByRole("textbox", { name: field }).click();
+    await page.keyboard.type("x");
+    await page.keyboard.press("Meta+z");
+    await expect(undo).toBeVisible();
+    await expect(comment).toHaveCount(0);
+  }
+});
+
+test.describe("on Windows", () => {
+  test.use({ platform: "windows" });
+
+  test("Undo is on Ctrl+Z", async ({ page }) => {
+    await page.goto("/kanban/launch");
+    await page.getByRole("group", { name: "Pricing" }).click();
+    const comment = page.getByRole("dialog").getByRole("article");
+    await comment.getByRole("button", { name: "Delete comment" }).click();
+    await expect(page.getByRole("button", { name: "Undo" })).toHaveAttribute("aria-keyshortcuts", "Control+Z");
+    await expect(page.getByRole("button", { name: "Undo" })).toContainText("Ctrl+Z");
+    await page.keyboard.press("Control+z");
+    await expect(comment).toHaveCount(1);
+  });
+});
+
+test.describe("in a language whose code Kanri writes its own way", () => {
+  test.use({
+    saved: {
+      boards: [{ id: "launch", title: "Launch", columns: [{ id: "todo", title: "Todo", cards: [{
+        id: "c1", number: 1, name: "Pricing", comments: [{ id: "m1", author: "user", text: "Olá", createdAt: "2026-12-10T09:00:00.000Z" }],
+      }] }] }],
+      pins: [],
+      lastCardNumber: 1,
+      locale: "pt_br",
+    },
+  });
+
+  test("comments show their dates in it", async ({ page }) => {
+    await page.goto("/kanban/launch");
+    await page.getByRole("group", { name: "Pricing" }).click();
+    const comment = page.getByRole("dialog").getByRole("article");
+    await expect(comment).toContainText("Olá");
+    await expect(comment.locator("time")).toContainText("de dez. de 2026");
+  });
 });

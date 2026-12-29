@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { deleteAllAttachments } from "@/utils/attachmentFiles";
 
 export const useSettingsStore = defineStore("settings", {
   state: () => {
@@ -109,7 +110,10 @@ export const useSettingsStore = defineStore("settings", {
     async deleteAllData() {
       const store = useTauriStore().store;
       await store.reset();
-      await this.loadSettings(); // load defaults
+      // Defaults that fail to load must not stop the rest: the page still has to reload
+      await this.loadSettings().catch((error) => console.error("Failed to load settings after deleting data:", error));
+      // Last, and never fatal: the page must still reload, or the boards in memory could be saved back
+      await deleteAllAttachments().catch((error) => console.error("Failed to delete attachments:", error));
     },
 
     async setLocale(locale: string) {

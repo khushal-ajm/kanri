@@ -70,7 +70,7 @@ Writing `boards` straight to the Tauri store leaves Pinia stale, and the next au
 
 AI coding agents reach a running Kanri over MCP, in three parts:
 
-- **Helper** (`agent-helper/`): the stdio MCP server agents start. It lists tools and forwards each call to Kanri's endpoint. Installed builds bundle `kanri-agent.js` with a sibling `package.json` (`"type": "module"`) so Node loads the copied file as ESM. `pnpm tauri build` builds the helper (`beforeBuildCommand`). `pnpm tauri dev` builds it first (`beforeDevCommand`). A fresh checkout and Rust builds such as `cargo check` need `agent-helper/dist/` present, because Tauri copies `bundle.resources` on every Rust build.
+- **Helper** (`agent-helper/`): the stdio MCP server agents start. It lists tools and forwards each call to Kanri's endpoint unchanged, except that it checks attached files and copies them to `attachments/incoming` in the app data folder first. Installed builds bundle `kanri-agent.js` with a sibling `package.json` (`"type": "module"`) so Node loads the copied file as ESM. `pnpm tauri build` builds the helper (`beforeBuildCommand`). `pnpm tauri dev` builds it first (`beforeDevCommand`). A fresh checkout and Rust builds such as `cargo check` need `agent-helper/dist/` present, because Tauri copies `bundle.resources` on every Rust build.
 - **Relay** (`src-tauri/src/agent_relay.rs`): owns a Unix socket in the app data folder on macOS/Linux (`agent.sock`, or `agent-dev.sock` in debug builds) and a named pipe on Windows (`\\.\pipe\tech.trobonox.kanri.agent`, or `\\.\pipe\tech.trobonox.kanri.agent-dev` in debug builds) while agent access is on, and passes requests to the webview as Tauri events.
 - **Handler** (`agent/`): runs each request in the webview. One file per tool in `agent/tools/`.
 

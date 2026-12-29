@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import type { Page } from "@playwright/test";
-import { expect, sampleData, savedData, test } from "./fixtures";
+import { expect, sampleData, savedData, test, untilReloaded } from "./fixtures";
 
 type SavedCard = { id: string; name: string; number?: number };
 type SavedBoard = { id: string; title: string; columns: { title: string; cards: SavedCard[] }[] };
@@ -77,7 +77,7 @@ test.describe("importing a Kanri board that is already here", () => {
 
   test("gives the imported cards new numbers", async ({ page }) => {
     await page.goto("/import");
-    await page.getByRole("button", { name: "From Kanri" }).first().click();
+    await untilReloaded(page, () => page.getByRole("button", { name: "From Kanri" }).first().click());
     await expect(page.getByRole("navigation").getByRole("link", { name: "Imported" })).toBeVisible();
     await expect.poll(async () => (await numbers(page)).Imported).toEqual([
       "Write pricing page copy 4", "Explore offline sync 5", "Fix import crash 6",

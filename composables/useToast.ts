@@ -25,20 +25,35 @@ export interface Toast {
   id: number;
   message: string;
   action?: { label: string; run: () => void };
+  /** Shown for less time, as more messages wait behind it. */
+  isBrief?: boolean;
 }
 
 const current = ref<Toast | null>(null);
 let lastId = 0;
+/** Messages held back while a toast offers Undo. */
+const waiting: string[] = [];
 
-/** One short message at the bottom of the window. A new one replaces the current one. */
+/**
+ * One short message at the bottom of the window. `show` is for the answer to something the user
+ * just did, and replaces the current one. `showLater` is for news from work in the background:
+ * it waits while the current one offers Undo, which can be the only way back.
+ */
 export const useToast = () => {
   const show = (message: string, action?: Toast["action"]) => {
     current.value = { id: ++lastId, message, action };
   };
 
-  const dismiss = () => {
-    current.value = null;
+  const showLater = (message: string) => {
+    if (current.value?.action || waiting.length > 0) waiting.push(message);
+    else show(message);
   };
 
-  return { toast: readonly(current), show, dismiss };
+  const dismiss = () => {
+    current.value = null;
+    const next = waiting.shift();
+    if (next !== undefined) current.value = { id: ++lastId, message: next, isBrief: waiting.length > 0 };
+  };
+
+  return { toast: readonly(current), show, showLater, dismiss };
 };

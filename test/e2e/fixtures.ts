@@ -51,24 +51,29 @@ export const sampleData = (): SavedData => ({
   lastCardNumber: 3,
 });
 
+type Dialog = { message: string; buttons?: string | { OkCancelCustom: [string, string] } };
+
 type StubOptions = {
   saved: SavedData;
   /** Commands, or keys of saved data, that fail when they are read. */
   failing: string[];
-  /** File contents by path. The open dialog picks all of them, and any files the app wrote. */
+  /** File contents by path. The open dialog picks all of them, and any files the app wrote, unless `picks` is set. */
   files: Record<string, string>;
+  /** The paths the open dialog picks. */
+  picks: string[] | null;
   /** The operating system Kanri reports, as `@tauri-apps/plugin-os` names it. */
   platform: "macos" | "linux" | "windows";
 };
 
 /** Stands in for the Tauri backend. Saved data lives in localStorage, so it survives reloads. */
-const installTauriStub = ({ saved: initial, failing, files, platform, appDataDir }: StubOptions & { appDataDir: string }) => {
+const installTauriStub = ({ saved: initial, failing, files, picks, platform, appDataDir }: StubOptions & { appDataDir: string }) => {
   const key = "tauri-stub";
   const data: Record<string, unknown> = JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
   const persist = () => localStorage.setItem(key, JSON.stringify(data));
   persist();
   // Files the app saves, kept in localStorage so they can be imported after a reload
   const writtenKey = "tauri-stub-written";
+  const dialogsKey = "tauri-stub-dialogs";
   const written = (): Record<string, string> => JSON.parse(localStorage.getItem(writtenKey) ?? "{}");
   const allFiles = () => ({ ...files, ...written() });
   let callbackId = 0;
@@ -77,6 +82,8 @@ const installTauriStub = ({ saved: initial, failing, files, platform, appDataDir
   const emitted: { event: string; payload: unknown }[] = [];
   const replies = new Map<string, (result: unknown) => void>();
   let agentRequestId = 0;
+  const opened: string[] = [];
+  const openFiles: Uint8Array[] = [];
 
   // Plays Kanri's socket relay: delivers an agent request to the page as an event and waits for the reply event
   const agent = {
@@ -118,6 +125,7 @@ const installTauriStub = ({ saved: initial, failing, files, platform, appDataDir
 
   Object.assign(window, {
     __KANRI_AGENT__: agent,
+    __KANRI_OPENED__: opened,
     __TAURI_OS_PLUGIN_INTERNALS__: {
       platform, os_type: platform, family: platform === "windows" ? "windows" : "unix", arch: "aarch64", version: "15", eol: "\n", exe_extension: "",
     },
@@ -145,6 +153,23 @@ const installTauriStub = ({ saved: initial, failing, files, platform, appDataDir
           if (args.directory === 14) return appDataDir;
           return appDataDir;
         }
+        if (command === "plugin:path|join") return (args as unknown as { paths: string[] }).paths.join("/");
+        if (command === "plugin:dialog|message") {
+          const { message, buttons } = args as unknown as Dialog;
+          localStorage.setItem(dialogsKey, JSON.stringify([...JSON.parse(localStorage.getItem(dialogsKey) ?? "[]"), { message, buttons }]));
+          // Only after `acceptDialogs`; a question is otherwise answered no
+          if (!localStorage.getItem("tauri-stub-accept")) return null;
+          if (buttons === "YesNo") return "Yes";
+          return typeof buttons === "object" && "OkCancelCustom" in buttons ? buttons.OkCancelCustom[0] : null;
+        }
+        const nextPicks = localStorage.getItem("tauri-stub-picks");
+        if (command === "plugin:dialog|open" && nextPicks) {
+          const chosen: string[] = JSON.parse(nextPicks);
+          return (args as unknown as { options: { multiple?: boolean } }).options.multiple ? chosen : chosen[0];
+        }
+        if (command === "plugin:dialog|open" && picks) {
+          return (args as unknown as { options: { multiple?: boolean } }).options.multiple ? picks : picks[0];
+        }
         if (command === "plugin:dialog|open") return Object.keys(allFiles()).length > 0 ? Object.keys(allFiles()) : null;
         if (command === "plugin:dialog|save") return "/tmp/export.json";
         if (command === "plugin:fs|read_text_file") return [...new TextEncoder().encode(allFiles()[args.path ?? ""])];
@@ -166,6 +191,73 @@ const installTauriStub = ({ saved: initial, failing, files, platform, appDataDir
           return null;
         }
         if (plugin === "plugin:event") return 1;
+        if (plugin === "plugin:opener") {
+          const { path, url, paths } = args as unknown as { path?: string; url?: string; paths?: string[] };
+          opened.push(path ?? url ?? paths![0]!);
+          return null;
+        }
+        if (plugin === "plugin:fs") {
+          const stored = written();
+          const all: Record<string, string> = allFiles();
+          const save = () => localStorage.setItem(writtenKey, JSON.stringify(stored));
+          const { path = "", oldPath = "", newPath = "", fromPath = "", toPath = "" } = args as unknown as Record<string, string>;
+          const has = (p: string) => p in all || Object.keys(all).some((file) => file.startsWith(`${p}/`));
+          const gone = (p: string) => new Error(`failed at ${p}: No such file or directory (os error 2)`);
+          // Only recorded, for `madeFolders`: a folder "exists" here only when a file is in it
+          if (name === "mkdir" || name === "remove") {
+            const made: string[] = JSON.parse(localStorage.getItem("tauri-stub-folders") ?? "[]");
+            const left = name === "mkdir" ? [...made, path] : made.filter((folder) => folder !== path && !folder.startsWith(`${path}/`));
+            localStorage.setItem("tauri-stub-folders", JSON.stringify(left));
+          }
+          if (name === "exists") return has(path);
+          if (name === "stat") {
+            if (!has(path)) throw gone(path);
+            return {
+              isFile: path in all, isDirectory: !(path in all), isSymlink: false, size: new TextEncoder().encode(all[path]).length,
+              mtime: null, atime: null, birthtime: null, readonly: false,
+            };
+          }
+          if (name === "copy_file") {
+            if (!(fromPath in all)) throw gone(fromPath);
+            stored[toPath] = all[fromPath]!;
+            return save();
+          }
+          if (name === "write_file") {
+            const target = decodeURIComponent(options!.headers.path!);
+            const { append } = JSON.parse(options!.headers.options ?? "{}") as { append?: boolean };
+            stored[target] = (append ? (stored[target] ?? "") : "") + new TextDecoder().decode(args as unknown as Uint8Array);
+            return save();
+          }
+          if (name === "rename" || name === "remove") {
+            const from = name === "rename" ? oldPath : path;
+            for (const file of Object.keys(stored)) {
+              if (file !== from && !file.startsWith(`${from}/`)) continue;
+              if (name === "rename") stored[newPath + file.slice(from.length)] = stored[file]!;
+              Reflect.deleteProperty(stored, file);
+            }
+            return save();
+          }
+          if (name === "read_dir") {
+            const names = new Set(Object.keys(all).filter((file) => file.startsWith(`${path}/`)).map((file) => file.slice(path.length + 1).split("/")[0]!));
+            return [...names].map((entry) => ({
+              name: entry, isDirectory: !(`${path}/${entry}` in all), isFile: `${path}/${entry}` in all, isSymlink: false,
+            }));
+          }
+          if (name === "open") {
+            if (!(path in all)) throw gone(path);
+            openFiles.push(new TextEncoder().encode(all[path]));
+            return openFiles.length - 1;
+          }
+          if (name === "read") {
+            const { rid, len } = args as unknown as { rid: number; len: number };
+            const chunk = openFiles[rid]!.slice(0, len);
+            openFiles[rid] = openFiles[rid]!.slice(len);
+            // As Rust replies: the bytes, then how many there are as 8 bytes
+            const count = new Uint8Array(8);
+            new DataView(count.buffer).setUint32(4, chunk.length);
+            return [...chunk, ...count];
+          }
+        }
         return null;
       },
     },
@@ -203,11 +295,54 @@ export const deliverEvent = (page: Page, event: string, payload: unknown) =>
 export const savedData = (page: Page): Promise<SavedData> =>
   page.evaluate(() => JSON.parse(localStorage.getItem("tauri-stub") ?? "{}"));
 
+/**
+ * Does something that ends in the app reloading itself, such as an import, and waits for that.
+ * The page can show the result before it reloads, and reading saved data during the reload fails.
+ */
+export const untilReloaded = async (page: Page, action: () => Promise<unknown>) => {
+  const reloaded = page.waitForEvent("load");
+  await action();
+  await reloaded;
+};
+
+/** Every message and question shown so far, oldest first. They outlast reloads. */
+export const dialogMessages = (page: Page) =>
+  page.evaluate(() => (JSON.parse(localStorage.getItem("tauri-stub-dialogs") ?? "[]") as { message: string }[]).map((dialog) => dialog.message));
+
+/** Answers yes to every question asked from now on. */
+export const acceptDialogs = (page: Page) => page.evaluate(() => localStorage.setItem("tauri-stub-accept", "yes"));
+
+/** What the open dialog picks from now on, in place of `picks`. */
+export const pickNext = (page: Page, paths: string[]) =>
+  page.evaluate((paths) => localStorage.setItem("tauri-stub-picks", JSON.stringify(paths)), paths);
+
+/** The folders the app has made and not removed since. */
+export const madeFolders = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem("tauri-stub-folders") ?? "[]") as string[]);
+
+/** Every file the app has written, by path. */
+export const writtenFiles = (page: Page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem("tauri-stub-written") ?? "{}") as Record<string, string>);
+
+/** Kanri's copies of attached files, by path below the attachments folder. */
+export const storedFiles = (page: Page) =>
+  page.evaluate((root) => {
+    const written: Record<string, string> = JSON.parse(localStorage.getItem("tauri-stub-written") ?? "{}");
+    return Object.fromEntries(
+      Object.entries(written).filter(([path]) => path.startsWith(root)).map(([path, text]) => [path.slice(root.length), text]),
+    );
+  }, `${appDataDir}/attachments/`);
+
+/** Paths and addresses opened or shown outside Kanri since the page loaded. */
+export const openedOutside = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __KANRI_OPENED__: string[] }).__KANRI_OPENED__);
+
 export const test = base.extend<StubOptions & { pageErrors: string[] }>({
   // eslint-disable-next-line no-empty-pattern
   saved: [async ({}, use) => use(sampleData()), { option: true }],
   failing: [[], { option: true }],
   files: [{}, { option: true }],
+  picks: [null, { option: true }],
   platform: ["macos", { option: true }],
   pageErrors: [
     async ({ page }, use) => {
@@ -218,8 +353,8 @@ export const test = base.extend<StubOptions & { pageErrors: string[] }>({
     },
     { auto: true },
   ],
-  page: async ({ page, saved, failing, files, platform }, use) => {
-    await page.addInitScript(installTauriStub, { saved, failing, files, platform, appDataDir });
+  page: async ({ page, saved, failing, files, picks, platform }, use) => {
+    await page.addInitScript(installTauriStub, { saved, failing, files, picks, platform, appDataDir });
     await use(page);
   },
 });

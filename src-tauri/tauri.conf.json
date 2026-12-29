@@ -62,7 +62,7 @@
     ],
     "security": {
       "assetProtocol": {
-        "scope": ["/**/*"],
+        "scope": ["/**/*", "$APPDATA/attachments/**"],
         "enable": true
       },
       "csp": {
@@ -71,7 +71,10 @@
         "img-src": "'self' asset: http://asset.localhost blob: data:",
         "style-src": "'unsafe-inline' 'self'",
         "style-scr-elem": "'unsafe-inline' 'self'",
-        "font-src": "'self' data:"
+        "font-src": "'self' data:",
+        "media-src": "'self' asset: http://asset.localhost",
+        "frame-src": "'none'",
+        "object-src": "'none'"
       }
     }
   }

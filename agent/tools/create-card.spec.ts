@@ -78,6 +78,7 @@ describe("kanri_create_card", () => {
         tags: [],
         subtasks: [],
         comments: [],
+        attachments: [],
         blockedBy: [],
         parent: null,
         children: [],

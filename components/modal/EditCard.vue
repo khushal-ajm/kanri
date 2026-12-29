@@ -23,7 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     :open="open"
     :label="$t('modals.editCard.title')"
     panel-class="card-editor"
-    @closeModal="$emit('closeModal')"
+    @closeModal="close()"
   >
     <template #content>
       <template v-if="card">
@@ -31,30 +31,57 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           type="button"
           class="icon-button close-editor size-9"
           :aria-label="$t('general.closeAction')"
-          @click="close"
+          @click="close()"
         >
           <PhX class="size-5" />
         </button>
 
-        <div class="content custom-scrollbar">
-          <p v-if="card.number" class="card-number text-dim-2" :title="$t('modals.editCard.cardNumber')">
-            #{{ card.number }}
-          </p>
-          <CardEditorName :name="card.name" @save="(name) => $emit('setCardTitle', columnId, card?.id, name)" />
-          <KanbanDescriptionEditor
-            :description="card.description ?? ''"
-            @save="(text) => $emit('setCardDescription', columnId, card?.id, text)"
-          />
-          <CardEditorTasks
-            :tasks="card.tasks ?? []"
-            @update="(tasks) => $emit('setCardTasks', columnId, card?.id, tasks)"
-          />
-          <CardEditorComments
-            :comments="card.comments ?? []"
-            @add="(text) => $emit('addComment', columnId, card?.id, text)"
-            @edit="(id, text) => $emit('editComment', columnId, card?.id, id, text)"
-            @delete="(id) => $emit('deleteComment', columnId, card?.id, id)"
-          />
+        <div class="main">
+          <div class="content custom-scrollbar">
+            <p v-if="card.number" class="card-number text-dim-2" :title="$t('modals.editCard.cardNumber')">
+              #{{ card.number }}
+            </p>
+            <CardEditorName :name="card.name" @save="(name) => $emit('setCardTitle', columnId, card?.id, name)" />
+            <KanbanDescriptionEditor
+              :description="card.description ?? ''"
+              @save="(text) => $emit('setCardDescription', columnId, card?.id, text)"
+            />
+            <CardEditorTasks
+              :tasks="card.tasks ?? []"
+              @update="(tasks) => $emit('setCardTasks', columnId, card?.id, tasks)"
+            />
+            <CardEditorAttachments
+              :key="card.id"
+              ref="attachmentsSection"
+              :card="card"
+              :copies="copies"
+              @pick="pickFiles"
+              @link="(url, name) => $emit('attachLink', url, name)"
+              @rename="(id, name) => $emit('renameAttachment', id, name)"
+              @remove="(id) => $emit('removeAttachment', id)"
+              @set-cover="(id) => $emit('setCover', id)"
+              @locate="(id) => $emit('locateAttachment', id)"
+              @dismiss-copy="(key) => $emit('dismissCopy', key)"
+              @jump="(id) => commentsSection?.show(id)"
+            />
+            <CardEditorComments
+              ref="commentsSection"
+              :card="card"
+              @add="(text, sources, done) => $emit('addComment', text, sources, done)"
+              @edit="(id, text) => $emit('editComment', columnId, card?.id, id, text)"
+              @delete="(id) => $emit('deleteComment', columnId, card?.id, id)"
+              @open-attachment="(id) => attachmentsSection?.open(id)"
+            />
+          </div>
+
+          <div v-if="dragging" class="drop-zones">
+            <div data-drop-zone="card" class="drop-zone flex-1" :class="{ 'is-over': zone === 'card' }">
+              <PhPaperclip class="size-[22px]" />{{ $t("components.attachments.attachToCard") }}
+            </div>
+            <div data-drop-zone="comment" class="drop-zone h-[152px]" :class="{ 'is-over': zone === 'comment' }">
+              <PhChatCircle class="size-[22px]" />{{ $t("components.attachments.addToComment") }}
+            </div>
+          </div>
         </div>
 
         <aside class="details">
@@ -146,7 +173,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
             <button type="button" class="quiet-button action" @click="$emit('duplicateCard')">
               <PhCopy class="size-4" />{{ $t("general.duplicateAction") }}
             </button>
-            <button type="button" class="quiet-button action is-danger" @click="$emit('deleteCard')">
+            <button type="button" class="quiet-button action is-danger" @click="close(() => $emit('deleteCard'))">
               <PhTrash class="size-4" />{{ $t("general.deleteAction") }}
             </button>
           </div>
@@ -154,15 +181,32 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       </template>
     </template>
   </Modal>
+  <ModalConfirmation
+    :open="discardVisible"
+    :close-button-text="$t('general.cancelAction')"
+    :confirm-button-text="$t('components.attachments.draftsDiscard')"
+    :title="$t('components.attachments.draftsCloseTitle')"
+    @closeModal="keepDrafts"
+    @confirmAction="discardDrafts"
+  />
 </template>
 
 <script setup lang="ts">
+import type { CommentDone } from "@/components/card-editor/Comments.vue";
+import type { FileCopy } from "@/composables/useFileCopies";
+import type { DropZone } from "@/composables/useFileDrop";
 import type { BoardJourney, Card, Column, Tag, Task } from "@/types/kanban-types";
+import type { FileSource } from "@/utils/attachmentFiles";
 import { CARD_PRIORITIES, CARD_TYPES, type CardFieldOption } from "@/utils/cardFields";
 import type { CardLinks } from "@/utils/cardLinks";
 import { ensureReadable } from "@/utils/contrast";
+import emitter from "@/utils/emitter";
 import { isOnJourney, journeyView, type DeploymentChange } from "@/utils/journey";
-import { PhArrowRight, PhCopy, PhFlag, PhKanban, PhPath, PhShapes, PhTrash, PhX } from "@phosphor-icons/vue";
+import {
+  PhArrowRight, PhChatCircle, PhCopy, PhFlag, PhKanban, PhPaperclip, PhPath, PhShapes, PhTrash, PhX,
+} from "@phosphor-icons/vue";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { useEventListener } from "@vueuse/core";
 
 const props = defineProps<{
   open: boolean;
@@ -172,6 +216,8 @@ const props = defineProps<{
   globalTags: Tag[];
   /** The board's own journey, when it has one. */
   journey?: BoardJourney;
+  /** Files being copied for this card, and those that could not be. */
+  copies: FileCopy[];
 }>();
 
 const emit = defineEmits<{
@@ -194,9 +240,16 @@ const emit = defineEmits<{
   setCardType: [columnId: string, cardId: string | undefined, type: Card["type"]];
   setCardPriority: [columnId: string, cardId: string | undefined, priority: Card["priority"]];
   addGlobalTag: [tag: Tag];
-  addComment: [columnId: string, cardId: string | undefined, text: string];
+  addComment: [text: string, sources: FileSource[], done: CommentDone];
   editComment: [columnId: string, cardId: string | undefined, commentId: string, text: string];
   deleteComment: [columnId: string, cardId: string | undefined, commentId: string];
+  attachFiles: [sources: FileSource[]];
+  attachLink: [url: string, name: string];
+  renameAttachment: [id: string, name: string];
+  removeAttachment: [id: string];
+  setCover: [id: string | null];
+  locateAttachment: [id: string];
+  dismissCopy: [key: string];
   moveCard: [columnId: string];
   duplicateCard: [];
   deleteCard: [];
@@ -236,13 +289,102 @@ const optionsOf = (options: CardFieldOption<string>[], names: string) =>
 const iconColor = (color: string | undefined) =>
   color && ensureReadable(color, tokens.value.text, [tokens.value.card], 3);
 
-// Every field saves when it loses focus, and clicking a button here already does that
-const close = () => emit("closeModal");
+const attachmentsSection = ref<{ open: (id: string) => void } | null>(null);
+const commentsSection = ref<{
+  show: (commentId: string) => void;
+  addDrafts: (sources: FileSource[]) => void;
+  hasDrafts: () => boolean;
+  focus: () => void;
+} | null>(null);
 
-const editBoardTags = () => {
+/**
+ * Closing. Every field saves when it loses focus, and clicking a button here already does that.
+ * Only files waiting in the comment box would be lost, so then it asks first.
+ */
+const discardVisible = ref(false);
+let afterClosing: (() => void) | undefined;
+
+const closeNow = (next?: () => void) => {
   emit("closeModal");
-  nextTick(() => emit("openTagEdit"));
+  if (next) nextTick(next);
 };
+const close = (next?: () => void) => {
+  if (!commentsSection.value?.hasDrafts()) return closeNow(next);
+  afterClosing = next;
+  emitter.emit("openModalWithCustomDescription", { description: t("components.attachments.draftsClose") });
+  discardVisible.value = true;
+};
+const discardDrafts = () => {
+  discardVisible.value = false;
+  closeNow(afterClosing);
+};
+// Also follows a discard, as the question closes itself then
+const keepDrafts = () => {
+  if (!discardVisible.value) return;
+  discardVisible.value = false;
+  // Once the closing question has given focus back
+  nextTick(() => setTimeout(() => commentsSection.value?.focus()));
+};
+
+// Another page, or a card on another board, closes this one too
+const router = useRouter();
+const stopGuarding = router.beforeEach((to, from) => {
+  if (!props.open || to.path === from.path || !commentsSection.value?.hasDrafts()) return;
+  close(() => router.push(to.fullPath));
+  return false;
+});
+onBeforeUnmount(stopGuarding);
+
+const editBoardTags = () => close(() => emit("openTagEdit"));
+
+/**
+ * Attaching files: with the button, by dropping them anywhere, or by pasting. Those for a comment
+ * wait in its box until it is sent.
+ */
+
+const pickFiles = async () => {
+  const paths = await openDialog({ multiple: true });
+  if (paths?.length) emit("attachFiles", paths.map((path) => ({ path })));
+};
+
+// A dialog over this one, such as a preview, hides what would be added
+const { openModals } = useModalStack();
+const canAttach = () => props.open && !!props.card && openModals.value.length === 1;
+
+const take = (sources: FileSource[], target: DropZone) =>
+  target === "comment" ? commentsSection.value?.addDrafts(sources) : emit("attachFiles", sources);
+
+const { dragging, zone } = useFileDrop({
+  active: canAttach,
+  onDrop: (paths, target) => take(paths.map((path) => ({ path })), target),
+});
+
+/** The files on the clipboard. When it also holds text, a text field gets the text instead. */
+const takePastedFiles = (event: ClipboardEvent): File[] => {
+  const files = [...(event.clipboardData?.files ?? [])];
+  const inField = event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]");
+  if (files.length === 0 || (inField && event.clipboardData!.types.includes("text/plain"))) return [];
+  event.preventDefault();
+  event.stopPropagation();
+  return files;
+};
+
+// Emits at once: by the time a file is read, another card can be open
+const attachPasted = (event: ClipboardEvent) => {
+  if (!canAttach()) return;
+  const files = takePastedFiles(event);
+  if (files.length === 0) return;
+  // Swedish writes the local time as 2026-12-30 09:15:00
+  const date = new Date().toLocaleString("sv-SE").replaceAll(":", ".");
+  const inCommentBox = event.target instanceof Element && event.target.closest(".composer");
+  take(files.map((blob) => ({
+    // Browsers name every pasted image image.png
+    name: blob.name && blob.name !== "image.png" ? blob.name : `${t("components.attachments.pastedImage", { date })}.png`,
+    blob,
+  })), inCommentBox ? "comment" : "card");
+};
+// On the document, as focus can be anywhere, and before the description editor takes an image for itself
+useEventListener(document, "paste", attachPasted, { capture: true });
 </script>
 
 <style>
@@ -263,6 +405,42 @@ const editBoardTags = () => {
   top: 14px;
   right: 18px;
   z-index: 2;
+}
+
+.card-editor .main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.card-editor .drop-zones {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.card-editor .drop-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--accent-soft) 94%, transparent);
+  color: var(--accent-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.card-editor .drop-zone.is-over {
+  border-style: solid;
+  background-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .card-editor .content {
@@ -359,11 +537,21 @@ const editBoardTags = () => {
     background-color: var(--surface-card);
   }
 
-  .card-editor .content,
+  .card-editor .main,
   .card-editor .details,
   .card-editor .fields {
     flex: none;
     overflow: visible;
+  }
+
+  .card-editor .content {
+    overflow: visible;
+  }
+
+  /* Over what is in view, as the card can be scrolled. The inset is the space around the dialog. */
+  .card-editor .drop-zones {
+    position: fixed;
+    inset: 16px;
   }
 
   .card-editor .details {

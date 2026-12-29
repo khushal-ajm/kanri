@@ -23,7 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // the board, and kept through export and import.
 
 import type { Page } from "@playwright/test";
-import { agentRequest, expect, sampleData, savedData, test } from "./fixtures";
+import { agentRequest, expect, sampleData, savedData, test, untilReloaded } from "./fixtures";
 
 type SavedCard = { number?: number; name: string; blockedBy?: number[]; parent?: number };
 const savedCard = async (page: Page, number: number) =>
@@ -123,9 +123,7 @@ test.describe("exporting and importing all data", () => {
     await page.getByRole("button", { name: "Export all data" }).click();
     await expect.poll(() => page.evaluate(() => localStorage.getItem("tauri-stub-written"))).not.toBeNull();
 
-    const reloaded = page.waitForEvent("load");
-    await page.getByRole("button", { name: "From Kanri" }).nth(1).click();
-    await reloaded;
+    await untilReloaded(page, () => page.getByRole("button", { name: "From Kanri" }).nth(1).click());
     await expect(page.getByRole("navigation").getByRole("link", { name: "Product Launch" })).toBeVisible();
     // #40, deleted before the export, stays a link to a deleted card. The counter saved
     // says 3, so cards 1 to 3 come back after the link, as 41 to 43, and never take its number

@@ -101,7 +101,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           @rename="renameBoard(board)"
           @toggle-pin="boardsStore.togglePin(board.id)"
           @duplicate="duplicateBoard(board)"
-          @export="exportBoard(board)"
+          @export="exportBoard(board, t, locale)"
           @delete="deleteBoard(board)"
         />
         <button v-if="!search.trim()" key="new-board" type="button" class="new-tile" @click="showNewBoardModal = true">
@@ -128,7 +128,7 @@ import {
   DropdownMenuRadioItem,
 } from "radix-vue";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const layout = useLayoutStore();
 const settings = useSettingsStore();
 const boardsStore = useBoardsStore();

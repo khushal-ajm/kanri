@@ -86,6 +86,7 @@ describe("kanri_get_board", () => {
               subtasks: { finished: 1, total: 2 },
               blockedBy: [],
               parent: null,
+              attachmentCount: 0,
             },
             {
               number: null,
@@ -99,6 +100,7 @@ describe("kanri_get_board", () => {
               subtasks: { finished: 0, total: 0 },
               blockedBy: [],
               parent: null,
+              attachmentCount: 0,
             },
             {
               number: 8,
@@ -112,6 +114,7 @@ describe("kanri_get_board", () => {
               subtasks: { finished: 0, total: 0 },
               blockedBy: [],
               parent: null,
+              attachmentCount: 0,
             },
           ],
         },

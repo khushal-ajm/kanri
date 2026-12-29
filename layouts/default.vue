@@ -47,6 +47,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
+import { cleanAttachments, markAttachmentsTidied } from "@/utils/attachmentFiles";
 import { tokensToCssVars } from "@/utils/themeTokens";
 
 const { setLocale, setLocaleCookie } = useI18n();
@@ -86,8 +87,12 @@ onMounted(async () => {
   await load("layout", layout.loadLayoutSettings);
   await load("locale", applyLocale);
 
-  if (await load("boards", boards.init)) ready.value = true;
-  else boardsFailed.value = true;
+  if (await load("boards", boards.init)) {
+    // Before the app is shown, so nothing is attached while unused files are cleared away
+    await load("attachments", () => cleanAttachments(boards.boards));
+    markAttachmentsTidied();
+    ready.value = true;
+  } else boardsFailed.value = true;
 });
 
 const reloadWindow = () => window.location.reload();

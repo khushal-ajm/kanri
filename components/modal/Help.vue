@@ -75,6 +75,7 @@ const shortcuts = computed(() => [
   { keys: [modifier, "N"], text: text("ctrl+n") },
   { keys: [modifier, "T"], text: text("ctrl+t") },
   { keys: [modifier, "D"], text: text("ctrl+d") },
+  { keys: [modifier, "Z"], text: text("ctrl+z") },
   { keys: [modifier, mac ? "⌥" : "Alt", "←", "→"], text: text("ctrl+alt+<>") },
   { keys: [modifier, "+", "−"], text: text("ctrl++-") },
   { keys: ["F1"], text: text("f1") },

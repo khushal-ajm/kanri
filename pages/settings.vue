@@ -125,6 +125,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         <NuxtLink to="/import" class="outline-button h-9 px-3">{{ $t("pages.settings.openImport") }}</NuxtLink>
       </SettingRow>
       <SettingRow
+        :label="$t('pages.settings.attachmentsSpaceHeading')"
+        :description="$t('pages.settings.attachmentsSpaceSubtext', { size: formatSize(attachmentBytes(boardsStore.boards), locale) })"
+      />
+      <SettingRow
         :label="$t('pages.settings.miscellaneousDeleteAllDataHeading')"
         :description="$t('pages.settings.miscellaneousDeleteAllDataSubtext')"
       >
@@ -138,6 +142,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <script setup lang="ts">
 import { kanriThemeSchema } from "@/types/json-schemas";
+import { useBoardsStore } from "@/stores/boards";
+import { attachmentBytes, formatSize } from "@/utils/attachments";
 import { message, open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 
@@ -145,6 +151,7 @@ const router = useRouter();
 
 const settings = useSettingsStore();
 const theme = useThemeStore();
+const boardsStore = useBoardsStore();
 
 const { t, locale } = useI18n();
 

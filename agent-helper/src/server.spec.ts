@@ -22,12 +22,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // @vitest-environment node
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server as NetServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
+import { messages } from "../../agent/protocol";
 import { createHelperServer } from "./server";
 
 // Unix socket paths are limited to about 100 bytes, and macOS's temp folder is long
@@ -300,5 +301,88 @@ describe("helper program", () => {
     await first.quit();
     const second = await fakeKanri(socket);
     await expect.poll(second.open).toBe(1);
+  });
+
+  const attach = (client: Client, attachments: unknown = [{ path: "shot.png" }]) =>
+    client.callTool({ name: "kanri_add_attachment", arguments: { cardNumber: 60, attachments } });
+
+  /** A fake Kanri and an agent whose project holds shot.png. */
+  const withFile = async (reply: Parameters<typeof fakeKanri>[1], replyTimeoutMs?: number) => {
+    const dir = tempDir();
+    const [project, data] = [join(dir, "project"), join(dir, "data")];
+    for (const folder of [project, data]) mkdirSync(folder);
+    writeFileSync(join(project, "shot.png"), "pixels");
+    const socket = join(data, "agent.sock");
+    const kanri = await fakeKanri(socket, reply);
+    const client = await agent({ KANRI_SOCKET: socket, CLAUDE_PROJECT_DIR: project }, replyTimeoutMs);
+    return { dir, project, data, kanri, client, incoming: () => readdirSync(join(data, "attachments", "incoming")) };
+  };
+
+  it("stages files before calling Kanri, and removes them if Kanri refuses", async () => {
+    const refusal = { content: [{ type: "text", text: "No card #60" }], isError: true };
+    const { dir, kanri, client, incoming } = await withFile((request) => ({ id: request.id, result: refusal }));
+
+    const result = await attach(client);
+
+    expect(result).toMatchObject(refusal);
+    const sent = kanri.requests[0]!.arguments as { attachments: Record<string, unknown>[] };
+    expect(sent.attachments[0]).toMatchObject({ fileName: "shot.png", size: 6 });
+    expect(JSON.stringify(sent)).not.toContain(dir);
+    expect(incoming()).toEqual([]);
+  });
+
+  it("removes a staged copy Kanri didn't take, as when the card already has the file", async () => {
+    const { client, incoming } = await withFile((request) => ({ id: request.id, result: { content: [{ type: "text", text: "{}" }] } }));
+
+    const result = await attach(client);
+
+    expect(result.isError).toBeFalsy();
+    expect(incoming()).toEqual([]);
+  });
+
+  it("keeps staged files when Kanri's relay times out, as Kanri may still take them", async () => {
+    const { client, incoming } = await withFile((request) => ({ id: request.id, error: messages.timedOut }));
+
+    expect((await attach(client)).isError).toBe(true);
+    expect(incoming()).toHaveLength(1);
+  });
+
+  it("keeps staged files when Kanri doesn't answer at all", async () => {
+    const { client, incoming } = await withFile(() => undefined, 50);
+
+    expect((await attach(client)).isError).toBe(true);
+    expect(incoming()).toHaveLength(1);
+  });
+
+  it("copies nothing and calls nothing when the call is wrong", async () => {
+    const { data, kanri, client } = await withFile(undefined);
+
+    const result = await client.callTool({ name: "kanri_add_comment", arguments: { cardNumber: 60, attachments: [{ path: "shot.png" }] } });
+
+    expect(result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("Invalid input") }] });
+    expect(kanri.requests).toEqual([]);
+    expect(readdirSync(data)).not.toContain("attachments");
+  });
+
+  it.skipIf(process.platform === "win32")("keeps the project folder it started with when a link takes its place", async () => {
+    const { project, kanri, client } = await withFile(undefined);
+    renameSync(project, `${project}-old`);
+    // The helper's own folder stands in for one outside: not the project, and not temporary
+    symlinkSync(join(__dirname, ".."), project);
+
+    const result = await attach(client, [{ path: "package.json" }]);
+
+    expect(result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("outside your project") }] });
+    expect(kanri.requests).toEqual([]);
+  });
+
+  it("tells the agent why a file was refused, without calling Kanri", async () => {
+    const { project, kanri, client } = await withFile(undefined);
+    writeFileSync(join(project, ".env"), "secret");
+
+    const result = await attach(client, [{ path: ".env" }]);
+
+    expect(result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("attachments[0]: .env looks like it holds secrets") }] });
+    expect(kanri.requests).toEqual([]);
   });
 });

@@ -132,7 +132,7 @@ describe("importing a board's journey", () => {
 });
 
 describe("importing a board", () => {
-  // `Required` makes this fail to type-check when the board or card types gain a field
+  // `Required` makes this fail to type-check when the board or card types gain a field; coverId is optional
   const card = {
     color: "bg-red-600",
     description: "Ship it",
@@ -160,7 +160,8 @@ describe("importing a board", () => {
       releases: { dev: "2026-12-19T09:00:00.000Z" },
       finishedAt: "2026-12-20T09:00:00.000Z",
     },
-  } satisfies Required<Card>;
+    attachments: [],
+  } satisfies Required<Omit<Card, "coverId">>;
 
   const board = {
     background: { blur: "0px", brightness: "100%", src: "bg.png" },
@@ -197,5 +198,50 @@ describe("importing a board", () => {
   it("accepts boards and cards from older exports without the newer fields", () => {
     const old = { id: "b", title: "B", columns: [{ id: "c", title: "C", cards: [{ name: "Card", dueDate: null }] }] };
     expect(kanriBoardSchema.parse(old)).toEqual(old);
+  });
+});
+
+describe("attachments on import", () => {
+  const parse = (card: object) =>
+    kanriBoardSchema.parse({ id: "b", title: "B", columns: [{ id: "c", title: "C", cards: [{ name: "Card", ...card }] }] }).columns[0]!.cards[0]!;
+  const file = { id: "a1", kind: "file", name: "Shot", fileId: "tz4a98xxat96iws9zmbrgj3a", fileName: "shot.png", size: 10, addedBy: "user", createdAt: "2026-12-01T09:00:00.000Z" };
+  const link = { id: "a2", kind: "link", name: "Site", url: "https://example.com", addedBy: "agent", agentName: "claude-code", createdAt: "2026-12-01T09:00:00.000Z" };
+  const comment = { id: "m1", author: "user", text: "", createdAt: "2026-12-01T09:00:00.000Z" };
+
+  it("keeps files, links and the cover", () => {
+    expect(parse({ attachments: [file, link], coverId: "a1" })).toMatchObject({ attachments: [file, link], coverId: "a1" });
+  });
+
+  it("drops only the attachments it can't read or trust", () => {
+    const bad = [{ ...file, fileId: "../../secret" }, { ...file, fileName: "../x" }, { ...link, url: "javascript:alert(1)" }, "nonsense"];
+    expect(parse({ attachments: [...bad, link] }).attachments).toEqual([link]);
+  });
+
+  it("drops a later attachment that reuses an ID on the card", () => {
+    expect(parse({ attachments: [file, { ...link, id: "a1" }] }).attachments).toEqual([file]);
+  });
+
+  it("drops a file whose name is not clean, such as a colon or a trailing space", () => {
+    for (const fileName of ["a:b.png", "x.exe "]) {
+      expect(parse({ attachments: [{ ...file, fileName }] }).attachments).toEqual([]);
+    }
+  });
+
+  it("drops a cover that is not an image file", () => {
+    const pdf = { ...file, id: "a3", fileName: "plan.pdf" };
+    expect(parse({ attachments: [file, pdf, link], coverId: "a3" }).coverId).toBeUndefined();
+    expect(parse({ attachments: [file, pdf, link], coverId: "a2" }).coverId).toBeUndefined();
+    expect(parse({ attachments: [file, pdf, link], coverId: "a1" }).coverId).toBe("a1");
+  });
+
+  it("gives a file whose comment is gone to the card, and drops a cover that is gone", () => {
+    const card = parse({ attachments: [{ ...file, commentId: "gone" }], coverId: "gone" });
+    expect(card.attachments).toEqual([file]);
+    expect(card.coverId).toBeUndefined();
+  });
+
+  it("keeps a comment without text only if it has files", () => {
+    expect(parse({ comments: [comment], attachments: [{ ...file, commentId: "m1" }] }).comments).toHaveLength(1);
+    expect(parse({ comments: [comment] }).comments).toHaveLength(0);
   });
 });

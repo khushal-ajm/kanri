@@ -47,6 +47,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       :columns="boardContent.columns"
       :global-tags="boardContent?.globalTags ?? []"
       :journey="boardContent.journey"
+      :copies="copies.filter(({ owner }) => owner === currentlyActiveCardInfo.card?.id)"
       @closeModal="closeEditCardModal"
       @setCardColor="board.setCardColor"
       @setCardType="board.setCardType"
@@ -56,12 +57,19 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @setCardTitle="board.setCardName"
       @setCardDueDate="board.setCardDueDate"
       @setCardTags="board.setCardTags"
-      @addComment="board.addCardComment"
+      @addComment="addComment"
       @editComment="board.editCardComment"
       @deleteComment="removeComment"
       @setCardLinks="board.setCardLinks"
       @setCardOnJourney="board.setCardOnJourney"
       @setDeployment="board.setDeployment"
+      @attachFiles="attachFiles"
+      @attachLink="attachLink"
+      @renameAttachment="renameAttachment"
+      @removeAttachment="removeAttachment"
+      @setCover="setCover"
+      @locateAttachment="locateAttachment"
+      @dismissCopy="dismissCopy"
       @addGlobalTag="board.addGlobalTag"
       @openTagEdit="editTagModalVisible = true"
       @moveCard="moveActiveCard"
@@ -96,20 +104,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @confirmAction="columnRemoveDialog.confirm(true)"
     />
     <ModalConfirmation
-      :open="removeCommentModalVisible"
-      :close-button-text="$t('general.cancelAction')"
-      :confirm-button-text="$t('general.deleteAction')"
-      :title="$t('modals.editCard.commentDelete') + '?'"
-      @closeModal="commentRemoveDialog.cancel()"
-      @confirmAction="commentRemoveDialog.confirm(true)"
-    />
-    <ModalConfirmation
       :open="removeAllColumnCardsModalVisible"
       :close-button-text="$t('general.cancelAction')"
       :confirm-button-text="$t('general.deleteAction')"
       :title="$t('components.kanban.card.deleteAllColumnCardsConfirmationTitle') + '?'"
       @closeModal="allColumnCardsRemoveDialog.cancel()"
       @confirmAction="allColumnCardsRemoveDialog.confirm(true)"
+    />
+    <ModalConfirmation
+      class="above-modals"
+      :open="attachmentToOpen !== null"
+      :close-button-text="$t('general.cancelAction')"
+      :confirm-button-text="$t('components.attachments.openRiskyConfirm')"
+      :title="$t('components.attachments.openRiskyTitle', { name: attachmentToOpen?.attachment.fileName ?? '' })"
+      @closeModal="attachmentToOpen = null"
+      @confirmAction="attachmentToOpen?.open()"
     />
 
     <div class="bg-custom pointer-events-none absolute inset-0" :style="cssVars" />
@@ -171,7 +180,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           <DropdownMenuItem class="menu-item" @select="duplicateBoard">
             <PhCopy />{{ $t("general.duplicateAction") }}
           </DropdownMenuItem>
-          <DropdownMenuItem class="menu-item" @select="exportBoard(boardContent)">
+          <DropdownMenuItem class="menu-item" @select="exportBoard(boardContent, t, locale)">
             <PhExport />{{ $t("general.exportAction") }}
           </DropdownMenuItem>
           <div class="menu-separator" />
@@ -242,9 +251,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
+import type { CommentDone } from "@/components/card-editor/Comments.vue";
+import type { FailedCopy } from "@/composables/useFileCopies";
 import type { Card } from "@/types/kanban-types";
+import { discardFile, sourceName, type FileSource, type StoredFile } from "@/utils/attachmentFiles";
+import { agentDisplayName } from "@/utils/comments";
 import { applyDrag } from "@/utils/drag-n-drop";
-import emitter from "@/utils/emitter";
+import emitter, { type Events } from "@/utils/emitter";
 
 import {
   PhCopy,
@@ -261,6 +274,7 @@ import {
 import { DropdownMenuItem } from "radix-vue";
 
 import { exportBoard } from "@/utils/exportBoard";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useConfirmDialog } from "@vueuse/core";
 //@ts-expect-error this library doesn't have types
 import { Container, Draggable } from "vue3-smooth-dnd";
@@ -271,7 +285,7 @@ import { useBackgroundImage } from "@/composables/useBackgroundImage";
 const route = useRoute();
 const router = useRouter();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const settings = useSettingsStore();
 const { openModals } = useModalStack();
@@ -309,7 +323,6 @@ const activeCardColumnId = computed(() => {
 
 const removeColumnModalVisible = ref(false);
 const removeAllColumnCardsModalVisible = ref(false);
-const removeCommentModalVisible = ref(false);
 const deleteBoardModalVisible = ref(false);
 const renameBoardModalVisible = ref(false);
 
@@ -318,7 +331,6 @@ const journeySetupVisible = ref(false);
 
 const columnRemoveDialog = useConfirmDialog(removeColumnModalVisible);
 const allColumnCardsRemoveDialog = useConfirmDialog(removeAllColumnCardsModalVisible);
-const commentRemoveDialog = useConfirmDialog(removeCommentModalVisible);
 
 const board = useBoard(computed(() => route.params.id as string));
 const { board: boardContent } = board;
@@ -355,6 +367,7 @@ onMounted(async () => {
     boardContent.value.columns.length !== 0 ? boardContent.value.columns.length - 1 : -1;
 
   emitter.on("columnActionDone", onColumnActionDone);
+  emitter.on("confirmOpenAttachment", askToOpen);
 
   openLinkedCard();
 });
@@ -367,6 +380,7 @@ onBeforeUnmount(async () => {
   document.removeEventListener("keydown", keyDownListener);
 
   emitter.off("columnActionDone", onColumnActionDone);
+  emitter.off("confirmOpenAttachment", askToOpen);
 });
 
 const onColumnActionDone = () => {
@@ -587,7 +601,7 @@ const deleteActiveCard = () => {
  * Deleting. Everything here can be undone until the message goes away.
  */
 
-const { show: showMessage } = useToast();
+const { show: showMessage, showLater } = useToast();
 
 // The board ID is fixed at deletion, so Undo still works after opening another board
 const offerUndo = (message: string, restore: () => boolean) => {
@@ -633,20 +647,21 @@ const removeAllColumnCards = async (columnId: string) => {
   );
 };
 
-// Comments have no undo, so deleting one asks first
-const removeComment = async (columnId: string, cardId: string | undefined, commentId: string) => {
-  const column = boardContent.value.columns.find((c) => c.id === columnId);
-  const comment = column?.cards.find((c) => c.id === cardId)?.comments?.find((c) => c.id === commentId);
-  if (!comment) return;
+const removeComment = (columnId: string, cardId: string | undefined, commentId: string) => {
+  const target = activeCard();
+  const removed = board.deleteCardComment(columnId, cardId, commentId);
+  if (!removed || !cardId) return;
 
-  const excerpt = comment.text.length > 80 ? `${comment.text.slice(0, 80)}…` : comment.text;
-  emitter.emit("openModalWithCustomDescription", {
-    description: t("modals.editCard.commentDeleteConfirmation", { comment: excerpt }),
-  });
-
-  const { isCanceled } = await commentRemoveDialog.reveal();
-  if (isCanceled) return;
-  board.deleteCardComment(columnId, cardId, commentId);
+  const count = removed.attachments.length;
+  offerUndo(
+    count > 0
+      ? t("components.attachments.commentDeletedWithFiles", { count }, count)
+      : t("components.attachments.commentDeleted"),
+    () => {
+      const place = placeOf(target);
+      return !!place && boardsStore.restoreComment(place.boardId, cardId, removed);
+    }
+  );
 };
 
 const removeColumn = async (columnId: string) => {
@@ -670,6 +685,138 @@ const removeColumn = async (columnId: string) => {
   offerUndo(t("components.kanban.column.deletedColumn", { columnName: column.title }), () =>
     boardsStore.restoreColumn(boardId, removed)
   );
+};
+
+/**
+ * Attachments. The board and card are fixed when a copy starts, so it finishes even if the card is closed.
+ */
+
+const { copies, storeAll, dismiss: dismissCopy } = useFileCopies();
+const activeCard = () => {
+  const { id, number } = currentlyActiveCardInfo.card!;
+  return { boardId: boardContent.value.id, cardId: id!, number };
+};
+
+/** Where a card is now, or null when it is gone. It can have moved to another board, where its number finds it. */
+const placeOf = ({ boardId, cardId, number }: ReturnType<typeof activeCard>) => {
+  const column = boardsStore.boardById(boardId)?.columns.find(({ cards }) => cards.some(({ id }) => id === cardId));
+  if (column) return { boardId, columnId: column.id };
+  const found = number === undefined ? null : boardsStore.cardByNumber(number);
+  // Saved data can hold two cards with one number
+  return found?.card.id === cardId ? { boardId: found.board.id, columnId: found.column.id } : null;
+};
+
+/** What went wrong, one sentence per reason, naming the files. */
+const failureMessages = (failed: FailedCopy[]) =>
+  (["folder", "diskFull", "missing", "unreadable"] as const).flatMap((reason) => {
+    const names = failed.filter((failure) => failure.reason === reason).map(({ source }) => sourceName(source));
+    return names.length > 0 ? [t(`components.attachments.failedNamed.${reason}`, { names: names.join(", ") })] : [];
+  });
+
+const attachFiles = async (sources: FileSource[]) => {
+  const target = activeCard();
+  const { cardId } = target;
+  const start = Date.now();
+  const names: string[] = [];
+  const add = (file: StoredFile, index: number) => {
+    // The newest is listed first, so a millisecond each keeps them in the order I chose, whichever finishes first
+    const by = { addedBy: "user" as const, createdAt: new Date(start - index) };
+    const place = placeOf(target);
+    if (!place) return false;
+    const [added] = boardsStore.addAttachments(place.boardId, cardId, [{ kind: "file", ...file }], by);
+    if (added) names.push(added.name);
+    return !!added;
+  };
+
+  // The card can be deleted while its files are copied, and brought back with Undo
+  const homeless: [file: StoredFile, index: number][] = [];
+  const { failed } = await storeAll(sources, cardId, {
+    onStored: (file, index) => {
+      if (!add(file, index)) homeless.push([file, index]);
+    },
+  });
+  await Promise.all(homeless.filter(([file, index]) => !add(file, index)).map(([{ fileId }]) => discardFile(fileId)));
+
+  // The message names the folders, so they need no row
+  for (const copy of copies.value.filter(({ owner, reason }) => owner === cardId && reason === "folder")) dismissCopy(copy.key);
+  const messages = failureMessages(failed);
+  if (names.length === 1) messages.push(t("components.attachments.attached", { name: names[0]! }));
+  if (names.length > 1) messages.push(t("components.attachments.attachedMany", { count: names.length }, names.length));
+  if (messages.length > 0) showLater(messages.join(". "));
+};
+
+/** Adds a comment and its files together, or not at all. */
+const addComment = async (text: string, sources: FileSource[], done: CommentDone) => {
+  const target = activeCard();
+  const { cardId } = target;
+  const { stored, failed, cancelled } = await storeAll(sources, cardId, { showFailures: false });
+  const discardAll = () => Promise.all(stored.map(({ fileId }) => discardFile(fileId)));
+
+  const place = placeOf(target);
+  if (!place) {
+    await discardAll();
+    showLater(t("components.attachments.commentNotAdded"));
+    return;
+  }
+
+  if (failed.length > 0 || cancelled.length > 0) {
+    await discardAll();
+    if (!done({ failed, cancelled })) {
+      showLater([t("components.attachments.commentNotAdded"), ...failureMessages(failed)].join(". "));
+    }
+    return;
+  }
+  const attachments = stored.map((file) => ({ kind: "file" as const, ...file }));
+  boardsStore.addComment(place.boardId, place.columnId, cardId, { author: "user", text, attachments });
+  done({ failed, cancelled });
+};
+
+const attachLink = (url: string, name: string) => {
+  const { boardId, cardId } = activeCard();
+  boardsStore.addAttachments(boardId, cardId, [{ kind: "link", url, name }], { addedBy: "user" });
+};
+
+const renameAttachment = (id: string, name: string) => {
+  const { boardId, cardId } = activeCard();
+  boardsStore.renameAttachment(boardId, cardId, id, name);
+};
+
+const setCover = (id: string | null) => {
+  const { boardId, cardId } = activeCard();
+  boardsStore.setCover(boardId, cardId, id);
+};
+
+const removeAttachment = (id: string) => {
+  const target = activeCard();
+  const { boardId, cardId } = target;
+  const removed = boardsStore.removeAttachment(boardId, cardId, id);
+  if (!removed) return;
+  offerUndo(t("components.attachments.removed", { name: removed.attachment.name }), () => {
+    const place = placeOf(target);
+    return !!place && boardsStore.restoreAttachment(place.boardId, cardId, removed);
+  });
+};
+
+const locateAttachment = async (id: string) => {
+  const target = activeCard();
+  const { cardId } = target;
+  const path = await openDialog({ multiple: false });
+  if (!path) return;
+  const { stored: [file], failed } = await storeAll([{ path }], cardId);
+  const place = placeOf(target);
+  if (file && place && boardsStore.replaceAttachmentFile(place.boardId, cardId, id, file)) return;
+
+  if (file) await discardFile(file.fileId); // the attachment is gone
+  if (failed.length > 0) showLater(failureMessages(failed).join(". "));
+};
+
+// Agents can attach files that run something, so opening one asks first. The question gives
+// the file's real name, as the agent chooses the one shown
+const attachmentToOpen = ref<Events["confirmOpenAttachment"] | null>(null);
+const askToOpen = (request: Events["confirmOpenAttachment"]) => {
+  const agent = agentDisplayName(request.attachment.agentName) ?? t("modals.editCard.commentAuthorAgent");
+  emitter.emit("openModalWithCustomDescription", { description: t("components.attachments.openRisky", { agent }) });
+  attachmentToOpen.value = request;
 };
 
 /**
@@ -763,7 +910,7 @@ useCommands(() => {
       icon: PhPushPin,
       run: toggleBoardPin,
     },
-    { id: "export", name: t("pages.kanban.exportBoardAction"), icon: PhExport, run: () => exportBoard(boardContent.value) },
+    { id: "export", name: t("pages.kanban.exportBoardAction"), icon: PhExport, run: () => exportBoard(boardContent.value, t, locale.value) },
   ];
 });
 

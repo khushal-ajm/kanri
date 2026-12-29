@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import type { Page } from "@playwright/test";
-import { expect, sampleData, savedData, test } from "./fixtures";
+import { expect, sampleData, savedData, test, untilReloaded } from "./fixtures";
 
 test("loading does not change saved boards or pins", async ({ page }) => {
   await page.goto("/");
@@ -72,9 +72,7 @@ for (const failing of ["boards", "pins"]) {
       await expect(page.getByRole("button", { name: /new board/i })).toHaveCount(0);
       await expect(page.getByRole("navigation")).toHaveCount(0);
 
-      const reloaded = page.waitForEvent("load");
-      await alert.getByRole("button", { name: "Try again" }).click();
-      await reloaded;
+      await untilReloaded(page, () => alert.getByRole("button", { name: "Try again" }).click());
       await expect(alert).toBeVisible();
 
       await page.waitForTimeout(400); // autosave waits 100ms
@@ -102,7 +100,7 @@ for (const { source, button, files } of [
 
     test("keeps the imported board after the next save", async ({ page }) => {
       await page.goto("/import");
-      await page.getByRole("button", { name: button }).first().click();
+      await untilReloaded(page, () => page.getByRole("button", { name: button }).first().click());
       await expect(page.getByRole("navigation").getByRole("link", { name: "Imported" })).toBeVisible();
 
       await createBoard(page, "Trip to Lisbon");
@@ -128,6 +126,11 @@ const dataWithEveryField = () => {
       { id: "m1", author: "agent", agentName: "claude-code", text: "Draft is **ready**", createdAt: "2026-12-11T09:00:00.000Z" },
       { id: "m2", author: "user", text: "Thanks", createdAt: "2026-12-12T09:00:00.000Z", editedAt: "2026-12-12T10:00:00.000Z" },
     ],
+    attachments: [
+      { id: "a1", kind: "link", name: "Plan", url: "https://example.com", commentId: "m1", addedBy: "agent", agentName: "claude-code", createdAt: "2026-12-11T09:00:00.000Z" },
+      { id: "a2", kind: "file", name: "Shot", fileId: "s".repeat(24), fileName: "shot.png", size: 4, sha256: "ab", addedBy: "user", createdAt: "2026-12-11T09:00:00.000Z" },
+    ],
+    coverId: "a2",
   });
   return data;
 };
@@ -144,9 +147,7 @@ test.describe("exporting all data and importing it again", () => {
     await expect.poll(() => boardTitles(page)).toContain("Trip to Lisbon");
 
     await page.goto("/import");
-    const reloaded = page.waitForEvent("load");
-    await page.getByRole("button", { name: "From Kanri" }).nth(1).click();
-    await reloaded;
+    await untilReloaded(page, () => page.getByRole("button", { name: "From Kanri" }).nth(1).click());
     await expect(page.getByRole("navigation").getByRole("link", { name: "Product Launch" })).toBeVisible();
     await page.waitForTimeout(400); // autosave waits 100ms
     // Imported cards are always renumbered, after the highest number handed out so far
@@ -174,7 +175,7 @@ test.describe("importing a single Kanri board", () => {
 
   test("keeps every board and card field", async ({ page }) => {
     await page.goto("/import");
-    await page.getByRole("button", { name: "From Kanri" }).first().click();
+    await untilReloaded(page, () => page.getByRole("button", { name: "From Kanri" }).first().click());
     await expect(page.getByRole("navigation").getByRole("link", { name: "Imported" })).toBeVisible();
     await page.waitForTimeout(400); // autosave waits 100ms
     const boards = (await savedData(page)).boards as { id: string }[];
@@ -200,9 +201,7 @@ test.describe("importing all data", () => {
     await expect(agentAccess).not.toBeChecked();
 
     await page.goto("/import");
-    const reloaded = page.waitForEvent("load");
-    await page.getByRole("button", { name: "From Kanri" }).nth(1).click();
-    await reloaded;
+    await untilReloaded(page, () => page.getByRole("button", { name: "From Kanri" }).nth(1).click());
     await expect(page.getByRole("navigation").getByRole("link", { name: "Product Launch" })).toBeVisible();
     expect((await savedData(page)).agentAccessEnabled).toBe(false);
     await page.goto("/settings");

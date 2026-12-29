@@ -19,7 +19,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <DropdownMenuRoot>
+  <DropdownMenuRoot @update:open="(open: boolean) => $emit('openChange', open)">
     <DropdownMenuTrigger asChild>
       <slot name="trigger" />
     </DropdownMenuTrigger>
@@ -27,7 +27,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
     <DropdownMenuPortal to=".default-layout">
       <DropdownMenuContent
         :align="align"
-        :class="classes"
+        :class="[classes, contentClass]"
         :side-offset="sideOffset"
         @close-auto-focus="$emit('closeAutoFocus', $event)"
       >
@@ -42,15 +42,17 @@ withDefaults(
   defineProps<{
     align?: "start" | "center" | "end" | undefined;
     sideOffset?: number;
+    contentClass?: string;
   }>(),
   {
     align: undefined,
     sideOffset: 5,
+    contentClass: undefined,
   }
 );
 
 // Sent as the menu closes, just before it gives focus back to its button
-defineEmits<{ closeAutoFocus: [event: Event] }>();
+defineEmits<{ closeAutoFocus: [event: Event]; openChange: [open: boolean] }>();
 
 const globalSettingsStore = useSettingsStore();
 

@@ -22,6 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { z } from "zod";
 import { maxBlockedBy } from "@/utils/cardLinks";
 import { hasCommentText, maxCommentLength } from "@/utils/comments";
+import { cleanFileName, fileKind, isBareFileName, isFileId, isWebUrl } from "@/utils/attachments";
 import { JOURNEY_STEP_STATE_VALUES } from "@/utils/journeyValues";
 
 export const kanriThemeSchema = z.object({
@@ -50,12 +51,52 @@ const kanriCommentSchema = z.object({
   id: z.string(),
   author: z.enum(["user", "agent"]),
   agentName: z.string().optional(),
-  text: z.string().max(maxCommentLength).refine(hasCommentText),
+  text: z.string().max(maxCommentLength),
   createdAt: z.string(),
   editedAt: z.string().optional(),
 });
 
 const isDate = (value: string) => !Number.isNaN(Date.parse(value));
+
+const kanriAttachmentSchema = z
+  .object({
+    id: z.string().min(1),
+    kind: z.enum(["file", "link"]),
+    name: z.string().min(1),
+    commentId: z.string().optional(),
+    addedBy: z.enum(["user", "agent"]),
+    agentName: z.string().optional(),
+    createdAt: z.string().refine(isDate),
+    fileId: z.string().refine(isFileId).optional(),
+    fileName: z.string().refine(isBareFileName).refine((name) => cleanFileName(name) === name).optional(),
+    size: z.number().nonnegative().optional(),
+    sha256: z.string().optional(),
+    url: z.string().refine(isWebUrl).optional(),
+  })
+  .refine((a) => (a.kind === "link" ? !!a.url : !!a.fileId && !!a.fileName));
+
+type ParsedAttachments = {
+  comments?: z.infer<typeof kanriCommentSchema>[];
+  attachments?: z.infer<typeof kanriAttachmentSchema>[];
+  coverId?: string;
+};
+
+/** Drops links between a card's comments, attachments and cover that lead nowhere, and repeated attachment IDs. */
+const withAttachmentLinks = <T extends ParsedAttachments>(card: T): T => {
+  const commentIds = new Set(card.comments?.map((comment) => comment.id));
+  // The first attachment with an ID is kept; later ones with the same ID are dropped
+  const unique = card.attachments?.filter((attachment, index, all) => all.findIndex((other) => other.id === attachment.id) === index);
+  const attachments = unique?.map(({ commentId, ...rest }) =>
+    commentId !== undefined && commentIds.has(commentId) ? { ...rest, commentId } : rest,
+  );
+  const withFiles = new Set(attachments?.map((a) => ("commentId" in a ? a.commentId : undefined)));
+  const result = { ...card };
+  if (attachments) result.attachments = attachments;
+  if (card.comments) result.comments = card.comments.filter((c) => hasCommentText(c.text) || withFiles.has(c.id));
+  // A cover is only ever an image file
+  if (!attachments?.some((a) => a.id === card.coverId && fileKind(a) === "image")) delete result.coverId;
+  return result;
+};
 
 /** An object that keeps only the entries whose value it can read. */
 const readableEntries = <T>(value: z.ZodType<T>) =>
@@ -129,6 +170,13 @@ const kanriCardSchema = z.object({
     .array(z.unknown())
     .transform((comments) => comments.flatMap((comment) => kanriCommentSchema.safeParse(comment).data ?? []))
     .optional(),
+  // An attachment it can't read or trust is dropped, instead of rejecting the whole file
+  attachments: z
+    .array(z.unknown())
+    .transform((attachments) => attachments.flatMap((attachment) => kanriAttachmentSchema.safeParse(attachment).data ?? []))
+    .optional()
+    .catch(undefined),
+  coverId: z.string().optional().catch(undefined),
   // Card links, by card number; renumbered with the cards on import
   // Repeats are removed and the list cut to the limit, so a hand-edited list still imports
   blockedBy: z
@@ -139,7 +187,7 @@ const kanriCardSchema = z.object({
   parent: z.number().int().positive().optional().catch(undefined),
   // Without a journey it can read, the steps can still be read from the column and tags
   journey: kanriJourneySchema.optional().catch(undefined),
-});
+}).transform(withAttachmentLinks);
 
 const kanriColumnSchema = z.object({
   cards: z.array(kanriCardSchema),
@@ -233,6 +281,11 @@ export const trelloJsonSchema = z.object({
       idChecklists: z.array(z.string()),
       idList: z.string(),
       name: z.string(),
+      // An unexpected shape only loses the links, never the import
+      attachments: z
+        .array(z.object({ name: z.string(), url: z.string(), date: z.string() }).nullable().catch(null))
+        .optional()
+        .catch(undefined),
     })
   ),
   checklists: z.array(

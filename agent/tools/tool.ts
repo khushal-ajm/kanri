@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import type { useBoardsStore } from "@/stores/boards";
-import type { ToolInput, ToolName } from "../catalogue";
+import type { HandlerInput, ToolName } from "../catalogue";
 
 /** The boards store, as agent code reaches it. */
 export type Boards = ReturnType<typeof useBoardsStore>;
@@ -37,7 +37,7 @@ export interface ToolContext {
  * `AgentError` for anything the agent can correct.
  */
 export type ToolImplementation<N extends ToolName> = (
-  input: ToolInput<N>,
+  input: HandlerInput<N>,
   context: ToolContext,
 ) => Record<string, unknown> | Promise<Record<string, unknown>>;
 

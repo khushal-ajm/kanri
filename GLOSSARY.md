@@ -40,6 +40,14 @@ _Avoid_: Category, kind
 A checklist entry inside a card, which is either finished or not.
 _Avoid_: Task, todo, checklist item
 
+**Attachment**:
+A file or web link on a card, added to the card itself or with one of its comments. Kanri keeps its own copy of a file.
+_Avoid_: Upload, asset, document
+
+**Cover**:
+The attached image shown at the top of a card on the board. Only the user chooses it.
+_Avoid_: Thumbnail, banner
+
 **Tag**:
 A labelled, coloured marker defined once on a board and applied to any of that board's cards.
 _Avoid_: Label, category

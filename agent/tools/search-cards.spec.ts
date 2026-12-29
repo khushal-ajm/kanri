@@ -92,6 +92,7 @@ describe("kanri_search_cards", () => {
       subtasks: { finished: 0, total: 0 },
       blockedBy: [],
       parent: null,
+      attachmentCount: 0,
       board: { id: "app", title: "App" },
       column: { id: "todo", title: "Todo" },
     });

@@ -26,7 +26,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { watch } from "vue";
 import { z } from "zod/v4";
 import { useBoardsStore } from "@/stores/boards";
-import { catalogue, isToolName } from "./catalogue";
+import { catalogue, isToolName, stagedInput } from "./catalogue";
 import { messages, toolError, toolSuccess, type ToolResult } from "./protocol";
 import { tools } from "./tools";
 import { AgentError, type ToolImplementation } from "./tools/tool";
@@ -78,11 +78,13 @@ export const createAgentHandler = ({ loadTimeoutMs = 5000, accessEnabled = () =>
       if (!isToolName(request.tool)) {
         return toolError(`Unknown tool "${request.tool}". Kanri's tools are: ${Object.keys(catalogue).join(", ")}.`);
       }
-      const parsed = catalogue[request.tool].input.safeParse(request.arguments ?? {});
+      const { tool } = request;
+      const schema = Object.hasOwn(stagedInput, tool) ? stagedInput[tool as keyof typeof stagedInput] : catalogue[tool].input;
+      const parsed = schema.safeParse(request.arguments ?? {});
       if (!parsed.success) return toolError(`Invalid input: ${z.prettifyError(parsed.error)}`);
 
       const run = tools[request.tool] as ToolImplementation<typeof request.tool>;
-      return toolSuccess(await run(parsed.data, { boards, agentName: agentNameOf(request.agent) }));
+      return toolSuccess(await run(parsed.data as Parameters<typeof run>[0], { boards, agentName: agentNameOf(request.agent) }));
     } catch (error) {
       if (error instanceof AgentError) return toolError(error.message);
       console.error("Agent request failed:", error);

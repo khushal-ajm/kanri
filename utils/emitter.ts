@@ -19,14 +19,16 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import type { Board } from "@/types/kanban-types";
+import type { Attachment, Board } from "@/types/kanban-types";
 
 import mitt from "mitt";
 
-type Events = {
+export type Events = {
   columnActionDone: void;
   columnDraggingOff: void;
   columnDraggingOn: void;
+
+  confirmOpenAttachment: { attachment: Attachment; open: () => Promise<void> };
 
   enableColumnCardAddMode: string;
   enableColumnTitleEditing: string;

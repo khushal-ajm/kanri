@@ -31,12 +31,16 @@ const tauriFile = vi.hoisted(() => ({
   saves: 0,
   failSaves: false,
   failReads: false,
+  attempts: 0,
+  onSave: undefined as ((attempt: number) => void) | undefined,
   reset(disk: Record<string, unknown> = {}) {
     this.disk = JSON.parse(JSON.stringify(disk));
     this.data = JSON.parse(JSON.stringify(disk));
     this.saves = 0;
     this.failSaves = false;
     this.failReads = false;
+    this.attempts = 0;
+    this.onSave = undefined;
   },
 }));
 
@@ -50,6 +54,7 @@ vi.mock("@tauri-apps/plugin-store", () => ({
       tauriFile.data[key] = JSON.parse(JSON.stringify(value));
     }
     async save() {
+      tauriFile.onSave?.(++tauriFile.attempts);
       if (tauriFile.failSaves) throw new Error("disk full");
       tauriFile.saves++;
       tauriFile.disk = JSON.parse(JSON.stringify(tauriFile.data));
@@ -269,6 +274,29 @@ describe("boards store", () => {
       expect(id).toBeTruthy();
       expect(savedBoards()[0]!.columns[0]!.cards[0]!.id).toBe(id);
     });
+
+    // Duplicating a board used to keep the original's card IDs
+    it("gives a card a new ID when an earlier one on any board has the same, and saves it", async () => {
+      const cards = (...names: string[]) => names.map((name) => ({ id: name[0], name }));
+      tauriFile.reset({
+        boards: [
+          { id: "b1", title: "Trip", columns: [{ id: "c1", title: "Todo", cards: cards("a1", "b1") }] },
+          { id: "b2", title: "Trip (duplicate)", columns: [
+            { id: "c1", title: "Todo", cards: cards("a2", "c2") },
+            { id: "c2", title: "Done", cards: cards("a3") },
+          ] },
+        ],
+      });
+      const store = useBoardsStore();
+      await store.init();
+      await store.whenSaved();
+
+      const all = savedBoards().flatMap((b) => b.columns.flatMap((c) => c.cards));
+      const idOf = (name: string) => all.find((card) => card.name === name)!.id;
+      expect(["a1", "b1", "c2"].map(idOf)).toEqual(["a", "b", "c"]);
+      expect(all.every(({ id }) => id)).toBe(true);
+      expect(new Set(all.map(({ id }) => id)).size).toBe(5);
+    });
   });
 
   describe("card numbers", () => {
@@ -388,6 +416,16 @@ describe("boards store", () => {
       const copy = store.boards.at(-1)!;
       expect(copy.columns[0]!.cards.map((c) => c.number)).toEqual([7]);
       expect(cardsOf(store, "b1", "todo").map((c) => c.number)).toEqual([1]);
+    });
+
+    it("gives every card of a duplicated board a new ID", async () => {
+      const store = await loadedWith(5);
+      store.createCard("b1", "todo", { id: "d", name: "---" });
+      store.duplicateBoard("b1");
+      const ids = [...cardsOf(store, "b1", "todo"), ...store.boards.at(-1)!.columns[0]!.cards].map((c) => c.id);
+      expect(ids.slice(0, 2)).toEqual(["a", "d"]);
+      expect(ids.every((id) => id)).toBe(true);
+      expect(new Set(ids).size).toBe(4);
     });
 
     it("numbers a divider that is turned into a card", async () => {
@@ -651,5 +689,138 @@ describe("card journeys", () => {
     store.changeJourney("b", "doing", "a", { isOn: true });
     store.duplicateCard("b", "doing", "a");
     expect(store.boards[0]!.columns[0]!.cards.at(-1)!.journey).toBeUndefined();
+  });
+});
+
+describe("saving imported boards", () => {
+  const board = (id: string, title = id) => ({ id, title, columns: [{ id: `${id}-col`, title: "Todo", cards: [{ id: `${id}-card`, name: "Card" }] }] });
+  const titles = () => savedBoards().map((b) => b.title);
+
+  const start = async () => {
+    setActivePinia(createPinia());
+    tauriFile.reset({ boards: [board("old")], pins: [{ id: "old", title: "old" }], lastCardNumber: 7 });
+    const store = useBoardsStore();
+    await store.init();
+    await store.whenSaved();
+    return store;
+  };
+
+  it("keeps a board changed while the files were copied, and numbers after it", async () => {
+    const store = await start();
+    const saving = store.applyImport([board("new")], { numbering: { after: 3, keepOtherLinks: false } });
+    // Still waiting for pending saves: an agent adds a board now
+    store.createBoard("Meanwhile", [{ id: "m", title: "Todo", cards: [{ id: "mc", name: "Card" }] }]);
+    await saving;
+
+    expect(titles()).toEqual(["old", "Meanwhile", "new"]);
+    const numbers = store.boards.flatMap((b) => b.columns[0]!.cards.map((c) => c.number));
+    expect(new Set(numbers).size).toBe(3);
+    expect(tauriFile.disk.lastCardNumber).toBe(Math.max(...(numbers as number[])));
+  });
+
+  it("is not undone by a change made before the reload", async () => {
+    const store = await start();
+    await store.applyImport([board("new")], { replace: true, pins: [{ id: "new", title: "new" }] });
+    expect(titles()).toEqual(["new"]);
+
+    store.createBoard("Later", []);
+    await store.whenSaved();
+    expect(titles()).toEqual(["new", "Later"]);
+    expect(tauriFile.disk.pins).toEqual([{ id: "new", title: "new" }]);
+  });
+
+  it("leaves the pins and cards alone when not given any", async () => {
+    const store = await start();
+    await store.applyImport([board("new")], { replace: true });
+    expect(tauriFile.disk.pins).toEqual([{ id: "old", title: "old" }]);
+    expect(savedBoards()[0]!.columns[0]!.cards[0]).not.toHaveProperty("number");
+    await store.applyImport([], { replace: true, pins: null });
+    expect(tauriFile.disk.pins).toEqual([]);
+  });
+
+  it("gives a board whose ID has been taken meanwhile a new one", async () => {
+    const store = await start();
+    await store.applyImport([board("old", "copy"), board("x"), board("x")]);
+    const ids = savedBoards().map((b) => b.id);
+    expect(ids[0]).toBe("old");
+    expect(ids[2]).toBe("x");
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it("gives imported cards new IDs when a card already here has the same ones, without a reload", async () => {
+    const store = await start();
+    await store.applyImport([board("old", "copy"), board("new")]);
+    const ids = savedBoards().map((b) => b.columns[0]!.cards[0]!.id);
+    expect(ids[0]).toBe("old-card");
+    expect(ids[1]).toBeTruthy();
+    expect(ids[1]).not.toBe("old-card");
+    expect(ids[2]).toBe("new-card");
+  });
+
+  it("changes nothing when the pending changes can't be saved, or the boards never loaded", async () => {
+    const store = await start();
+    tauriFile.failSaves = true;
+    await expect(store.applyImport([board("new")])).rejects.toThrow("disk full");
+    expect(store.boards.map((b) => b.id)).toEqual(["old"]);
+
+    setActivePinia(createPinia());
+    await expect(useBoardsStore().applyImport([board("new")])).rejects.toThrow("not loaded");
+  });
+
+  describe("when the save of an import fails", () => {
+    /** The save of pending changes works, and the one holding the import fails. */
+    const failSecondSave = (meanwhile?: () => void) => {
+      tauriFile.attempts = 0;
+      tauriFile.onSave = (attempt) => {
+        if (attempt !== 2) return;
+        meanwhile?.();
+        throw new Error("disk full");
+      };
+    };
+    const inMemory = () => (tauriFile.data.boards as { title: string }[]).map((b) => b.title);
+
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("takes the added boards out again, and keeps a change made meanwhile", async () => {
+      const store = await start();
+      failSecondSave(() => store.createBoard("Meanwhile", [{ id: "m", title: "Todo", cards: [{ id: "mc", name: "Card" }] }]));
+      await expect(store.applyImport([board("new")], { numbering: { after: 20, keepOtherLinks: false } })).rejects.toThrow("disk full");
+
+      expect(store.boards.map((b) => b.title)).toEqual(["old", "Meanwhile"]);
+      expect(store.lastCardNumber).toBeGreaterThan(20); // skipped numbers are harmless, reused ones are not
+      await vi.waitFor(() => expect(inMemory()).toEqual(["old", "Meanwhile"]));
+      await store.whenSaved();
+      expect(titles()).toEqual(["old", "Meanwhile"]);
+    });
+
+    it("puts the replaced boards and pins back", async () => {
+      const store = await start();
+      failSecondSave();
+      const replacing = store.applyImport([board("new")], { replace: true, pins: [{ id: "new", title: "new" }], numbering: { after: 20, keepOtherLinks: true } });
+      await expect(replacing).rejects.toThrow("disk full");
+
+      expect(store.boards.map((b) => b.title)).toEqual(["old"]);
+      expect(store.pins).toEqual([{ id: "old", title: "old" }]);
+      expect(store.lastCardNumber).toBe(21);
+      // Undoing saves by itself, so the plugin does not keep the import either
+      await vi.waitFor(() => expect(inMemory()).toEqual(["old"]));
+      await store.whenSaved();
+      expect(titles()).toEqual(["old"]);
+      expect(tauriFile.disk.pins).toEqual([{ id: "old", title: "old" }]);
+    });
+
+    it("handles the undo's own save failing", async () => {
+      const store = await start();
+      tauriFile.attempts = 0;
+      tauriFile.onSave = (attempt) => {
+        if (attempt > 1) throw new Error("disk full");
+      };
+      await expect(store.applyImport([board("new")])).rejects.toThrow("disk full");
+      await vi.waitFor(() => expect(tauriFile.attempts).toBe(3));
+      expect(store.boards.map((b) => b.title)).toEqual(["old"]);
+    });
   });
 });

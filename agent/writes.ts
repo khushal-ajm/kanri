@@ -44,8 +44,10 @@ export const changeCard = async <Change extends { previous: Record<string, unkno
   const found = findCard(store, cardNumber);
   if (cardVersion(found.card) !== version) throw staleVersion();
   const { previous, ...reply } = mutate(found);
+  // Taken with the reply: an edit made while saving must leave this version stale
+  const changed = cardVersion(found.card);
   await store.whenSaved();
-  return { cardNumber, version: cardVersion(found.card), ...reply, previous };
+  return { cardNumber, version: changed, ...reply, previous };
 };
 
 /**

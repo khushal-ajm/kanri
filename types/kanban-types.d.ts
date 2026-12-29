@@ -82,6 +82,30 @@ export declare interface CardComment {
   editedAt?: Date | string;
 }
 
+/** A file or web link on a card, added to the card itself or with a comment. */
+export declare interface Attachment {
+  /** Unique within its card. */
+  id: string;
+  kind: "file" | "link";
+  /** Shown to the user, who can change it. */
+  name: string;
+  /** The comment it was added with. Without it, it was added to the card itself. */
+  commentId?: string;
+  addedBy: "user" | "agent";
+  /** The agent's MCP client name, such as `claude-code`, when an agent added it. */
+  agentName?: string;
+  createdAt: Date | string;
+  /** The stored copy, in `attachments/files/<fileId>/<fileName>`. Copies of a card share it. */
+  fileId?: string;
+  fileName?: string;
+  /** In bytes. */
+  size?: number;
+  /** Only on files from agents: recognises the same file sent twice. */
+  sha256?: string;
+  /** Links only: http or https. */
+  url?: string;
+}
+
 export declare type CardType = (typeof import("../utils/cardValues").CARD_TYPE_VALUES)[number];
 
 export declare type CardPriority = (typeof import("../utils/cardValues").CARD_PRIORITY_VALUES)[number];
@@ -127,6 +151,10 @@ export declare interface Card {
   tags?: Array<Tag> | null;
   /** Oldest first. */
   comments?: Array<CardComment>;
+  /** Oldest first, those from comments included. */
+  attachments?: Attachment[];
+  /** ID of the attachment shown as the card's cover. Only the user sets it. */
+  coverId?: string;
   /** Card numbers of the cards this card is blocked by. A number may belong to a card since deleted. */
   blockedBy?: number[];
   /** Card number of this card's parent card. */

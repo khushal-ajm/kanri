@@ -29,6 +29,19 @@ limitations under the License.
         @click="open"
         @keydown.enter.self.prevent="open"
       >
+        <!-- `loading` must stay before `src`: Vue sets attributes in this order, and WebKit starts loading at `src` -->
+        <!-- eslint-disable vue/attributes-order -->
+        <img
+          v-if="coverUrl"
+          class="card-cover"
+          loading="lazy"
+          decoding="async"
+          :src="coverUrl"
+          alt=""
+          draggable="false"
+          @error="onCoverError"
+        >
+        <!-- eslint-enable vue/attributes-order -->
         <textarea
           v-if="isRenaming"
           ref="nameInput"
@@ -101,6 +114,16 @@ limitations under the License.
             <span aria-hidden="true">{{ commentCount }}</span>
           </span>
           <span
+            v-if="attachmentCount > 0"
+            class="card-detail"
+            role="img"
+            :aria-label="$t('components.kanban.card.attachments', attachmentCount)"
+            :title="$t('components.kanban.card.attachments', attachmentCount)"
+          >
+            <PhPaperclip class="size-[1.15em]" aria-hidden="true" />
+            <span aria-hidden="true">{{ attachmentCount }}</span>
+          </span>
+          <span
             v-if="card.blockedBy?.length"
             class="card-detail"
             role="img"
@@ -168,6 +191,8 @@ limitations under the License.
 
 <script setup lang="ts">
 import type { Card } from "@/types/kanban-types";
+import { existingFileUrl } from "@/utils/attachmentFiles";
+import { fileKind } from "@/utils/attachments";
 import { CARD_PRIORITIES, CARD_TYPES } from "@/utils/cardFields";
 import { isDivider as isDividerCard } from "@/utils/cardValues";
 import { ensureReadable } from "@/utils/contrast";
@@ -180,6 +205,7 @@ import {
   PhCopy,
   PhDotsThree,
   PhLockSimple,
+  PhPaperclip,
   PhPencilSimple,
   PhTextAlignLeft,
   PhTrash,
@@ -242,6 +268,36 @@ const taskCount = computed(() => props.card.tasks?.length ?? 0);
 const finishedCount = computed(() => props.card.tasks?.filter((task) => task.finished).length ?? 0);
 const commentCount = computed(() => props.card.comments?.length ?? 0);
 
+const attachmentCount = computed(() => props.card.attachments?.length ?? 0);
+
+const cover = computed(() => {
+  if (isDivider.value) return undefined;
+  const attachment = props.card.attachments?.find(({ id }) => id === props.card.coverId);
+  return attachment && fileKind(attachment) === "image" ? attachment : undefined;
+});
+// Empty while there is no cover to show. Looked up again only when the cover's file changes.
+const coverUrl = ref("");
+watch(
+  () => cover.value?.fileId,
+  async (fileId) => {
+    const attachment = cover.value;
+    let url = "";
+    try {
+      if (attachment) url = await existingFileUrl(attachment);
+    } catch (error) {
+      console.warn("Could not look for a card cover:", error);
+    }
+    // The cover may have changed again meanwhile
+    if (cover.value?.fileId === fileId) coverUrl.value = url;
+  },
+  { immediate: true },
+);
+
+// A late error may be from a picture the cover showed before
+const onCoverError = (event: Event) => {
+  if ((event.target as HTMLImageElement).getAttribute("src") === coverUrl.value) coverUrl.value = "";
+};
+
 // Keeps "in 5 minutes" and overdue dates right while the board stays open
 const now = useNow({ interval: 60_000 });
 const overdue = computed(
@@ -257,7 +313,7 @@ const hasDetails = computed(
   () =>
     !isDivider.value &&
     (!!props.card.number || fields.value.length > 0 || hasDescription.value || taskCount.value > 0 || !!props.card.dueDate || commentCount.value > 0 ||
-      !!props.card.blockedBy?.length || !!props.card.parent)
+      attachmentCount.value > 0 || !!props.card.blockedBy?.length || !!props.card.parent)
 );
 
 const open = () => {
@@ -322,6 +378,19 @@ const saveName = () => {
 .is-card:hover,
 .is-card:focus-within {
   box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Reaches the card's edges, over its padding. The card grows once the file is found; the fixed height
+   keeps it from moving again when the picture loads. */
+.card-cover {
+  flex-shrink: 0;
+  width: calc(100% + 1.72em);
+  max-width: none;
+  height: 8.6em;
+  margin: -0.78em -0.86em 0.2em;
+  border-radius: 10px 10px 0 0;
+  object-fit: cover;
+  object-position: top;
 }
 
 .is-card:focus-visible {

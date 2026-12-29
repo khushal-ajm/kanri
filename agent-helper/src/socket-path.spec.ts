@@ -5,7 +5,7 @@
 // @vitest-environment node
 
 import { describe, expect, it } from "vitest";
-import { resolveOffMarkerPath, resolveSocketPath } from "./socket-path";
+import { resolveDataDir, resolveOffMarkerPath, resolveSocketPath } from "./socket-path";
 
 describe("resolveSocketPath", () => {
   it("uses KANRI_SOCKET when it is set", () => {
@@ -42,5 +42,20 @@ describe("resolveOffMarkerPath", () => {
     expect(
       resolveOffMarkerPath("\\\\.\\pipe\\tech.trobonox.kanri.agent-dev", { APPDATA: "C:\\Users\\me\\AppData\\Roaming" }, "win32"),
     ).toBe("C:\\Users\\me\\AppData\\Roaming\\tech.trobonox.kanri\\agent-dev.off");
+  });
+});
+
+describe("resolveDataDir", () => {
+  it("is the folder of Kanri's socket on macOS and Linux", () => {
+    expect(resolveDataDir({ HOME: "/Users/me" }, "darwin")).toBe("/Users/me/Library/Application Support/tech.trobonox.kanri");
+    expect(resolveDataDir({ HOME: "/home/me" }, "linux")).toBe("/home/me/.local/share/tech.trobonox.kanri");
+    expect(resolveDataDir({ HOME: "/home/me", XDG_DATA_HOME: "/data" }, "linux")).toBe("/data/tech.trobonox.kanri");
+    expect(resolveDataDir({ KANRI_SOCKET: "/tmp/k/agent.sock" }, "darwin")).toBe("/tmp/k");
+  });
+
+  it("is in the roaming app data folder on Windows, whatever the pipe is called", () => {
+    expect(resolveDataDir({ APPDATA: "C:\\Users\\me\\AppData\\Roaming", KANRI_SOCKET: "\\\\.\\pipe\\custom" }, "win32")).toBe(
+      "C:\\Users\\me\\AppData\\Roaming\\tech.trobonox.kanri",
+    );
   });
 });

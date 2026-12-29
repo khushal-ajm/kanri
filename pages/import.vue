@@ -22,18 +22,23 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
   <main class="mx-auto max-w-[768px] px-6 pb-4 pt-8">
     <h1 class="mb-6 text-[28px] font-semibold tracking-tight">{{ $t("pages.import.importExportHeading") }}</h1>
 
+    <p v-if="copying" role="status" class="text-dim mb-4 text-[13px]">{{ $t("pages.import.copyingFiles") }}</p>
+
     <SettingGroup :title="$t('general.importAction')">
       <div class="px-5 py-4">
         <h3 class="font-medium">{{ $t("pages.import.importTabPartialHeading") }}</h3>
         <p class="text-dim text-[13px]">{{ $t("pages.import.importTabPartialSubtext") }}</p>
         <div class="mt-3 flex flex-wrap gap-2">
-          <button type="button" class="outline-button h-9 px-3" @click="importFromKanriBoard">
+          <button type="button" class="outline-button h-9 px-3" :disabled="!!busy" @click="run('import', importFromKanriBoard)">
             {{ $t("pages.import.importOptionKanri") }}
           </button>
-          <button type="button" class="outline-button h-9 px-3" @click="importFromTrelloBoard">
+          <button type="button" class="outline-button h-9 px-3" :disabled="!!busy" @click="run('import', importBoardFolder)">
+            {{ $t("pages.import.importFolder") }}
+          </button>
+          <button type="button" class="outline-button h-9 px-3" :disabled="!!busy" @click="run('import', importFromTrelloBoard)">
             {{ $t("pages.import.importOptionTrello") }}
           </button>
-          <button type="button" class="outline-button h-9 px-3" @click="importFromGithubProject">
+          <button type="button" class="outline-button h-9 px-3" :disabled="!!busy" @click="run('import', importFromGithubProject)">
             {{ $t("pages.import.importOptionGithub") }}
           </button>
         </div>
@@ -45,10 +50,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           {{ $t("pages.import.importTabFullSubtext") }}
         </p>
         <div class="mt-3 flex flex-wrap gap-2">
-          <button type="button" class="outline-button h-9 px-3" @click="importFromKanriFull">
+          <button type="button" class="outline-button h-9 px-3" :disabled="!!busy" @click="run('import', importFromKanriFull)">
             {{ $t("pages.import.importOptionKanri") }}
           </button>
-          <button type="button" class="outline-button h-9 px-3" @click="importFromKanbanElectronFull">
+          <button type="button" class="outline-button h-9 px-3" :disabled="!!busy" @click="run('import', importFullFolder)">
+            {{ $t("pages.import.importFolder") }}
+          </button>
+          <button type="button" class="outline-button h-9 px-3" :disabled="!!busy" @click="run('import', importFromKanbanElectronFull)">
             {{ $t("pages.import.importOptionKanbanElectron") }}
           </button>
         </div>
@@ -62,7 +70,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       >
         <Dropdown align="end">
           <template #trigger>
-            <button type="button" class="outline-button h-9 px-3" :disabled="boards.length === 0">
+            <button type="button" class="outline-button h-9 px-3" :disabled="boards.length === 0 || !!busy">
               {{ $t("pages.import.exportTabPartialSelectButton") }}
               <PhCaretDown class="size-3.5" />
             </button>
@@ -73,7 +81,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
                 v-for="board in boards"
                 :key="board.id"
                 class="menu-item"
-                @select="exportSingleBoard(board.id)"
+                @select="run('export', () => exportSingleBoard(board.id))"
               >
                 <span class="truncate">{{ board.title }}</span>
               </DropdownMenuItem>
@@ -85,7 +93,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         :label="$t('pages.import.exportTabFullHeading')"
         :description="$t('pages.import.exportTabFullSubtext')"
       >
-        <button type="button" class="outline-button h-9 px-3" @click="exportJSON()">
+        <button type="button" class="outline-button h-9 px-3" :disabled="!!busy" @click="run('export', exportJSON)">
           {{ $t("pages.import.exportTabFullButton") }}
         </button>
       </SettingRow>
@@ -99,16 +107,19 @@ import type { Board, Column, Tag, Card } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { useBoardsStore } from "@/stores/boards";
 import { forgetCardNumbers } from "@/utils/cardFields";
-import { numberImportedCards } from "@/utils/cardLinks";
 import {
   kanbanElectronJsonSchema,
   kanriBoardSchema,
   kanriJsonSchema,
   trelloJsonSchema,
 } from "@/types/json-schemas";
+import { AttachmentFileError } from "@/utils/attachmentFiles";
+import { exportData, missingFilesMessage } from "@/utils/exportBoard";
+import { discardCopies, importFiles, readExportData } from "@/utils/exportFiles";
+import { trelloLinks } from "@/utils/trelloImport";
 import { PhCaretDown, PhWarning } from "@phosphor-icons/vue";
-import { ask, message, open, save } from "@tauri-apps/plugin-dialog";
-import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { ask, message, open } from "@tauri-apps/plugin-dialog";
+import { readTextFile } from "@tauri-apps/plugin-fs";
 import { useI18n } from "vue-i18n";
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports
 import { ZodError, z } from "zod";
@@ -120,7 +131,7 @@ const globalSettingsStore = useSettingsStore();
 const boardsStore = useBoardsStore();
 const theme = useThemeStore();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const boards: Ref<Board[]> = ref([]);
 
@@ -128,18 +139,40 @@ onMounted(async () => {
   boards.value = ((await store.get("boards")) as Board[]) || [];
 });
 
-const exportJSON = async () => {
-  const filePath = await save({
-    defaultPath: `./${new Date().toISOString().slice(0, 10)}_kanri_data_export.json`,
-    filters: [
-      {
-        extensions: ["json"],
-        name: "JSON File",
-      },
-    ],
-    title: t("pages.import.exportFullJsonDialogTitle"),
-  });
+const busy = ref<"import" | "export" | null>(null);
+const copying = ref(false);
 
+/** One import or export at a time. */
+const run = async (kind: "import" | "export", action: () => Promise<unknown>) => {
+  if (busy.value) return;
+  busy.value = kind;
+  try {
+    await action();
+  } finally {
+    busy.value = null;
+    copying.value = false;
+  }
+};
+
+onBeforeRouteLeave(() => {
+  if (busy.value !== "import") return true;
+  void message(t("pages.import.importLeaveBlocked"), { title: "Kanri", kind: "info" });
+  return false;
+});
+
+/** The one message that closes an export. */
+const reportExport = async (result: { missing: string[] } | null, successKey: string) => {
+  copying.value = false;
+  if (!result) return;
+  if (result.missing.length === 0) await message(t(successKey), { kind: "info" });
+  else await message(missingFilesMessage("pages.import.exportFilesMissing", result.missing, t), { kind: "warning" });
+};
+
+const showCopying = () => {
+  copying.value = true;
+};
+
+const exportJSON = async () => {
   const savedBoards = await store.get("boards");
   const boardSortingOption = await store.get("boardSortingOption");
   const pins = await store.get("pins");
@@ -163,51 +196,32 @@ const exportJSON = async () => {
   const lastCardNumber = await store.get("lastCardNumber");
   const agentAccessEnabled = await store.get("agentAccessEnabled");
 
-  const fileContents = JSON.stringify(
-    {
-      activeTheme,
-      boardSortingOption,
-      boards: savedBoards,
-      pins,
-      colors,
-      columnZoomLevel,
-      lastInstalledVersion,
-      savedCustomTheme,
-      reverseSorting,
-      animationsEnabled,
-      defaultRelativeDueDatesEnabled,
-      addToTopOfColumnButtonEnabled,
-      displayColumnCardCountEnabled,
-      sidebarCollapsed,
-      lastCardNumber,
-      agentAccessEnabled,
-    },
-    null,
-    2
-  );
+  const data = {
+    activeTheme,
+    boardSortingOption,
+    boards: savedBoards,
+    pins,
+    colors,
+    columnZoomLevel,
+    lastInstalledVersion,
+    savedCustomTheme,
+    reverseSorting,
+    animationsEnabled,
+    defaultRelativeDueDatesEnabled,
+    addToTopOfColumnButtonEnabled,
+    displayColumnCardCountEnabled,
+    sidebarCollapsed,
+    lastCardNumber,
+    agentAccessEnabled,
+  };
 
-  if (filePath == null) return;
-  await writeTextFile(filePath, fileContents);
-
-  await message(t("pages.import.exportFullJsonSuccessMessage"), {
-    kind: "info",
-  });
+  const name = `${new Date().toISOString().slice(0, 10)}_kanri_data_export`;
+  const names = { file: `${name}.json`, folder: name, title: t("pages.import.exportFullJsonDialogTitle") };
+  const result = await exportData(data, (savedBoards as Board[] | undefined) ?? [], names, t, locale.value, showCopying);
+  await reportExport(result, "pages.import.exportFullJsonSuccessMessage");
 };
 
 const exportSingleBoard = async (boardId: string) => {
-  const filePath = await save({
-    defaultPath: `./${new Date().toISOString().slice(0, 10)}_kanri_board_export_${boardId}.json`,
-    filters: [
-      {
-        extensions: ["json"],
-        name: "JSON File",
-      },
-    ],
-    title: t("pages.import.exportPartialJsonDialogTitle"),
-  });
-
-  if (filePath == null) return;
-
   const boardToExport = boards.value.find((board) => board.id === boardId);
 
   if (!boardToExport) {
@@ -217,20 +231,73 @@ const exportSingleBoard = async (boardId: string) => {
     return;
   }
 
-  const fileContents = JSON.stringify(boardToExport, null, 2);
+  const name = `${new Date().toISOString().slice(0, 10)}_kanri_board_export_${boardId}`;
+  const names = { file: `${name}.json`, folder: name, title: t("pages.import.exportPartialJsonDialogTitle") };
+  const result = await exportData(boardToExport, [boardToExport], names, t, locale.value, showCopying);
+  await reportExport(result, "pages.import.exportPartialJsonSuccessMessage");
+};
 
-  await writeTextFile(filePath, fileContents);
+/** Asks for a folder Kanri exported and reads its data.json. */
+const pickExportFolder = async () => {
+  const folder = await open({ directory: true, recursive: true, title: t("pages.import.importFolderDialogTitle") });
+  if (typeof folder !== "string") return null;
+  const read = await readExportData(folder);
+  if ("problem" in read) {
+    const key = read.problem === "missing" ? "pages.import.importFolderInvalid" : "pages.import.importFolderUnreadable";
+    await message(t(key), { title: "Kanri", kind: "error" });
+    return null;
+  }
+  return { folder, text: read.text };
+};
 
-  await message(t("pages.import.exportPartialJsonSuccessMessage"), {
-    kind: "info",
-  });
+/**
+ * Copies in the files of an export folder, before anything is saved. Returns the
+ * names of those the folder lacks and the IDs of the copies, or null, having told
+ * the user, if copying failed.
+ */
+const copyImportedFiles = async (folder: string, imported: Board[]) => {
+  showCopying();
+  try {
+    return await importFiles(folder, imported);
+  } catch (error) {
+    console.error("Could not copy the imported files:", error);
+    const diskFull = error instanceof AttachmentFileError && error.reason === "diskFull";
+    await message(t(diskFull ? "pages.import.importFilesDiskFull" : "pages.import.importFilesFailed"), {
+      title: "Kanri",
+      kind: "error",
+    });
+    return null;
+  } finally {
+    copying.value = false;
+  }
+};
+
+const nothingCopied = { missing: [] as string[], copies: [] as string[] };
+
+/** Saves what an import read. Returns false, having told the user, if it could not. */
+const saveImport = async (copies: string[], ...args: Parameters<typeof boardsStore.applyImport>) => {
+  try {
+    await boardsStore.applyImport(...args);
+    return true;
+  } catch (error) {
+    console.error("Could not save the import:", error);
+    // Only now that the store no longer holds the imported boards
+    await discardCopies(copies, boardsStore.boards);
+    await message(t("pages.import.importSaveFailed"), { title: "Kanri", kind: "error" });
+    return false;
+  }
+};
+
+/** The one message that closes an import. */
+const reportImport = async (missing: string[], successKey: string) => {
+  if (missing.length === 0) await message(t(successKey), { kind: "info" });
+  else await message(missingFilesMessage("pages.import.importFilesMissing", missing, t), { kind: "warning" });
 };
 
 /**
  * The card counter imported cards are numbered after: at least as high as any
  * number handed out so far, in this session (which may not be saved yet), on
- * disk, or in an imported file. Callers save the counter once they've numbered
- * the cards.
+ * disk, or in an imported file.
  */
 const cardCounterFloor = async (imported = 0) =>
   Math.max(boardsStore.lastCardNumber, (await store.get<number>("lastCardNumber")) ?? 0, imported);
@@ -248,7 +315,16 @@ const importFromKanriFull = async () => {
 
   if (selected === null) return;
 
-  const textFile = await readTextFile(selected as string);
+  await importFull(await readTextFile(selected as string));
+};
+
+const importFullFolder = async () => {
+  const picked = await pickExportFolder();
+  if (picked) await importFull(picked.text, picked.folder);
+};
+
+/** Replaces everything with an export. `folder` holds its attached files, if it has any. */
+const importFull = async (textFile: string, folder?: string) => {
   if (!textFile) return;
 
   let parsedJson = null;
@@ -289,11 +365,12 @@ const importFromKanriFull = async () => {
   }
   if (zodParsed === null) return;
 
+  const files = folder ? await copyImportedFiles(folder, zodParsed.boards) : nothingCopied;
+  if (files === null) return;
+
   // Imported cards get fresh numbers, after any number handed out here or in the export, and their links follow them
-  const after = await cardCounterFloor(zodParsed.lastCardNumber);
-  await store.set("lastCardNumber", numberImportedCards(zodParsed.boards, after, { keepOtherLinks: true }));
-  store.set("boards", zodParsed.boards);
-  store.set("pins", zodParsed.pins);
+  const numbering = { after: await cardCounterFloor(zodParsed.lastCardNumber ?? undefined), keepOtherLinks: true };
+  if (!(await saveImport(files.copies, zodParsed.boards, { replace: true, pins: zodParsed.pins ?? [], numbering }))) return;
   store.set("colors", zodParsed.colors);
   store.set("activeTheme", zodParsed.activeTheme);
   store.set("columnZoomLevel", zodParsed.columnZoomLevel);
@@ -324,7 +401,7 @@ const importFromKanriFull = async () => {
   globalSettingsStore.loadSettings();
   theme.loadThemeSettings();
 
-  await message(t("pages.import.importSuccessFull"), { kind: "info" });
+  await reportImport(files.missing, "pages.import.importSuccessFull");
 
   // Manual refresh
   router.go(0);
@@ -395,7 +472,7 @@ const importFromKanbanElectronFull = async () => {
   });
   forgetCardNumbers(convertedBoards); // numbered again on reload
 
-  store.set("boards", convertedBoards);
+  if (!(await saveImport([], convertedBoards, { replace: true }))) return;
   store.set("colors", zodParsed.colors);
   store.set("activeTheme", zodParsed.activeTheme);
   if (zodParsed.columnZoomLevel) {
@@ -423,82 +500,61 @@ const importFromKanriBoard = async () => {
 
   if (selected === null) return;
 
-  const convertedBoards: Array<Board> = (await store.get("boards")) || [];
-  const existingCount = convertedBoards.length;
-  if (typeof selected === "string") {
-    const result = await kanriParse(selected);
+  const texts: string[] = [];
+  for (const path of typeof selected === "string" ? [selected] : selected) {
+    texts.push(await readTextFile(path));
+  }
+  await importBoards(texts);
+};
+
+const importBoardFolder = async () => {
+  const picked = await pickExportFolder();
+  if (picked) await importBoards([picked.text], picked.folder);
+};
+
+/** Adds one board per text. `folder` holds their attached files, if they have any. */
+const importBoards = async (texts: string[], folder?: string) => {
+  const imported: Array<Board> = [];
+
+  for (const text of texts) {
+    const result = await kanriParse(text);
 
     if (result === undefined) return;
 
-    const checkForDuplicates = convertedBoards.filter((board) => {
-      return board.id === result.id;
-    });
+    const taken = (id: string) => [...boardsStore.boards, ...imported].some((board) => board.id === id);
 
-    if (checkForDuplicates.length !== 0) {
+    if (taken(result.id)) {
       const confirmation = await ask(
         t("pages.import.importDuplicateBoard", { boardName: result.title }),
         { title: "Kanri", kind: "info" }
       );
-      if (!confirmation) {
-        return;
-      } else {
-        result.id = generateUniqueID();
-        while (convertedBoards.some((board) => board.id === result.id)) {
-          result.id = generateUniqueID();
-        }
-        result.title = result.title + t("pages.import.duplicateSuffix");
-      }
+      if (!confirmation) return;
+
+      do result.id = generateUniqueID();
+      while (taken(result.id));
+      result.title = result.title + t("pages.import.duplicateSuffix");
     }
 
-    convertedBoards.push(result);
-  } else {
-    for (let i = 0; i < selected.length; i++) {
-      const result = await kanriParse(selected[i]);
-
-      if (result === undefined) return;
-
-      const checkForDuplicates = convertedBoards.filter((board) => {
-        return board.id === result.id;
-      });
-
-      if (checkForDuplicates.length !== 0) {
-        const confirmation = await ask(
-          t("pages.import.importDuplicateBoard", { boardName: result.title }),
-          { title: "Kanri", kind: "info" }
-        );
-
-        if (!confirmation) {
-          return;
-        } else {
-          result.id = generateUniqueID();
-          while (convertedBoards.some((board) => board.id === result.id)) {
-            result.id = generateUniqueID();
-          }
-          result.title = result.title + t("pages.import.duplicateSuffix");
-        }
-      }
-
-      convertedBoards.push(result);
-    }
+    imported.push(result);
   }
 
-  if (convertedBoards.length === 0) return;
+  if (imported.length === 0) return;
+
+  const files = folder ? await copyImportedFiles(folder, imported) : nothingCopied;
+  if (files === null) return;
 
   // The imported cards get fresh numbers after every number handed out, even one not saved yet.
   // Links between them follow them; links to other cards are dropped.
-  const imported = convertedBoards.slice(existingCount);
-  const after = await cardCounterFloor();
-  await store.set("lastCardNumber", numberImportedCards(imported, after, { keepOtherLinks: false }));
-  await store.set("boards", convertedBoards);
+  const numbering = { after: await cardCounterFloor(), keepOtherLinks: false };
+  if (!(await saveImport(files.copies, imported, { numbering }))) return;
 
-  await message(t("pages.import.importSuccessPartial"), { kind: "info" });
+  await reportImport(files.missing, "pages.import.importSuccessPartial");
 
   // Manual refresh
   router.go(0);
 };
 
-const kanriParse = async (board: string) => {
-  const textFile = await readTextFile(board);
+const kanriParse = async (textFile: string) => {
   if (!textFile) return;
 
   let parsedJson = null;
@@ -557,7 +613,7 @@ const importFromTrelloBoard = async () => {
 
   if (selected === null || selected.length === 0) return;
 
-  const convertedBoards: Array<Board> = (await store.get("boards")) || [];
+  const convertedBoards: Array<Board> = [];
   if (typeof selected === "string") {
     const result = await trelloParse(selected);
 
@@ -576,7 +632,7 @@ const importFromTrelloBoard = async () => {
 
   if (convertedBoards.length === 0) return;
 
-  await store.set("boards", convertedBoards);
+  if (!(await saveImport([], convertedBoards))) return;
 
   await message(t("pages.import.importSuccessPartial"), { kind: "info" });
 
@@ -687,6 +743,7 @@ const trelloParse = async (board: string) => {
       tasks: tasks,
       tags: tags,
       dueDate: card.due,
+      attachments: trelloLinks(card.attachments),
     };
 
     selectedCol[0].cards.push(kanriCard);
@@ -739,7 +796,7 @@ const importFromGithubProject = async () => {
     multiple: true,
   });
 
-  const convertedBoards: Array<Board> = (await store.get("boards")) || [];
+  const convertedBoards: Array<Board> = [];
 
   if (selected === null) return;
 
@@ -819,7 +876,7 @@ const importFromGithubProject = async () => {
     convertedBoards.push(board);
   }
 
-  await store.set("boards", convertedBoards);
+  if (!(await saveImport([], convertedBoards))) return;
   await message(t("pages.import.importSuccessGithub"), { kind: "info" });
 
   // Manual refresh

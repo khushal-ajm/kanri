@@ -217,20 +217,15 @@ export function useBoard(id: string | Ref<string>) {
     });
   };
 
-  // Comments, written by the user
-  const addCardComment = (columnId: string, cardId: string | undefined, text: string) => {
-    if (!board.value || !cardId) return;
-    store.addComment(board.value.id, columnId, cardId, { author: "user", text });
-  };
-
+  // Comments
   const editCardComment = (columnId: string, cardId: string | undefined, commentId: string, text: string) => {
     if (!board.value || !cardId) return;
     store.editComment(board.value.id, columnId, cardId, commentId, text);
   };
 
   const deleteCardComment = (columnId: string, cardId: string | undefined, commentId: string) => {
-    if (!board.value || !cardId) return;
-    store.deleteComment(board.value.id, columnId, cardId, commentId);
+    if (!board.value || !cardId) return null;
+    return store.deleteComment(board.value.id, columnId, cardId, commentId);
   };
 
   /** Throws a CardLinkError, changing nothing, if the links break a link rule. */
@@ -312,7 +307,6 @@ export function useBoard(id: string | Ref<string>) {
     setCardTasks,
     setCardDueDate,
     setCardTags,
-    addCardComment,
     editCardComment,
     deleteCardComment,
     setCardLinks,

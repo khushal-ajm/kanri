@@ -73,7 +73,9 @@ Before any work: read the card, move it to the in-progress column with `kanri_mo
 
 ## Finishing a card
 
-Add one comment with the evidence, then move the card to the done column:
+Add one comment with the evidence, then move the card to the done column. Attach screenshots, recordings and logs with `attachments` on that comment.
+
+The evidence:
 
 - the tests run, with the command and pass/fail counts;
 - the commit hash or PR link;

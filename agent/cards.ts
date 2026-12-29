@@ -86,6 +86,7 @@ export const cardSummary = (card: Card, board: Board) => {
     subtasks: { finished: tasks.filter((task) => task.finished).length, total: tasks.length },
     blockedBy: card.blockedBy ?? [],
     parent: card.parent ?? null,
+    attachmentCount: card.attachments?.length ?? 0,
   };
 };
 
@@ -106,9 +107,14 @@ export const cardDetail = (card: Card, board: Board) => ({
   comments: comments(card),
 });
 
-/** The text a search matches against: name, description and subtask names. */
+/** The text a search matches against: name, description, subtask names and attachment names. */
 export const searchableText = (card: Card) =>
-  [card.name, htmlToText(card.description ?? ""), ...(card.tasks ?? []).map((task) => task.name)].join("\n");
+  [
+    card.name,
+    htmlToText(card.description ?? ""),
+    ...(card.tasks ?? []).map((task) => task.name),
+    ...(card.attachments ?? []).map(({ name }) => name),
+  ].join("\n");
 
 /** cyrb53: a fast, well-mixed 53-bit string hash. Not cryptographic, and needn't be. */
 const hash53 = (text: string) => {
@@ -126,9 +132,9 @@ const hash53 = (text: string) => {
 
 /**
  * The card's version: a hash of its own content, not its position, so moving
- * a card keeps its version and changing any field changes it. The journey is
- * left out, like comments: what it says about a deployment or a step doesn't
- * make another change to the card stale. Fields are
+ * a card keeps its version and changing any field changes it. The journey and
+ * attachments are left out, like comments: adding a file, or recording a
+ * deployment or a step, doesn't make another change to the card stale. Fields are
  * normalised first, so a field missing on old data hashes like its empty value.
  * Write tools compare it with the version an agent read to refuse stale edits.
  */

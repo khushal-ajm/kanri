@@ -23,6 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // a catalogue entry without an implementation a compile error.
 
 import type { ToolName } from "../catalogue";
+import { addAttachment } from "./add-attachment";
 import { createBoard } from "./create-board";
 import { createCard } from "./create-card";
 import { addComment } from "./add-comment";
@@ -54,6 +55,7 @@ export const tools = {
   kanri_tag_card: tagCard,
   kanri_untag_card: untagCard,
   kanri_add_comment: addComment,
+  kanri_add_attachment: addAttachment,
   kanri_record_deployment: recordDeployment,
   kanri_update_card: updateCard,
   kanri_move_card: moveCard,

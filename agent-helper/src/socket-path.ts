@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { join as win32Join } from "node:path/win32";
 
 /** Kanri's Tauri identifier, which names its app data folder. */
@@ -31,16 +31,19 @@ const windowsAppDataDir = (env: Record<string, string | undefined>): string => {
   return win32Join(roaming, identifier);
 };
 
+/** Kanri's app data folder. On macOS and Linux a custom socket sits in it, as Kanri's own does. */
+export const resolveDataDir = (env: Record<string, string | undefined>, platform: NodeJS.Platform): string => {
+  if (platform === "win32") return windowsAppDataDir(env);
+  if (env.KANRI_SOCKET) return dirname(env.KANRI_SOCKET);
+  const home = env.HOME || homedir();
+  const parent = platform === "darwin" ? join(home, "Library", "Application Support") : env.XDG_DATA_HOME || join(home, ".local", "share");
+  return join(parent, identifier);
+};
+
 export const resolveSocketPath = (env: Record<string, string | undefined>, platform: NodeJS.Platform): string => {
   if (env.KANRI_SOCKET) return env.KANRI_SOCKET;
   if (platform === "win32") return "\\\\.\\pipe\\tech.trobonox.kanri.agent";
-
-  const home = env.HOME || homedir();
-  const dataDir =
-    platform === "darwin"
-      ? join(home, "Library", "Application Support")
-      : env.XDG_DATA_HOME || join(home, ".local", "share");
-  return join(dataDir, identifier, "agent.sock");
+  return join(resolveDataDir(env, platform), "agent.sock");
 };
 
 export const resolveOffMarkerPath = (

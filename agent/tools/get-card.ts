@@ -19,18 +19,21 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+import { serializeAttachments } from "../attachments";
 import { cardDetail, cardVersion } from "../cards";
 import { journeyDetail } from "../journey";
 import { cardLinkDetail } from "../links";
 import { findCard } from "../lookup";
 import type { ToolImplementation } from "./tool";
 
-export const getCard = (({ cardNumber }, { boards }) => {
+export const getCard = (async ({ cardNumber }, { boards }) => {
   const { board, column, card } = findCard(boards, cardNumber);
-  return {
-    card: { ...cardDetail(card, board), ...cardLinkDetail(boards, card), journey: journeyDetail(card, column, board) },
+  // All read before waiting, so the version is that of the content the agent gets
+  const detail = { ...cardDetail(card, board), ...cardLinkDetail(boards, card), journey: journeyDetail(card, column, board) };
+  const rest = {
     board: { id: board.id, title: board.title },
     column: { id: column.id, title: column.title },
     version: cardVersion(card),
   };
+  return { card: { ...detail, attachments: await serializeAttachments(card) }, ...rest };
 }) satisfies ToolImplementation<"kanri_get_card">;

@@ -20,6 +20,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 const openModals = ref<symbol[]>([]);
+// Not `defaultPrevented`, which editors set for Esc themselves
+const claimed = new WeakSet<Event>();
 
 /** Tracks which dialogs are open so only the topmost one reacts to the keyboard. */
 export function useModalStack() {
@@ -34,5 +36,15 @@ export function useModalStack() {
   };
   const isTopmost = () => openModals.value.at(-1) === id;
 
-  return { add, remove, isTopmost, openModals: readonly(openModals) };
+  /**
+   * Takes a key press for one dialog only. The stack can change before the next dialog's
+   * listener runs, which would otherwise take itself for the topmost and close too.
+   */
+  const claim = (event: Event) => {
+    if (claimed.has(event)) return false;
+    claimed.add(event);
+    return true;
+  };
+
+  return { add, remove, isTopmost, claim, openModals: readonly(openModals) };
 }

@@ -30,9 +30,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         @focusin="stop"
         @focusout="start"
       >
-        <span class="truncate">{{ toast.message }}</span>
-        <button v-if="toast.action" class="toast-action" type="button" @click="runAction">
+        <span class="message">{{ toast.message }}</span>
+        <button v-if="toast.action" class="toast-action" type="button" :aria-keyshortcuts="mac ? 'Meta+Z' : 'Control+Z'" @click="runAction">
           {{ toast.action.label }}
+          <kbd aria-hidden="true">{{ mac ? "⌘Z" : "Ctrl+Z" }}</kbd>
         </button>
       </div>
     </Transition>
@@ -40,17 +41,31 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
+import { isMac } from "@/utils/platform";
+import { useEventListener } from "@vueuse/core";
+
 const { toast, dismiss } = useToast();
-const { start, stop } = useTimeoutFn(dismiss, 8000, { immediate: false });
+const { start, stop } = useTimeoutFn(dismiss, () => (toast.value?.isBrief ? 3000 : 8000), { immediate: false });
+const mac = isMac();
 
 watch(toast, (next) => (next ? start() : stop()));
 
 const runAction = () => {
-  const run = toast.value?.action?.run;
-  // The action may show a message of its own, so clear this one first
-  dismiss();
-  run?.();
+  const current = toast.value;
+  current?.action?.run();
+  // The action may have shown a message of its own, which stays
+  if (toast.value?.id === current?.id) dismiss();
 };
+
+// An open dialog keeps the focus, so Tab can't reach the message. In a field, the shortcut undoes typing.
+useEventListener(document, "keydown", (event: KeyboardEvent) => {
+  const isUndo = event.key.toLowerCase() === "z" && !event.shiftKey && !event.altKey
+    && (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
+  if (!isUndo || event.repeat || event.defaultPrevented || !toast.value?.action) return;
+  if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
+  event.preventDefault();
+  runAction();
+});
 </script>
 
 <style scoped>
@@ -67,14 +82,35 @@ const runAction = () => {
   box-shadow: var(--shadow-popup);
 }
 
+/* Up to three lines. The margin keeps longer messages off the edges, and one line fits the usual height. */
+.message {
+  display: -webkit-box;
+  min-width: 0;
+  margin: 10px 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
 .toast-action {
+  display: flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
   height: 32px;
   padding: 0 10px;
   border-radius: 7px;
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.toast-action kbd {
+  border-color: currentcolor;
+  color: inherit;
+  opacity: 0.75;
 }
 
 .toast-action:focus-visible {

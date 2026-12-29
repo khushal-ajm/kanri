@@ -21,16 +21,27 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { defineStore } from "pinia";
 import { toRaw } from "vue";
-import type { Board, BoardJourney, Column, Card, CardComment, CardJourney, Tag } from "@/types/kanban-types";
+import type { Attachment, Board, BoardJourney, Column, Card, CardComment, CardJourney, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
 import { isDivider } from "@/utils/cardValues";
 import { hasFinished, updateFinishedAt, withDeployment, type DeploymentChange } from "@/utils/journey";
 import type { ColumnSteps } from "@/utils/journeySetup";
-import { CardLinkError, linkProblem, type CardLinks } from "@/utils/cardLinks";
+import { CardLinkError, linkProblem, numberImportedCards, type CardLinks } from "@/utils/cardLinks";
+import { fileKind } from "@/utils/attachments";
+import type { StoredFile } from "@/utils/attachmentFiles";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };
+
+export interface ImportOptions {
+  /** The imported boards replace the current ones instead of following them. */
+  replace?: boolean;
+  /** Replaces the pins; left as they are when not given. */
+  pins?: Pin[] | null;
+  /** Gives the imported cards numbers after `after` and every number handed out here. */
+  numbering?: { after: number; keepOtherLinks: boolean };
+}
 
 export interface RemovedCard {
   card: Card;
@@ -48,6 +59,62 @@ const autoSaves = new WeakMap<object, { next: () => Promise<void> }>();
 
 // Whether a card had finished its journey in the column it was last dragged out of. Keyed by the raw card.
 const hadFinished = new WeakMap<Card, boolean>();
+
+/** An attachment about to be added: a file already stored, or a link. */
+export type NewAttachment =
+  | ({ kind: "file"; name?: string; sha256?: string } & StoredFile)
+  | { kind: "link"; name?: string; url: string };
+
+type AddedBy = Pick<Attachment, "addedBy" | "agentName" | "commentId"> & {
+  /** When it was added, if not now. */
+  createdAt?: Date;
+};
+
+export interface RemovedAttachment {
+  attachment: Attachment;
+  index: number;
+  wasCover: boolean;
+}
+
+export interface RemovedComment {
+  comment: CardComment;
+  index: number;
+  attachments: RemovedAttachment[];
+}
+
+const toAttachment = (item: NewAttachment, { addedBy, agentName, commentId, createdAt = new Date() }: AddedBy): Attachment => {
+  const fallback = item.kind === "file" ? item.fileName : item.url;
+  return {
+    ...item,
+    id: generateUniqueID(),
+    name: item.name?.trim() || fallback,
+    addedBy,
+    ...(agentName ? { agentName } : {}),
+    ...(commentId ? { commentId } : {}),
+    createdAt,
+  };
+};
+
+/** Takes the attachments that match off a card, remembering how to put them back. */
+const takeAttachments = (card: Card, matches: (attachment: Attachment) => boolean): RemovedAttachment[] => {
+  const removed = (card.attachments ?? []).flatMap((attachment, index) =>
+    matches(attachment) ? [{ attachment, index, wasCover: card.coverId === attachment.id }] : [],
+  );
+  card.attachments = (card.attachments ?? []).filter((attachment) => !matches(attachment));
+  if (removed.some(({ wasCover }) => wasCover)) delete card.coverId;
+  return removed;
+};
+
+/** In the order they were taken, so each index is right again when its turn comes. */
+const putAttachmentsBack = (card: Card, removed: RemovedAttachment[]) => {
+  const attachments = [...(card.attachments ?? [])];
+  for (const { attachment, index, wasCover } of removed) {
+    if (attachments.some(({ id }) => id === attachment.id)) continue;
+    attachments.splice(index, 0, attachment);
+    if (wasCover && !card.coverId) card.coverId = attachment.id;
+  }
+  card.attachments = attachments;
+};
 
 export const useBoardsStore = defineStore("boards", {
   state: () => ({
@@ -116,6 +183,48 @@ export const useBoardsStore = defineStore("boards", {
       this._backfillCardIds();
       this._backfillCardNumbers();
     },
+    /**
+     * Adds imported boards, or puts them in place of the current ones, and saves.
+     * The store holds them from then on, so a later save cannot bring back the
+     * boards from before. If it rejects, the import is not in the store: only
+     * numbers it used stay used.
+     */
+    async applyImport(imported: Board[], { replace = false, pins, numbering }: ImportOptions = {}) {
+      await this.whenSaved();
+
+      // Nothing may be awaited from here until the boards are replaced, or a change made meanwhile is lost
+      const before = { boards: this.boards, pins: this.pins };
+      const current = replace ? [] : this.boards;
+      if (!replace) {
+        const taken = new Set(current.map(b => b.id));
+        for (const board of imported) {
+          while (taken.has(board.id)) board.id = generateUniqueID();
+          taken.add(board.id);
+        }
+      }
+      if (numbering) {
+        const after = Math.max(this.lastCardNumber, numbering.after);
+        this.lastCardNumber = numberImportedCards(imported, after, numbering);
+      }
+      this.boards = [...current, ...imported];
+      this._backfillCardIds(); // a board imported twice has the same card IDs
+      if (pins !== undefined) this.pins = pins ?? [];
+
+      try {
+        await this.whenSaved();
+      } catch (error) {
+        // Else the next save that works would write an import the user was told had failed
+        if (replace) {
+          this.boards = before.boards;
+          if (pins !== undefined) this.pins = before.pins;
+        } else {
+          const added = new Set(imported.map(b => b.id));
+          this.boards = this.boards.filter(b => !added.has(b.id));
+        }
+        this.whenSaved().catch(() => {}); // the save logs its own failure
+        throw error;
+      }
+    },
     async save() {
       const tauri = useTauriStore().store;
       try {
@@ -170,9 +279,10 @@ export const useBoardsStore = defineStore("boards", {
       copy.title = `${copy.title} (duplicate)`;
       copy.lastEdited = new Date();
       copy.createdAt = new Date();
-      // The copies are new cards, so they must not share the originals' numbers
+      // The copies are new cards, so they must not share the originals' IDs and numbers
       for (const column of copy.columns) {
         for (const card of column.cards) {
+          card.id = generateUniqueID();
           delete card.number;
           delete card.journey;
         }
@@ -203,16 +313,21 @@ export const useBoardsStore = defineStore("boards", {
         }
       });
     },
-    /** Gives every card and subtask an ID. Returns whether any got one. */
+    /**
+     * Gives every card and subtask an ID, and a card a new one when an earlier card on any board
+     * has the same, as duplicated boards used to. Returns whether any got one.
+     */
     _backfillCardIds(): boolean {
       let changed = false;
+      const taken = new Set<string>();
       for (const board of this.boards) {
         for (const column of board.columns) {
           for (const card of column.cards) {
-            if (!card.id) {
+            if (!card.id || taken.has(card.id)) {
               card.id = generateUniqueID();
               changed = true;
             }
+            taken.add(card.id);
             // Subtasks too, so agents can address them
             for (const task of card.tasks ?? []) {
               if (task.id) continue;
@@ -453,6 +568,8 @@ export const useBoardsStore = defineStore("boards", {
       // The conversation is about the original card
       delete copy.comments;
       delete copy.journey;
+      // Its own files are copied, those of its comments are not
+      if (copy.attachments) takeAttachments(copy, a => !!a.commentId);
       this._numberCard(copy);
       col.cards.push(copy);
       b.lastEdited = new Date();
@@ -506,18 +623,32 @@ export const useBoardsStore = defineStore("boards", {
       this._numberCard(card); // a divider renamed into a card
       b.lastEdited = new Date();
     },
+    _cardOnBoard(boardId: string, cardId: string): Card | undefined {
+      return this.boardById(boardId)?.columns.flatMap(c => c.cards).find(c => c.id === cardId);
+    },
+    /** Changes a card wherever it is on the board. Returns false when it is gone. */
+    _mutateCardOnBoard(boardId: string, cardId: string, mut: (c: Card) => void): boolean {
+      const column = this.boardById(boardId)?.columns.find(c => c.cards.some(card => card.id === cardId));
+      if (!column) return false;
+      this.mutateCard(boardId, column.id, cardId, mut);
+      return true;
+    },
     // Comments: kept apart from mutateCard so agents and the card editor share one path
-    /** Adds a comment at the end, as the newest, and returns it. */
+    /** Adds a comment at the end, as the newest, with its files, and returns it. */
     addComment(
       boardId: string,
       columnId: string,
       cardId: string,
-      { author, agentName, text }: Pick<CardComment, "author" | "agentName" | "text">,
+      { author, agentName, text, attachments = [] }: Pick<CardComment, "author" | "agentName" | "text"> & { attachments?: NewAttachment[] },
     ): CardComment | null {
       const comment: CardComment = { id: generateUniqueID(), author, ...(agentName ? { agentName } : {}), text, createdAt: new Date() };
       let added = false;
       this.mutateCard(boardId, columnId, cardId, (card) => {
         card.comments = [...(card.comments ?? []), comment];
+        if (attachments.length > 0) {
+          const by = { addedBy: author, agentName, commentId: comment.id };
+          card.attachments = [...(card.attachments ?? []), ...attachments.map(item => toAttachment(item, by))];
+        }
         added = true;
       });
       return added ? comment : null;
@@ -530,11 +661,92 @@ export const useBoardsStore = defineStore("boards", {
         comment.editedAt = new Date();
       });
     },
-    deleteComment(boardId: string, columnId: string, cardId: string, commentId: string) {
+    /** Returns the comment and its files, for `restoreComment`. */
+    deleteComment(boardId: string, columnId: string, cardId: string, commentId: string): RemovedComment | null {
+      let removed: RemovedComment | null = null;
       this.mutateCard(boardId, columnId, cardId, (card) => {
-        card.comments = (card.comments ?? []).filter(c => c.id !== commentId);
+        const index = card.comments?.findIndex(c => c.id === commentId) ?? -1;
+        const comment = card.comments?.[index];
+        if (!comment) return;
+        card.comments = card.comments!.filter(c => c.id !== commentId);
+        removed = { comment, index, attachments: takeAttachments(card, a => a.commentId === commentId) };
+      });
+      return removed;
+    },
+    /** Returns false when the card no longer exists. */
+    restoreComment(boardId: string, cardId: string, { comment, index, attachments }: RemovedComment): boolean {
+      const current = this._cardOnBoard(boardId, cardId);
+      if (!current) return false;
+      if (current.comments?.some(({ id }) => id === comment.id)) return true; // already back: change nothing
+      return this._mutateCardOnBoard(boardId, cardId, (card) => {
+        const comments = [...(card.comments ?? [])];
+        comments.splice(index, 0, comment);
+        card.comments = comments;
+        if (attachments.length > 0) putAttachmentsBack(card, attachments);
       });
     },
+
+    // Attachments. Their files are never deleted here: startup cleaning does that, so every Undo works.
+    addAttachments(boardId: string, cardId: string, items: NewAttachment[], by: Omit<AddedBy, "commentId">): Attachment[] {
+      const added = items.map(item => toAttachment(item, by));
+      const found = this._mutateCardOnBoard(boardId, cardId, (card) => {
+        card.attachments = [...(card.attachments ?? []), ...added];
+      });
+      return found ? added : [];
+    },
+    renameAttachment(boardId: string, cardId: string, attachmentId: string, name: string) {
+      if (!name.trim()) return;
+      this._mutateCardOnBoard(boardId, cardId, (card) => {
+        const attachment = card.attachments?.find(a => a.id === attachmentId);
+        if (attachment) attachment.name = name.trim();
+      });
+    },
+    /** Gives an attachment whose file went missing a new copy. Returns false when the attachment no longer exists. */
+    replaceAttachmentFile(boardId: string, cardId: string, attachmentId: string, file: StoredFile): boolean {
+      let replaced = false;
+      this._mutateCardOnBoard(boardId, cardId, (card) => {
+        const attachment = card.attachments?.find(a => a.id === attachmentId);
+        if (!attachment) return;
+        Object.assign(attachment, file);
+        delete attachment.sha256;
+        // A cover must stay an image
+        if (card.coverId === attachmentId && fileKind(attachment) !== "image") delete card.coverId;
+        replaced = true;
+      });
+      return replaced;
+    },
+    /** Returns the attachment and its place, for `restoreAttachment`. */
+    removeAttachment(boardId: string, cardId: string, attachmentId: string): RemovedAttachment | null {
+      let removed: RemovedAttachment | null = null;
+      this._mutateCardOnBoard(boardId, cardId, (card) => {
+        removed = takeAttachments(card, a => a.id === attachmentId)[0] ?? null;
+      });
+      return removed;
+    },
+    /** Returns false when the card no longer exists. */
+    restoreAttachment(boardId: string, cardId: string, removed: RemovedAttachment): boolean {
+      const current = this._cardOnBoard(boardId, cardId);
+      if (!current) return false;
+      if (current.attachments?.some(({ id }) => id === removed.attachment.id)) return true; // already back
+      return this._mutateCardOnBoard(boardId, cardId, (card) => {
+        // Its comment may have been deleted since: then it becomes the card's own
+        const { commentId, ...own } = removed.attachment;
+        const hasComment = !commentId || card.comments?.some(c => c.id === commentId);
+        putAttachmentsBack(card, [hasComment ? removed : { ...removed, attachment: own }]);
+      });
+    },
+    /** Covers the card with an image attached to it, or clears the cover (null). Anything else changes nothing. */
+    setCover(boardId: string, cardId: string, attachmentId: string | null) {
+      if (attachmentId !== null) {
+        const attachment = this._cardOnBoard(boardId, cardId)?.attachments?.find(a => a.id === attachmentId);
+        if (!attachment || fileKind(attachment) !== "image") return;
+      }
+      this._mutateCardOnBoard(boardId, cardId, (card) => {
+        if (attachmentId === null) delete card.coverId;
+        else card.coverId = attachmentId;
+      });
+    },
+
     /** Sets or clears (null) a card's links. Throws a CardLinkError, changing nothing, if they break a link rule. */
     setCardLinks(boardId: string, columnId: string, cardId: string, links: CardLinks) {
       const b = this.boardById(boardId);
