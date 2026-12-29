@@ -63,7 +63,7 @@ A place a board's work is deployed to, such as Dev, Stage or Production. Each bo
 _Avoid_: Server, stage (Stage is the name of one environment)
 
 **Deployment**:
-The user's record that a card reached an environment, and when. A tag such as "on dev" also counts, without a date. Kanri does not detect deployments.
+The user's or an agent's record that a card reached an environment, and when. A tag such as "on dev" also counts, without a date. Kanri does not detect deployments.
 _Avoid_: Release (the step), rollout
 
 ### Agent access

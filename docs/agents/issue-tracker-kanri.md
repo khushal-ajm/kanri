@@ -51,6 +51,12 @@ Call `kanri_get_card` with the card number. It returns the description, subtasks
 
 Where a skill appends to a `## Comments` section, call `kanri_add_comment` instead. Comments can't be edited or deleted by agents, so never repeat a call that succeeded, and never rewrite the description to hold conversation.
 
+## Journey: feedback and deployments
+
+`kanri_get_card` also returns the card's `journey`. Its unfinished `feedback` is work the user wants done: read it before starting.
+
+After a deployment has succeeded, call `kanri_record_deployment` for each card it contains, with the environment's name. Don't record a deployment that is only planned or still running, and don't use an "on <environment>" tag for it as well.
+
 ## Finding work: the frontier
 
 A card is on the frontier when it:

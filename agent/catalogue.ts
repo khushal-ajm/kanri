@@ -143,6 +143,8 @@ export const catalogue = {
       "description as Markdown, subtasks and tags (with IDs), comments (oldest first, with author and time), the board and column it is in, and its version. " +
       "Also its links: blockedBy (the cards it waits on), parent and children, each with its number, name, board and column, " +
       "or { number, deleted: true } for a card deleted since. Kanri doesn't judge whether a blocker is done: your project's rules do. " +
+      "Its journey shows the steps the work goes through and the current one, the board's environments with where and when the card was deployed, " +
+      "and feedback: things the user wants done, each on a step. Read the unfinished feedback before you work on a card. " +
       "Changes to a card need the version from the latest read.",
     input: z.strictObject({ cardNumber: cardNumber.describe("The card number, without the #: 142 for #142.") }),
     annotations: readOnly,
@@ -304,6 +306,24 @@ export const catalogue = {
     input: z.strictObject({
       cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
       text: commentText.describe(`The comment as Markdown, 1 to ${maxCommentLength.toLocaleString("en-US")} characters.`),
+    }),
+    annotations: additiveWrite,
+  },
+  kanri_record_deployment: {
+    title: "Record deployment",
+    description:
+      "Records that a card's work was deployed to one of its board's environments, such as Stage or Production, for the user's My journey page. " +
+      "Kanri deploys nothing and can't check: call this only after a deployment has succeeded. " +
+      "The environments are in the journey of kanri_get_card. Recording again updates when it was last deployed there. " +
+      "Needs no version and doesn't change the card's version. Only the user can take a deployment back, so be sure of the environment. " +
+      "Returns the environment, its previous state and the card's journey.",
+    input: z.strictObject({
+      cardNumber: cardNumber.describe("The card number, without the #: 142 for #142."),
+      environment: z.string().trim().min(1).describe("The environment's ID or name, such as stage or Production."),
+      deployedAt: z.iso
+        .datetime({ offset: true, error: "Expected an ISO 8601 date and time with a time zone, such as 2026-12-20T09:00:00Z" })
+        .optional()
+        .describe("When it was deployed, with a time zone, such as 2026-12-20T09:00:00Z. Default: now."),
     }),
     annotations: additiveWrite,
   },

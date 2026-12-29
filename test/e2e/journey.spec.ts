@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import type { Page } from "@playwright/test";
-import { expect, sampleData, savedData, test, type SavedData } from "./fixtures";
+import { agentRequest, expect, sampleData, savedData, test, type SavedData } from "./fixtures";
 
 type SavedCard = { name: string; tasks: object[]; journey?: { steps?: object; points?: { text: string }[]; finishedAt?: string; isOn?: boolean } };
 type SavedBoards = { boards: { columns: { cards: SavedCard[] }[] }[] };
@@ -376,6 +376,25 @@ test("shows the list or the card in a narrow window, with the current step in vi
   await expect(page.getByRole("button", { name: "Confirm: to do" })).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Back to the list" }).click();
   await expect(listed(page, "Redesign the sign-up form")).toBeFocused();
+});
+
+test.describe("with agent access on", () => {
+  test.use({ saved: { ...journeyData(), agentAccessEnabled: true } });
+
+  test("shows a deployment an agent records, and gives the agent my feedback", async ({ page }) => {
+    await page.goto("/journey?card=3");
+    await page.getByLabel("Add a task to this step").fill("Check the names");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    const read = await agentRequest(page, "kanri_get_card", { cardNumber: 3 });
+    expect(read.structuredContent).toMatchObject({ card: { journey: { currentStep: "build", feedback: [{ step: "build", text: "Check the names", finished: false }] } } });
+
+    const recorded = await agentRequest(page, "kanri_record_deployment", { cardNumber: 3, environment: "Stage" }, "claude-code");
+    expect(recorded.isError).toBeFalsy();
+    await expect(listed(page, "Warn about duplicate names")).toContainText("on Stage");
+    await page.getByRole("button", { name: /^Release/ }).click();
+    await expect(page.getByText(/^Last deployed to Stage: /)).toBeVisible();
+    expect((await cardNamed(page, "Warn about duplicate names")).journey).toMatchObject({ steps: { stage: "done" } });
+  });
 });
 
 test.describe("without cards on it", () => {

@@ -32,6 +32,7 @@ import { getBoard } from "./get-board";
 import { getCard } from "./get-card";
 import { listBoards } from "./list-boards";
 import { moveCard } from "./move-card";
+import { recordDeployment } from "./record-deployment";
 import { searchCards } from "./search-cards";
 import { setDescription } from "./set-description";
 import { updateSubtask } from "./update-subtask";
@@ -53,6 +54,7 @@ export const tools = {
   kanri_tag_card: tagCard,
   kanri_untag_card: untagCard,
   kanri_add_comment: addComment,
+  kanri_record_deployment: recordDeployment,
   kanri_update_card: updateCard,
   kanri_move_card: moveCard,
 } satisfies { [N in ToolName]: ToolImplementation<N> };

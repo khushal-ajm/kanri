@@ -127,7 +127,8 @@ const hash53 = (text: string) => {
 /**
  * The card's version: a hash of its own content, not its position, so moving
  * a card keeps its version and changing any field changes it. The journey is
- * left out, because agents don't see it. Fields are
+ * left out, like comments: what it says about a deployment or a step doesn't
+ * make another change to the card stale. Fields are
  * normalised first, so a field missing on old data hashes like its empty value.
  * Write tools compare it with the version an agent read to refuse stale edits.
  */

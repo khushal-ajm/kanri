@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { cardDetail, cardVersion } from "../cards";
+import { journeyDetail } from "../journey";
 import { cardLinkDetail } from "../links";
 import { findCard } from "../lookup";
 import type { ToolImplementation } from "./tool";
@@ -27,7 +28,7 @@ import type { ToolImplementation } from "./tool";
 export const getCard = (({ cardNumber }, { boards }) => {
   const { board, column, card } = findCard(boards, cardNumber);
   return {
-    card: { ...cardDetail(card, board), ...cardLinkDetail(boards, card) },
+    card: { ...cardDetail(card, board), ...cardLinkDetail(boards, card), journey: journeyDetail(card, column, board) },
     board: { id: board.id, title: board.title },
     column: { id: column.id, title: column.title },
     version: cardVersion(card),

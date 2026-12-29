@@ -22,6 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import type { Card } from "@/types/kanban-types";
 import { generateUniqueID } from "@/utils/idGenerator";
 import { cardDetail, cardVersion } from "../cards";
+import { journeyDetail } from "../journey";
 import { cardLinkDetail, withLinkRules } from "../links";
 import { findBoard, findColumn } from "../lookup";
 import { markdownToHtml } from "../markdown";
@@ -57,7 +58,7 @@ export const createCard = (async (input, { boards }) => {
   return {
     cardNumber: created.number!,
     version: cardVersion(created),
-    card: { ...cardDetail(created, board), ...cardLinkDetail(boards, created) },
+    card: { ...cardDetail(created, board), ...cardLinkDetail(boards, created), journey: journeyDetail(created, column, board) },
     board: { id: board.id, title: board.title },
     column: { id: column.id, title: column.title },
   };

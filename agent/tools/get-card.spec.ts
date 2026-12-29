@@ -78,6 +78,7 @@ describe("kanri_get_card", () => {
         blockedBy: [],
         parent: null,
         children: [],
+        journey: expect.objectContaining({ isFinished: false, feedback: [] }),
       },
       board: { id: "app", title: "App" },
       column: { id: "wip", title: "Work in progress" },
@@ -107,6 +108,7 @@ describe("kanri_get_card", () => {
       blockedBy: [],
       parent: null,
       children: [],
+      journey: expect.objectContaining({ isFinished: false, feedback: [] }),
     });
   });
 

@@ -568,12 +568,12 @@ export const useBoardsStore = defineStore("boards", {
       found.card.journey = { ...rest, ...(position === undefined ? {} : { position }) };
       found.board.lastEdited = new Date();
     },
-    /** Records that a card was deployed to an environment, does not need it, or was not deployed there after all. */
-    setDeployment(boardId: string, columnId: string, cardId: string, environmentId: string, change: DeploymentChange) {
+    /** Records that a card was deployed to an environment (now, unless `at` says when), does not need it, or was not deployed there after all. */
+    setDeployment(boardId: string, columnId: string, cardId: string, environmentId: string, change: DeploymentChange, at?: Date) {
       const b = this.boardById(boardId);
       if (!b) return;
       this.mutateCard(boardId, columnId, cardId, (card) => {
-        card.journey = withDeployment(card, environmentId, change, b);
+        card.journey = withDeployment(card, environmentId, change, b, at);
       });
     },
     /**
