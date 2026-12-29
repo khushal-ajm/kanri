@@ -23,7 +23,7 @@ export default defineNuxtConfig({
   ],
   runtimeConfig: {
     public: {
-      // Settings shows this path in the setup to copy. The helper isn't bundled, so it is the source folder Kanri was built from.
+      // Development Settings shows this source path; installed builds resolve kanri-agent.js from the app bundle via resolveResource.
       agentHelperPath: fileURLToPath(new URL("./agent-helper/dist/kanri-agent.js", import.meta.url)),
     },
   },

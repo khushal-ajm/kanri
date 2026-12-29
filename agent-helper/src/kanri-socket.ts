@@ -38,7 +38,11 @@ export const callKanri = (
   socketPath: string,
   tool: string,
   args: unknown,
-  { agent, replyTimeoutMs = defaultReplyTimeoutMs }: { agent?: string; replyTimeoutMs?: number } = {},
+  {
+    agent,
+    replyTimeoutMs = defaultReplyTimeoutMs,
+    markerPath,
+  }: { agent?: string; replyTimeoutMs?: number; markerPath?: string } = {},
 ): Promise<ToolResult> =>
   new Promise((resolve) => {
     const id = randomUUID();
@@ -63,20 +67,23 @@ export const callKanri = (
     });
     socket.on("error", (error: NodeJS.ErrnoException) => {
       if (!notListening.has(error.code ?? "")) return finish(toolError(`Couldn't reach Kanri: ${error.message}`));
-      finish(toolError(accessSwitchedOff(socketPath) ? messages.accessOff : messages.notRunning));
+      const offMarker = markerPath ?? `${socketPath}.off`;
+      finish(toolError(accessSwitchedOff(offMarker) ? messages.accessOff : messages.notRunning));
     });
     socket.on("close", () => finish(toolError("Kanri closed the connection before answering. Retry shortly.")));
   });
 
 /**
  * Whether a running Kanri has agent access switched off. While it is off, the
- * relay leaves `<socket>.off` holding Kanri's process ID; the ID tells a live
- * marker from one a crashed Kanri left behind.
+ * relay leaves an off marker holding Kanri's process ID; the ID tells a live
+ * marker from one a crashed Kanri left behind. On Unix the marker is
+ * `<socket>.off`. On Windows it is `agent.off` or `agent-dev.off` in the app
+ * data folder.
  */
-const accessSwitchedOff = (socketPath: string): boolean => {
+const accessSwitchedOff = (markerPath: string): boolean => {
   let pid: number;
   try {
-    pid = Number.parseInt(readFileSync(`${socketPath}.off`, "utf8"), 10);
+    pid = Number.parseInt(readFileSync(markerPath, "utf8"), 10);
   } catch {
     return false;
   }

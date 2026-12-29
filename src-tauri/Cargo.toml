@@ -48,7 +48,12 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-plugin-autostart = "2.5.1"
 tauri-plugin-single-instance = "2.4.0"
 tauri-plugin-window-state = { version = "2.4.1" }
-
-# The agent access relay listens on a Unix socket, so it is not built on Windows
-[target."cfg(unix)".dependencies]
 tokio = { version = "1", features = ["net", "io-util", "sync", "time"] }
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_System_Threading",
+] }

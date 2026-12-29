@@ -19,9 +19,10 @@ Use pnpm. Tauri needs a Rust toolchain plus the platform prerequisites.
 
 ```bash
 pnpm install          # also needed before linting: eslint.config.js imports the generated .nuxt/eslint.config.mjs
-pnpm tauri dev        # run the app (starts the Nuxt dev server itself)
+pnpm tauri dev        # run the app (builds the agent helper, then starts the Nuxt dev server)
 pnpm generate         # build the frontend to .output/public; this is the frontend CI check
 pnpm tauri build      # production bundle; also builds the agent helper, but run `pnpm generate` first, Tauri does not do that
+pnpm build:agent-helper   # needed before cargo/Rust builds: Tauri copies the helper dist as a resource
 pnpm lint             # eslint with --fix, so it modifies files
 pnpm exec eslint <path>   # lint without modifying
 pnpm embed-licenses   # regenerate pages/licenses/{index,rust}.vue; needs cargo-about
@@ -69,8 +70,8 @@ Writing `boards` straight to the Tauri store leaves Pinia stale, and the next au
 
 AI coding agents reach a running Kanri over MCP, in three parts:
 
-- **Helper** (`agent-helper/`): the stdio MCP server agents start. It lists tools and forwards each call to Kanri's socket. `pnpm tauri build` builds it (`beforeBuildCommand`); for `pnpm tauri dev`, run `pnpm build:agent-helper`.
-- **Relay** (`src-tauri/src/agent_relay.rs`, Unix only): owns `agent.sock` (`agent-dev.sock` in debug builds) in the app data folder while agent access is on, and passes requests to the webview as Tauri events.
+- **Helper** (`agent-helper/`): the stdio MCP server agents start. It lists tools and forwards each call to Kanri's endpoint. Installed builds bundle `kanri-agent.js` with a sibling `package.json` (`"type": "module"`) so Node loads the copied file as ESM. `pnpm tauri build` builds the helper (`beforeBuildCommand`). `pnpm tauri dev` builds it first (`beforeDevCommand`). A fresh checkout and Rust builds such as `cargo check` need `agent-helper/dist/` present, because Tauri copies `bundle.resources` on every Rust build.
+- **Relay** (`src-tauri/src/agent_relay.rs`): owns a Unix socket in the app data folder on macOS/Linux (`agent.sock`, or `agent-dev.sock` in debug builds) and a named pipe on Windows (`\\.\pipe\tech.trobonox.kanri.agent`, or `\\.\pipe\tech.trobonox.kanri.agent-dev` in debug builds) while agent access is on, and passes requests to the webview as Tauri events.
 - **Handler** (`agent/`): runs each request in the webview. One file per tool in `agent/tools/`.
 
 `agent/catalogue.ts` is the single list of tools, descriptions and input schemas, shared by the helper and the handler. It is bundled into the helper, so it must not import UI code. Agent writes go through boards-store actions (`changeCard` in `agent/writes.ts` for existing cards) and await `boards.whenSaved()` before replying.

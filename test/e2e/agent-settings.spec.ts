@@ -96,10 +96,12 @@ test("Kanri tells its relay agent access is off once the setting is loaded", asy
 test.describe("on Windows", () => {
   test.use({ platform: "windows" });
 
-  test("Settings has no agent access section", async ({ page }) => {
+  test("Settings shows agent access and points a development build at the debug pipe", async ({ page }) => {
     await page.goto("/settings");
-    await expect(page.getByRole("heading", { name: "Data", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Agents" })).toHaveCount(0);
-    await expect(page.getByRole("switch", { name: "Agent access" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Agent access" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Agents" })).toContainText(
+      "KANRI_SOCKET=\\\\.\\pipe\\tech.trobonox.kanri.agent-dev",
+    );
   });
 });

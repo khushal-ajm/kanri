@@ -22,21 +22,29 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // The setup that Settings offers to copy, so that Claude Code and Cursor start
 // the helper program for every project. The name `kanri` is what agents see.
 
-/** Quotes a word for a POSIX shell, unless it is safe as it stands. */
-const shellQuote = (word: string): string =>
+const posixQuote = (word: string): string =>
   /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
+
+const powershellQuote = (word: string): string =>
+  /^[\w@%+=:,.\\/-]+$/.test(word) && !/\\{2}/.test(word) ? word : `"${word.replaceAll('"', '`"')}"`;
 
 /**
  * The terminal command that registers the helper in Claude Code for all
  * projects. A development build passes its own socket, so the helper reaches
  * it instead of the installed app.
  */
-export const claudeCodeCommand = (helperPath: string, socketPath?: string): string =>
-  [
+export const claudeCodeCommand = (
+  helperPath: string,
+  socketPath?: string,
+  os: "macos" | "linux" | "windows" = "linux",
+): string => {
+  const quote = os === "windows" ? powershellQuote : posixQuote;
+  return [
     "claude mcp add --scope user kanri",
-    ...(socketPath ? [`--env ${shellQuote(`KANRI_SOCKET=${socketPath}`)}`] : []),
-    `-- node ${shellQuote(helperPath)}`,
+    ...(socketPath ? [`--env ${quote(`KANRI_SOCKET=${socketPath}`)}`] : []),
+    `-- node ${quote(helperPath)}`,
   ].join(" ");
+};
 
 /** The `~/.cursor/mcp.json` content that registers the helper in Cursor for all projects. */
 export const cursorConfig = (helperPath: string, socketPath?: string): string =>

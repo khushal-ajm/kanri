@@ -36,28 +36,40 @@ connected, and the setup to copy into Claude Code and Cursor. -->
     :label="$t('pages.settings.agentSetupClaudeCodeHeading')"
     :description="$t('pages.settings.agentSetupClaudeCodeSubtext')"
     :copy-label="$t('pages.settings.agentSetupClaudeCodeCopy')"
-    :text="claudeCodeCommand(helperPath, devSocketPath)"
+    :text="claudeCodeCommand(helperPath, devSocketPath, os)"
   />
   <AgentSetupSnippet
     :label="$t('pages.settings.agentSetupCursorHeading')"
-    :description="$t('pages.settings.agentSetupCursorSubtext')"
+    :description="cursorSubtext"
     :copy-label="$t('pages.settings.agentSetupCursorCopy')"
     :text="cursorConfig(helperPath, devSocketPath)"
   />
 </template>
 
 <script setup lang="ts">
-import { appDataDir } from "@tauri-apps/api/path";
+import { appDataDir, resolveResource } from "@tauri-apps/api/path";
+import { platform } from "@tauri-apps/plugin-os";
+import { devAgentEndpoint } from "@/utils/agentEndpoint";
+import { settingsHelperPath } from "@/utils/agentHelperPath";
 
 const settings = useSettingsStore();
 const connected = useAgentConnection();
-const helperPath = useRuntimeConfig().public.agentHelperPath as string;
+const helperPath = ref(useRuntimeConfig().public.agentHelperPath as string);
+const os = platform();
+const { t } = useI18n();
+const cursorSubtext =
+  os === "windows" ? t("pages.settings.agentSetupCursorSubtextWindows") : t("pages.settings.agentSetupCursorSubtext");
 
-// A development build listens on its own socket (agent-dev.sock, see src-tauri/src/agent_relay.rs),
+// A development build listens on its own socket (agent-dev.sock or named pipe, see src-tauri/src/agent_relay.rs),
 // so the setup it offers points the helper there instead of at the installed app
 const devSocketPath = ref<string>();
 onMounted(async () => {
-  if (import.meta.dev) devSocketPath.value = `${await appDataDir()}/agent-dev.sock`;
+  helperPath.value = await settingsHelperPath({
+    isDev: import.meta.dev,
+    sourcePath: helperPath.value,
+    resolveInstalled: () => resolveResource("kanri-agent.js"),
+  });
+  if (import.meta.dev) devSocketPath.value = devAgentEndpoint(os, await appDataDir());
 });
 
 const status = computed(() => {

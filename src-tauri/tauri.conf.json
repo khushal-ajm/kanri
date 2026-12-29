@@ -1,7 +1,7 @@
 {
   "$schema": "..\\node_modules/@tauri-apps/cli\\schema.json",
   "build": {
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "pnpm build:agent-helper && pnpm dev",
     "beforeBuildCommand": "pnpm build:agent-helper",
     "frontendDist": "../.output/public",
     "devUrl": "http://localhost:3000"
@@ -32,7 +32,10 @@
       "providerShortName": null,
       "signingIdentity": null
     },
-    "resources": [],
+    "resources": {
+      "../agent-helper/dist/kanri-agent.js": "kanri-agent.js",
+      "../agent-helper/dist/package.json": "package.json"
+    },
     "shortDescription": "Kanri",
     "linux": {
       "deb": {

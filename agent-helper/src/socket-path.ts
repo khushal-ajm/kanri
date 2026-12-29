@@ -21,22 +21,34 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { join as win32Join } from "node:path/win32";
 
 /** Kanri's Tauri identifier, which names its app data folder. */
 const identifier = "tech.trobonox.kanri";
 
-/**
- * Where to reach Kanri: `KANRI_SOCKET` if set, otherwise the installed app's
- * socket in its app data folder (development builds use `agent-dev.sock`).
- */
+const windowsAppDataDir = (env: Record<string, string | undefined>): string => {
+  const roaming = env.APPDATA || win32Join(env.USERPROFILE || homedir(), "AppData", "Roaming");
+  return win32Join(roaming, identifier);
+};
+
 export const resolveSocketPath = (env: Record<string, string | undefined>, platform: NodeJS.Platform): string => {
   if (env.KANRI_SOCKET) return env.KANRI_SOCKET;
+  if (platform === "win32") return "\\\\.\\pipe\\tech.trobonox.kanri.agent";
 
   const home = env.HOME || homedir();
-  // Tauri's app data folder: ~/Library/Application Support on macOS, the XDG data folder on Linux
   const dataDir =
     platform === "darwin"
       ? join(home, "Library", "Application Support")
       : env.XDG_DATA_HOME || join(home, ".local", "share");
   return join(dataDir, identifier, "agent.sock");
+};
+
+export const resolveOffMarkerPath = (
+  endpoint: string,
+  env: Record<string, string | undefined>,
+  platform: NodeJS.Platform,
+): string => {
+  if (platform !== "win32") return `${endpoint}.off`;
+  const marker = endpoint.endsWith(".agent-dev") ? "agent-dev.off" : "agent.off";
+  return win32Join(windowsAppDataDir(env), marker);
 };

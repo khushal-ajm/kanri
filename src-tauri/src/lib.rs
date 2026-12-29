@@ -9,7 +9,6 @@
     windows_subsystem = "windows"
 )]
 
-#[cfg(unix)]
 mod agent_relay;
 
 use tauri::Manager;
@@ -59,8 +58,6 @@ pub fn run() {
                     }
                 }));
 
-            // Agent access needs Unix sockets, so it does not start on Windows
-            #[cfg(unix)]
             agent_relay::init(app.handle());
 
             Ok(())
@@ -68,8 +65,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_app, _event| {
-            // Remove the agent access socket and off marker, so agents see Kanri as closed
-            #[cfg(unix)]
+            // Remove the agent access socket or named pipe and the off marker, so agents see Kanri as closed
             if let tauri::RunEvent::Exit = _event {
                 agent_relay::shutdown(_app);
             }

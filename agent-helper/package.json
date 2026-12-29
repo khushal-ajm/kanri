@@ -6,7 +6,7 @@
   "license": "GPL-3.0",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/kanri-agent.js"
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/kanri-agent.js && node write-dist-package-json.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.5.0",

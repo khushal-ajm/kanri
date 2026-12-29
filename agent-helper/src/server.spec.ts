@@ -24,6 +24,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server as NetServer, type Socket } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -81,8 +82,13 @@ const fakeKanri = async (path: string, reply: (request: Record<string, unknown>)
 
 /** An agent connected to the helper, as Claude Code is over stdio. */
 const clients: Client[] = [];
-const agent = async (env: Record<string, string | undefined>, replyTimeoutMs?: number, name = "test-agent") => {
-  const server = createHelperServer({ env, platform: "darwin", reconnectMs: 20, replyTimeoutMs });
+const agent = async (
+  env: Record<string, string | undefined>,
+  replyTimeoutMs?: number,
+  name = "test-agent",
+  platform: NodeJS.Platform = "darwin",
+) => {
+  const server = createHelperServer({ env, platform, reconnectMs: 20, replyTimeoutMs });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name, version: "1.0.0" });
@@ -237,6 +243,30 @@ describe("helper program", () => {
       content: [{ type: "text", text: "Agent access is turned off in Kanri's Settings." }],
     });
   });
+
+  // Path lookup is covered on every host in socket-path.spec.ts. Creating the
+  // Windows app-data layout needs a real Windows filesystem: path.win32.join on
+  // a POSIX temp dir writes backslash filenames into the checkout.
+  it.skipIf(process.platform !== "win32")(
+    "on Windows, reads the app-data off marker rather than a file next to the pipe",
+    async () => {
+      const appData = mkdtempSync(join(tmpdir(), "kanri-test-"));
+      tempDirs.push(appData);
+      mkdirSync(join(appData, "tech.trobonox.kanri"), { recursive: true });
+      writeFileSync(join(appData, "tech.trobonox.kanri", "agent.off"), String(process.pid));
+      const client = await agent(
+        { APPDATA: appData, KANRI_SOCKET: "\\\\.\\pipe\\tech.trobonox.kanri.agent" },
+        undefined,
+        "test-agent",
+        "win32",
+      );
+
+      expect(await client.callTool({ name: "kanri_list_boards", arguments: {} })).toMatchObject({
+        isError: true,
+        content: [{ type: "text", text: "Agent access is turned off in Kanri's Settings." }],
+      });
+    },
+  );
 
   it("says Kanri isn't running when the off marker was left behind by a Kanri that has quit", async () => {
     const socket = join(tempDir(), "agent.sock");

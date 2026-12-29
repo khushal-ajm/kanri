@@ -26,6 +26,9 @@ export type SavedData = Record<string, unknown>;
 /** The app data folder the stub reports, as Tauri's path API resolves it on macOS. */
 export const appDataDir = "/Users/me/Library/Application Support/tech.trobonox.kanri";
 
+/** Installed macOS app resource folder; `resolveResource("kanri-agent.js")` resolves under here. */
+const installedResourceDir = "/Applications/Kanri.app/Contents/Resources";
+
 const card = (id: string, name: string, extra: object = {}) => ({ id, name, tasks: [], tags: [], ...extra });
 
 export const sampleData = (): SavedData => ({
@@ -129,14 +132,19 @@ const installTauriStub = ({ saved: initial, failing, files, platform, appDataDir
       convertFileSrc: (path: string) => path,
       invoke: async (
         command: string,
-        args: { key: string; value?: unknown; path?: string },
+        args: { key: string; value?: unknown; path?: string; directory?: number },
         options?: { headers: Record<string, string> },
       ) => {
         if (failing.includes(command)) throw new Error(`${command} failed`);
         const [plugin, name] = command.split("|") as [string, string];
         if (plugin === "plugin:store") return storeCommands[name]?.(args) ?? null;
         if (command === "plugin:autostart|is_enabled") return false;
-        if (command === "plugin:path|resolve_directory") return appDataDir;
+        if (command === "plugin:path|resolve_directory") {
+          // `resolveResource` → `BaseDirectory.Resource` (11) with `path`; `appDataDir` → `AppData` (14).
+          if (args.directory === 11) return args.path ? `${installedResourceDir}/${args.path}` : installedResourceDir;
+          if (args.directory === 14) return appDataDir;
+          return appDataDir;
+        }
         if (command === "plugin:dialog|open") return Object.keys(allFiles()).length > 0 ? Object.keys(allFiles()) : null;
         if (command === "plugin:dialog|save") return "/tmp/export.json";
         if (command === "plugin:fs|read_text_file") return [...new TextEncoder().encode(allFiles()[args.path ?? ""])];

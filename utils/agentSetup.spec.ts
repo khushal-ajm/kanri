@@ -44,6 +44,22 @@ describe("agent setup", () => {
     });
   });
 
+  it("quotes a Windows helper path for PowerShell", () => {
+    expect(claudeCodeCommand("C:\\Users\\me\\My Code\\kanri-agent.js", undefined, "windows")).toBe(
+      'claude mcp add --scope user kanri -- node "C:\\Users\\me\\My Code\\kanri-agent.js"',
+    );
+  });
+
+  it("points a Windows development build at the debug named pipe", () => {
+    const pipe = "\\\\.\\pipe\\tech.trobonox.kanri.agent-dev";
+    expect(claudeCodeCommand("C:\\kanri\\kanri-agent.js", pipe, "windows")).toBe(
+      'claude mcp add --scope user kanri --env "KANRI_SOCKET=\\\\.\\pipe\\tech.trobonox.kanri.agent-dev" -- node C:\\kanri\\kanri-agent.js',
+    );
+    expect(JSON.parse(cursorConfig("C:\\kanri\\kanri-agent.js", pipe))).toEqual({
+      mcpServers: { kanri: { command: "node", args: ["C:\\kanri\\kanri-agent.js"], env: { KANRI_SOCKET: pipe } } },
+    });
+  });
+
   describe("for a development build", () => {
     const socket = "/Users/me/Library/Application Support/tech.trobonox.kanri/agent-dev.sock";
 
