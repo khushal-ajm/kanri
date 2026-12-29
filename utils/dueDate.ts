@@ -35,6 +35,26 @@ export const formatDueDate = (date: Date | string, locale: string, now = new Dat
   });
 };
 
+/** "Dec 18, 6:07 PM", with the year only when it is not the current one. */
+export const formatDateTime = (date: Date | string, locale: string, now = new Date()): string => {
+  const day = new Date(date);
+  return day.toLocaleString(toLanguageTag(locale), {
+    month: "short",
+    day: "numeric",
+    year: day.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
+/** A date as the value of a `datetime-local` field, in local time: "2026-12-18T18:07". */
+export const toDateTimeInput = (date: Date | string): string => {
+  const day = new Date(date);
+  const pad = (value: number, length = 2) => String(value).padStart(length, "0");
+  const localDay = [pad(day.getFullYear(), 4), pad(day.getMonth() + 1), pad(day.getDate())].join("-");
+  return `${localDay}T${pad(day.getHours())}:${pad(day.getMinutes())}`;
+};
+
 /** "in 2 days" or "3 hours ago". */
 export const formatCountdown = (date: Date | string, locale: string, now = new Date()): string => {
   const difference = new Date(date).getTime() - now.getTime();

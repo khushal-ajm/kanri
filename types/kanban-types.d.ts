@@ -27,6 +27,21 @@ export declare interface Board {
   createdAt?: Date | string;
   title: string;
   globalTags?: Array<Tag> | null;
+  /** The board's own journey. Without it, its cards go through the built-in steps and environments. */
+  journey?: BoardJourney;
+}
+
+/** A step or an environment. A built-in one that was not renamed has no name: it is translated. */
+export declare interface JourneyPart {
+  id: string;
+  name?: string;
+}
+
+export declare interface BoardJourney {
+  /** In order. Holds the release step when there are environments. */
+  steps: JourneyPart[];
+  /** Where the board's work is deployed to, in order, such as Dev, Stage and Prod. */
+  environments: JourneyPart[];
 }
 
 export declare interface BackgroundSettings {
@@ -39,6 +54,8 @@ export declare interface Column {
   cards: Array<Card>;
   id: string;
   title: string;
+  /** The journey step its cards are at, or "finished" or "none". Without it, the column's name decides. */
+  journeyStep?: string;
 }
 
 export declare interface Task {
@@ -69,14 +86,13 @@ export declare type CardType = (typeof import("../utils/cardValues").CARD_TYPE_V
 
 export declare type CardPriority = (typeof import("../utils/cardValues").CARD_PRIORITY_VALUES)[number];
 
-export declare type JourneyStep = (typeof import("../utils/journeyValues").JOURNEY_STEP_VALUES)[number];
-
 export declare type JourneyStepState = (typeof import("../utils/journeyValues").JOURNEY_STEP_STATE_VALUES)[number];
 
 /** Something to do in one step of a card's journey, such as a point of feedback. */
 export declare interface JourneyPoint {
   id: string;
-  step: JourneyStep;
+  /** The ID of a step, which the board may have removed since. */
+  step: string;
   text: string;
   finished: boolean;
 }
@@ -87,7 +103,10 @@ export declare interface CardJourney {
   isOn?: boolean;
   /** Place among the cards ahead, lowest first. */
   position?: number;
-  steps?: Partial<Record<JourneyStep, JourneyStepState>>;
+  /** What the user set, by the ID of the step or environment. An environment that is done was deployed to. */
+  steps?: Record<string, JourneyStepState>;
+  /** When the card was last deployed to an environment, by the environment's ID. */
+  releases?: Record<string, Date | string>;
   points?: JourneyPoint[];
   finishedAt?: Date | string;
 }

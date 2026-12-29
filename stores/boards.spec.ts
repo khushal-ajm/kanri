@@ -519,6 +519,133 @@ describe("card journeys", () => {
     expect([journey(1)?.position, journey(2)?.position]).toEqual([1, 0]);
   });
 
+  it("customises a board's journey and goes back to the built-in one, without dating its cards", () => {
+    const { store, journey } = start();
+    const setup = { steps: [{ id: "s1", name: "Draft" }], environments: [{ id: "dev", name: "Dev" }] };
+    store.setBoardJourney("b", setup, { doing: "finished", done: "s1" });
+    expect(store.boards[0]!.journey).toEqual(setup);
+    expect(store.boards[0]!.columns.map((c) => c.journeyStep)).toEqual(["finished", "s1"]);
+    expect(journey(1)).toBeUndefined();
+
+    store.setBoardJourney("b", null, {});
+    expect("journey" in store.boards[0]!).toBe(false);
+    expect(store.boards[0]!.columns.some((c) => "journeyStep" in c)).toBe(false);
+  });
+
+  it("dates a card that is moved to a column set to finished", () => {
+    const { store, journey } = start();
+    store.boards[0]!.columns.push({ id: "fertig", title: "Fertig", cards: [], journeyStep: "finished" });
+    store.boards[0]!.journey = { steps: [{ id: "s1", name: "Draft" }], environments: [] };
+    store.moveCard("b", "b", "doing", "fertig", "a");
+    expect(journey(1)?.finishedAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps a finish date the user set until the card is opened again", () => {
+    const { store, journey } = start();
+    const finishedAt = new Date("2026-03-04T10:00:00.000Z");
+    store.changeJourney("b", "done", "old", { finishedAt });
+    store.mutateCard("b", "done", "old", (card) => (card.name = "Renamed"));
+    expect(journey(3)?.finishedAt).toEqual(finishedAt);
+    store.moveCard("b", "b", "done", "doing", "old");
+    store.moveCard("b", "b", "doing", "done", "old");
+    expect(new Date(journey(3)!.finishedAt!).getTime()).toBeGreaterThan(finishedAt.getTime());
+  });
+
+  it("puts back a card's journey as it was, with its old finish date, wherever the card is now", () => {
+    const { store, journey } = start();
+    const before = { steps: { build: "done" as const }, finishedAt: "2026-03-04T10:00:00.000Z" };
+    store.cardByNumber(3)!.card.journey = { ...before, position: 4 };
+    store.changeJourney("b", "done", "old", { steps: { build: "todo" } });
+    expect(journey(3)?.finishedAt).toBeUndefined();
+    store.restoreJourney(3, before);
+    expect(journey(3)).toEqual({ ...before, position: 4 });
+    store.restoreJourney(3, undefined);
+    expect(journey(3)).toEqual({ position: 4 });
+  });
+
+  it("records where a card was deployed", () => {
+    const { store, journey } = start();
+    store.setDeployment("b", "doing", "a", "dev", "deployed");
+    expect(journey(1)).toMatchObject({ steps: { dev: "done" }, releases: { dev: expect.any(Date) } });
+  });
+
+  it("keeps a board's steps and environments when it is duplicated", () => {
+    const { store } = start();
+    const setup = { steps: [{ id: "s1", name: "Draft" }], environments: [] };
+    store.setBoardJourney("b", setup, { doing: "s1" });
+    store.duplicateBoard("b");
+    expect([store.boards[1]!.journey, store.boards[1]!.columns[0]!.journeyStep]).toEqual([setup, "s1"]);
+  });
+
+  it("does not count a new order as an edit of the boards", () => {
+    const { store } = start();
+    const lastEdited = new Date("2026-01-01T00:00:00.000Z");
+    store.boards[0]!.lastEdited = lastEdited;
+    store.setJourneyOrder([2, 1]);
+    expect(store.boards[0]!.lastEdited).toEqual(lastEdited);
+  });
+
+  it("dates a card that is created in Done", () => {
+    const { store } = start();
+    store.createCard("b", "done", { id: "new", name: "New" });
+    expect(store.boards[0]!.columns[1]!.cards.at(-1)!.journey?.finishedAt).toBeInstanceOf(Date);
+  });
+
+  const allButProd = { decide: "done", build: "done", commit: "done", polish: "done", merge: "done", dev: "done", qa: "done", stage: "done", confirm: "done" } as const;
+
+  it("dates a card when a tag finishes its last step, and forgets the date when the tag goes", () => {
+    const { store, journey } = start();
+    store.changeJourney("b", "doing", "a", { steps: allButProd });
+    store.mutateCard("b", "doing", "a", (card) => (card.tags = [{ id: "t", text: "on prod" }]));
+    expect(journey(1)?.finishedAt).toBeInstanceOf(Date);
+    store.removeGlobalTag("b", "t");
+    expect(journey(1)?.finishedAt).toBeUndefined();
+  });
+
+  it("dates a card when a board tag is renamed to one that finishes its last step", () => {
+    const { store, journey } = start();
+    store.boards[0]!.globalTags = [{ id: "t", text: "live" }];
+    store.mutateCard("b", "doing", "a", (card) => (card.tags = [{ id: "t", text: "live" }]));
+    store.changeJourney("b", "doing", "a", { steps: allButProd });
+    store.updateGlobalTagName("b", "t", "on prod");
+    expect(journey(1)?.finishedAt).toBeInstanceOf(Date);
+  });
+
+  // Columns hear about a drop from left to right, so the card leaves its column first or joins the new one first
+  for (const leavesFirst of [true, false]) {
+    const drag = (store: ReturnType<typeof useBoardsStore>, from: string, to: string, id: string) => {
+      const column = (name: string) => store.boards[0]!.columns.find((c) => c.id === name)!;
+      const card = column(from).cards.find((c) => c.id === id)!;
+      const leave = () => store.reorderCards("b", from, column(from).cards.filter((c) => c.id !== id));
+      const join = () => store.reorderCards("b", to, [...column(to).cards, card]);
+      for (const step of leavesFirst ? [leave, join] : [join, leave]) step();
+    };
+
+    describe(leavesFirst ? "dragged to the right" : "dragged to the left", () => {
+      it("leaves an old finished card undated between two finished columns", () => {
+        const { store, journey } = start();
+        store.boards[0]!.columns.push({ id: "released", title: "Released", cards: [] });
+        drag(store, "done", "released", "old");
+        expect(journey(3)?.finishedAt).toBeUndefined();
+      });
+
+      it("replaces a date left over from before the card was opened again", () => {
+        const { store, journey } = start();
+        store.cardByNumber(1)!.card.journey = { finishedAt: "2020-01-01T00:00:00.000Z" };
+        drag(store, "doing", "done", "a");
+        expect(new Date(journey(1)!.finishedAt!).getFullYear()).toBeGreaterThan(2020);
+      });
+    });
+  }
+
+  it("leaves the journey off the cards of a duplicated board", () => {
+    const { store } = start();
+    store.changeJourney("b", "doing", "a", { isOn: true, points: [] });
+    store.duplicateBoard("b");
+    expect(store.boards[1]!.columns.flatMap((column) => column.cards.map((card) => card.journey))).toEqual([undefined, undefined, undefined]);
+    expect(store.cardByNumber(1)!.card.journey?.isOn).toBe(true);
+  });
+
   it("leaves the journey off a copy", () => {
     const { store } = start();
     store.changeJourney("b", "doing", "a", { isOn: true });

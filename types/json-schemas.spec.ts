@@ -89,10 +89,45 @@ describe("importing a journey", () => {
   });
 
   it("drops a journey it can't read, keeping the card", () => {
-    for (const journey of ["soon", { steps: { qa: "maybe" } }, { points: [{ text: "No step" }] }]) {
-      const imported = importCard({ journey });
-      expect([imported.name, imported.journey]).toEqual(["Card", undefined]);
-    }
+    const imported = importCard({ journey: "soon" });
+    expect([imported.name, imported.journey]).toEqual(["Card", undefined]);
+  });
+
+  it("drops only the parts of a journey it can't read", () => {
+    const point = { id: "p1", step: "polish", text: "Align the buttons", finished: false };
+    const journey = {
+      isOn: false,
+      position: "first",
+      steps: { polish: "todo", qa: "maybe", launch: "done" },
+      points: [point, { ...point, id: "p2", step: "launch" }, { text: "No step" }],
+      finishedAt: "soon",
+    };
+    expect(importCard({ journey }).journey).toEqual({
+      isOn: false,
+      steps: { polish: "todo", launch: "done" },
+      points: [point, { ...point, id: "p2", step: "launch" }],
+    });
+  });
+
+  it("keeps the dates of releases, dropping those it can't read", () => {
+    const journey = { steps: { dev: "done" }, releases: { dev: "2026-12-20T09:00:00.000Z", prod: "soon" } };
+    expect(importCard({ journey }).journey).toEqual({ steps: { dev: "done" }, releases: { dev: "2026-12-20T09:00:00.000Z" } });
+  });
+});
+
+describe("importing a board's journey", () => {
+  const importBoard = (journey: unknown, journeyStep?: unknown) =>
+    kanriBoardSchema.parse({ id: "b", title: "B", columns: [{ id: "c", title: "C", cards: [], journeyStep }], journey });
+
+  it("keeps its steps, environments and columns", () => {
+    const journey = { steps: [{ id: "build" }, { id: "s1", name: "Edit" }], environments: [{ id: "dev", name: "Dev" }] };
+    const board = importBoard(journey, "s1");
+    expect([board.journey, board.columns[0]!.journeyStep]).toEqual([journey, "s1"]);
+  });
+
+  it("goes back to the built-in steps when it can't read them, keeping the board", () => {
+    const board = importBoard({ steps: "all" }, 5);
+    expect([board.title, board.journey, board.columns[0]!.journeyStep]).toEqual(["B", undefined, undefined]);
   });
 });
 
@@ -122,13 +157,15 @@ describe("importing a board", () => {
       position: 0,
       steps: { polish: "todo" },
       points: [{ id: "p", step: "polish", text: "Point", finished: true }],
+      releases: { dev: "2026-12-19T09:00:00.000Z" },
       finishedAt: "2026-12-20T09:00:00.000Z",
     },
   } satisfies Required<Card>;
 
   const board = {
     background: { blur: "0px", brightness: "100%", src: "bg.png" },
-    columns: [{ id: "c", title: "C", cards: [card] }],
+    columns: [{ id: "c", title: "C", cards: [card], journeyStep: "s1" }],
+    journey: { steps: [{ id: "s1", name: "Draft" }, { id: "release" }], environments: [{ id: "dev" }] },
     id: "b",
     lastEdited: "2026-12-10T09:00:00.000Z",
     createdAt: "2026-11-01T09:00:00.000Z",

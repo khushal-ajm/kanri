@@ -51,12 +51,20 @@ The page that shows the user's cards from every board as one route: the finished
 _Avoid_: Roadmap, timeline
 
 **Step**:
-One stage of a card's journey, from Decide to Confirm, which is done, not needed or still to do. A step the user has not set is read from the card's column and tags.
+One stage of a card's journey, which is done, not needed or still to do. A board uses the built-in steps, from Decide to Confirm, or its own. A step the user has not set is read from the card's column and tags.
 _Avoid_: Stage, phase, status
 
 **Point**:
 A thing to do within one step of a card's journey, such as a piece of feedback.
 _Avoid_: Subtask (a subtask belongs to the whole card)
+
+**Environment**:
+A place a board's work is deployed to, such as Dev, Stage or Production. Each board has its own, in order, and they make up the Release step.
+_Avoid_: Server, stage (Stage is the name of one environment)
+
+**Deployment**:
+The user's record that a card reached an environment, and when. A tag such as "on dev" also counts, without a date. Kanri does not detect deployments.
+_Avoid_: Release (the step), rollout
 
 ### Agent access
 

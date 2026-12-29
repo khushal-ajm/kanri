@@ -21,12 +21,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { defineStore } from "pinia";
 import { toRaw } from "vue";
-import type { Board, Column, Card, CardComment, CardJourney, Tag } from "@/types/kanban-types";
+import type { Board, BoardJourney, Column, Card, CardComment, CardJourney, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
 import { isDivider } from "@/utils/cardValues";
-import { journeyView, updateFinishedAt } from "@/utils/journey";
+import { hasFinished, updateFinishedAt, withDeployment, type DeploymentChange } from "@/utils/journey";
+import type { ColumnSteps } from "@/utils/journeySetup";
 import { CardLinkError, linkProblem, type CardLinks } from "@/utils/cardLinks";
 
 type Pin = { id: string; title: string; pinIcon?: string; pinIconText?: string };
@@ -44,6 +45,9 @@ export interface RemovedColumn {
 // Per store instance, so each Pinia (one per test) has its own autosave.
 // Keyed by the raw store: in development, Pinia's devtools call actions with a different proxy as `this`.
 const autoSaves = new WeakMap<object, { next: () => Promise<void> }>();
+
+// Whether a card had finished its journey in the column it was last dragged out of. Keyed by the raw card.
+const hadFinished = new WeakMap<Card, boolean>();
 
 export const useBoardsStore = defineStore("boards", {
   state: () => ({
@@ -168,7 +172,10 @@ export const useBoardsStore = defineStore("boards", {
       copy.createdAt = new Date();
       // The copies are new cards, so they must not share the originals' numbers
       for (const column of copy.columns) {
-        for (const card of column.cards) delete card.number;
+        for (const card of column.cards) {
+          delete card.number;
+          delete card.journey;
+        }
       }
       this._numberCards(copy.columns);
       this.boards.push(copy);
@@ -299,7 +306,9 @@ export const useBoardsStore = defineStore("boards", {
       for (const col of b.columns) {
         for (const card of col.cards) {
           if (!card.tags || card.tags.length === 0) continue;
+          const wasFinished = hasFinished(card, col, b);
           card.tags = card.tags.filter(t => t && t.id !== tagId);
+          updateFinishedAt(card, col, b, wasFinished);
         }
       }
 
@@ -340,6 +349,7 @@ export const useBoardsStore = defineStore("boards", {
       for (const col of b.columns) {
         for (const card of col.cards) {
           if (!card.tags?.length) continue;
+          const wasFinished = hasFinished(card, col, b);
 
           for (let i = 0; i < card.tags.length; i++) {
             const match = card.tags[i];
@@ -354,6 +364,7 @@ export const useBoardsStore = defineStore("boards", {
               style: updated.style,
             };
           }
+          updateFinishedAt(card, col, b, wasFinished);
         }
       }
     },
@@ -391,6 +402,7 @@ export const useBoardsStore = defineStore("boards", {
       b.columns = nextColumns;
       b.lastEdited = new Date();
     },
+    /** Cards that a new name makes finished stay undated: it does not say when they were finished. */
     setColumnTitle(boardId: string, columnId: string, title: string) {
       const b = this.boardById(boardId);
       if (!b) return;
@@ -418,6 +430,7 @@ export const useBoardsStore = defineStore("boards", {
       if (problem) throw new CardLinkError(problem);
 
       this._numberCard(card);
+      updateFinishedAt(card, col, b, false);
       if (addToTop) {
         col.cards.unshift(card);
       } else {
@@ -487,7 +500,9 @@ export const useBoardsStore = defineStore("boards", {
       if (!col) return;
       const card = col.cards.find(c => c.id === cardId);
       if (!card) return;
+      const wasFinished = hasFinished(card, col, b);
       mut(card);
+      updateFinishedAt(card, col, b, wasFinished);
       this._numberCard(card); // a divider renamed into a card
       b.lastEdited = new Date();
     },
@@ -538,23 +553,55 @@ export const useBoardsStore = defineStore("boards", {
       }
       b.lastEdited = new Date();
     },
-    /** Changes a card's journey, and records when the change finishes or reopens it. */
+    /** Changes a card's journey. A field set to undefined goes back to automatic. */
     changeJourney(boardId: string, columnId: string, cardId: string, changes: Partial<CardJourney>) {
-      const column = this.boardById(boardId)?.columns.find(c => c.id === columnId);
-      if (!column) return;
       this.mutateCard(boardId, columnId, cardId, (card) => {
-        const wasFinished = journeyView(card, column.title).isFinished;
         card.journey = { ...card.journey, ...changes };
-        updateFinishedAt(card, column.title, wasFinished);
       });
     },
-    /** Puts the cards ahead on the journey in this order, given by card number. */
+    /** Undoes a change: puts back what the card's journey was, except its place, without dating the card. */
+    restoreJourney(cardNumber: number, journey: CardJourney | undefined) {
+      const found = this.cardByNumber(cardNumber);
+      if (!found) return;
+      const position = found.card.journey?.position;
+      const { position: _, ...rest } = journey ?? {};
+      found.card.journey = { ...rest, ...(position === undefined ? {} : { position }) };
+      found.board.lastEdited = new Date();
+    },
+    /** Records that a card was deployed to an environment, does not need it, or was not deployed there after all. */
+    setDeployment(boardId: string, columnId: string, cardId: string, environmentId: string, change: DeploymentChange) {
+      const b = this.boardById(boardId);
+      if (!b) return;
+      this.mutateCard(boardId, columnId, cardId, (card) => {
+        card.journey = withDeployment(card, environmentId, change, b);
+      });
+    },
+    /**
+     * Gives the board its own journey, with the step of each column by column ID, or goes back to the built-in one (null).
+     * Cards that this makes finished stay undated: it does not say when they were finished.
+     */
+    setBoardJourney(boardId: string, journey: BoardJourney | null, columnSteps: ColumnSteps) {
+      const b = this.boardById(boardId);
+      if (!b) return;
+      if (journey) b.journey = journey;
+      else delete b.journey;
+      for (const column of b.columns) {
+        const step = columnSteps[column.id];
+        if (step === undefined) delete column.journeyStep;
+        else column.journeyStep = step;
+      }
+      b.lastEdited = new Date();
+    },
+    /**
+     * Puts the cards ahead on the journey in this order, given by card number.
+     * The boards don't count as edited: their own content stays the same.
+     */
     setJourneyOrder(numbers: number[]) {
-      for (const [index, number] of numbers.entries()) {
-        const found = this.cardByNumber(number);
-        if (!found || found.card.journey?.position === index) continue;
-        found.card.journey = { ...found.card.journey, position: index };
-        found.board.lastEdited = new Date();
+      const positions = new Map(numbers.map((number, index) => [number, index]));
+      for (const card of this.boards.flatMap(b => b.columns.flatMap(c => c.cards))) {
+        const position = positions.get(card.number ?? 0);
+        if (position === undefined || card.journey?.position === position) continue;
+        card.journey = { ...card.journey, position };
       }
     },
     reorderCards(boardId: string, columnId: string, nextCards: Card[]) {
@@ -563,9 +610,17 @@ export const useBoardsStore = defineStore("boards", {
       const col = b.columns.find(c => c.id === columnId);
       if (!col) return;
       const before = new Set(col.cards.map(c => c.id));
+      const after = new Set(nextCards.map(c => c.id));
+      for (const card of col.cards) if (!after.has(card.id)) hadFinished.set(toRaw(card), hasFinished(card, col, b));
       col.cards = nextCards;
-      // Dragging a card to another column arrives here, not in moveCard
-      for (const card of col.cards) if (!before.has(card.id)) updateFinishedAt(card, col.title, !!card.journey?.finishedAt);
+      // Dragging a card to another column arrives here, not in moveCard: one call for each column, from left to
+      // right, so the card may have left its column already or still be in it
+      for (const card of col.cards) {
+        if (before.has(card.id)) continue;
+        const source = b.columns.find(c => c !== col && c.cards.some(({ id }) => id === card.id));
+        const wasFinished = source ? hasFinished(card, source, b) : hadFinished.get(toRaw(card));
+        updateFinishedAt(card, col, b, wasFinished ?? false);
+      }
       b.lastEdited = new Date();
     },
     /** Moves a card to the end of the target column, or to `index` in it (its position once moved). */
@@ -587,7 +642,7 @@ export const useBoardsStore = defineStore("boards", {
       if (card === undefined) return;
       if (index === undefined) targetCol.cards.push(card);
       else targetCol.cards.splice(index, 0, card);
-      if (sourceCol !== targetCol) updateFinishedAt(card, targetCol.title, journeyView(card, sourceCol.title).isFinished);
+      if (sourceCol !== targetCol) updateFinishedAt(card, targetCol, targetBoard, hasFinished(card, sourceCol, sourceBoard));
       targetBoard.lastEdited = new Date();
       sourceBoard.lastEdited = new Date();
     },

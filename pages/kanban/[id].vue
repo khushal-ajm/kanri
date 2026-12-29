@@ -46,6 +46,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       :column-id="activeCardColumnId"
       :columns="boardContent.columns"
       :global-tags="boardContent?.globalTags ?? []"
+      :journey="boardContent.journey"
       @closeModal="closeEditCardModal"
       @setCardColor="board.setCardColor"
       @setCardType="board.setCardType"
@@ -60,11 +61,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @deleteComment="removeComment"
       @setCardLinks="board.setCardLinks"
       @setCardOnJourney="board.setCardOnJourney"
+      @setDeployment="board.setDeployment"
       @addGlobalTag="board.addGlobalTag"
       @openTagEdit="editTagModalVisible = true"
       @moveCard="moveActiveCard"
       @duplicateCard="duplicateActiveCard"
       @deleteCard="deleteActiveCard"
+    />
+    <ModalJourneySetup
+      :open="journeySetupVisible"
+      :board="boardContent"
+      @closeModal="journeySetupVisible = false"
+      @save="board.setJourney"
     />
     <ModalRenameBoard
       :open="renameBoardModalVisible"
@@ -147,6 +155,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           </DropdownMenuItem>
           <DropdownMenuItem class="menu-item" @select="editTagModalVisible = true">
             <PhTag />{{ $t("pages.kanban.editTags") }}
+          </DropdownMenuItem>
+          <DropdownMenuItem class="menu-item" @select="journeySetupVisible = true">
+            <PhPath />{{ $t("pages.kanban.journeySetup") }}
           </DropdownMenuItem>
           <DropdownMenuItem class="menu-item" @select="showCustomBgModal = true">
             <PhImage />{{ $t("pages.kanban.changeBackground") }}
@@ -240,6 +251,7 @@ import {
   PhDotsThree,
   PhExport,
   PhImage,
+  PhPath,
   PhPencilSimple,
   PhPlus,
   PhPushPin,
@@ -302,6 +314,7 @@ const deleteBoardModalVisible = ref(false);
 const renameBoardModalVisible = ref(false);
 
 const editTagModalVisible = ref(false);
+const journeySetupVisible = ref(false);
 
 const columnRemoveDialog = useConfirmDialog(removeColumnModalVisible);
 const allColumnCardsRemoveDialog = useConfirmDialog(removeAllColumnCardsModalVisible);
@@ -742,6 +755,7 @@ useCommands(() => {
     },
     { id: "rename", name: t("modals.renameBoard.title"), icon: PhPencilSimple, run: () => renameBoardModal(boardContent.value?.id) },
     { id: "tags", name: t("pages.kanban.editTags"), icon: PhTag, run: () => (editTagModalVisible.value = true) },
+    { id: "journey-setup", name: t("pages.kanban.journeySetup"), icon: PhPath, run: () => (journeySetupVisible.value = true) },
     { id: "background", name: t("pages.kanban.changeBackground"), icon: PhImage, run: () => (showCustomBgModal.value = true) },
     {
       id: "pin",

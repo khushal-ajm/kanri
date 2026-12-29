@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import { z } from "zod";
 import { maxBlockedBy } from "@/utils/cardLinks";
 import { hasCommentText, maxCommentLength } from "@/utils/comments";
-import { JOURNEY_STEP_STATE_VALUES, JOURNEY_STEP_VALUES } from "@/utils/journeyValues";
+import { JOURNEY_STEP_STATE_VALUES } from "@/utils/journeyValues";
 
 export const kanriThemeSchema = z.object({
   accent: z.string(),
@@ -55,21 +55,50 @@ const kanriCommentSchema = z.object({
   editedAt: z.string().optional(),
 });
 
+const isDate = (value: string) => !Number.isNaN(Date.parse(value));
+
+/** An object that keeps only the entries whose value it can read. */
+const readableEntries = <T>(value: z.ZodType<T>) =>
+  z.record(z.unknown()).transform((entries) =>
+    Object.fromEntries(
+      Object.entries(entries).flatMap(([key, entry]) => {
+        const parsed = value.safeParse(entry);
+        return parsed.success ? [[key, parsed.data] as const] : [];
+      }),
+    ),
+  );
+
+const kanriJourneyPointSchema = z.object({
+  id: z.string(),
+  step: z.string(),
+  text: z.string(),
+  finished: z.boolean(),
+});
+
+// Each part it can't read is dropped by itself, so the rest of what the user set is kept
 const kanriJourneySchema = z.object({
-  isOn: z.boolean().optional(),
-  position: z.number().optional(),
-  steps: z
-    .object(
-      Object.fromEntries(JOURNEY_STEP_VALUES.map((step) => [step, z.enum(JOURNEY_STEP_STATE_VALUES).optional()])) as Record<
-        (typeof JOURNEY_STEP_VALUES)[number],
-        z.ZodOptional<z.ZodEnum<typeof JOURNEY_STEP_STATE_VALUES>>
-      >
-    )
-    .optional(),
+  isOn: z.boolean().optional().catch(undefined),
+  position: z.number().optional().catch(undefined),
+  // Any step or environment: a board can have its own
+  steps: readableEntries(z.enum(JOURNEY_STEP_STATE_VALUES)).optional().catch(undefined),
+  releases: readableEntries(z.string().refine(isDate)).optional().catch(undefined),
   points: z
-    .array(z.object({ id: z.string(), step: z.enum(JOURNEY_STEP_VALUES), text: z.string(), finished: z.boolean() }))
-    .optional(),
-  finishedAt: z.string().optional(),
+    .array(kanriJourneyPointSchema.nullable().catch(null))
+    .transform((points) => points.filter((point) => point !== null))
+    .optional()
+    .catch(undefined),
+  finishedAt: z
+    .string()
+    .refine(isDate)
+    .optional()
+    .catch(undefined),
+});
+
+const kanriJourneyPartSchema = z.object({ id: z.string().min(1), name: z.string().optional() });
+
+const kanriBoardJourneySchema = z.object({
+  steps: z.array(kanriJourneyPartSchema).min(1),
+  environments: z.array(kanriJourneyPartSchema),
 });
 
 const kanriCardSchema = z.object({
@@ -108,7 +137,7 @@ const kanriCardSchema = z.object({
     .optional()
     .catch(undefined),
   parent: z.number().int().positive().optional().catch(undefined),
-  // A journey it can't read is dropped: the steps can still be read from the column and tags
+  // Without a journey it can read, the steps can still be read from the column and tags
   journey: kanriJourneySchema.optional().catch(undefined),
 });
 
@@ -116,6 +145,7 @@ const kanriColumnSchema = z.object({
   cards: z.array(kanriCardSchema),
   id: z.string(),
   title: z.string(),
+  journeyStep: z.string().optional().catch(undefined),
 });
 
 const kanriBoardBackgroundSchema = z
@@ -131,6 +161,8 @@ export const kanriBoardSchema = z.object({
   globalTags: z.array(kanriTagSchema).optional().nullable(),
   background: kanriBoardBackgroundSchema,
   columns: z.array(kanriColumnSchema),
+  // Without a journey it can read, its cards go through the built-in steps
+  journey: kanriBoardJourneySchema.optional().catch(undefined),
   id: z.string(),
   lastEdited: z.string().optional(),
   createdAt: z.string().optional(),

@@ -21,9 +21,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { computed, toValue } from "vue";
 import type { Ref } from "vue";
-import type { Board, Card, Column, Tag } from "@/types/kanban-types";
+import type { Board, BoardJourney, Card, Column, Tag } from "@/types/kanban-types";
 import { useBoardsStore } from "@/stores/boards";
 import type { CardLinks } from "@/utils/cardLinks";
+import type { DeploymentChange } from "@/utils/journey";
+import type { ColumnSteps } from "@/utils/journeySetup";
 
 export function useBoard(id: string | Ref<string>) {
   const store = useBoardsStore();
@@ -237,9 +239,19 @@ export function useBoard(id: string | Ref<string>) {
     store.setCardLinks(board.value.id, columnId, cardId, links);
   };
 
-  const setCardOnJourney = (columnId: string, cardId: string | undefined, isOn: boolean) => {
+  const setCardOnJourney = (columnId: string, cardId: string | undefined, isOn: boolean | undefined) => {
     if (!board.value || !cardId) return;
     store.changeJourney(board.value.id, columnId, cardId, { isOn });
+  };
+
+  const setDeployment = (columnId: string, cardId: string | undefined, environmentId: string, change: DeploymentChange) => {
+    if (!board.value || !cardId) return;
+    store.setDeployment(board.value.id, columnId, cardId, environmentId, change);
+  };
+
+  const setJourney = (journey: BoardJourney | null, columnSteps: ColumnSteps) => {
+    if (!board.value) return;
+    store.setBoardJourney(board.value.id, journey, columnSteps);
   };
 
   // (Global) Card Tags
@@ -305,6 +317,8 @@ export function useBoard(id: string | Ref<string>) {
     deleteCardComment,
     setCardLinks,
     setCardOnJourney,
+    setDeployment,
+    setJourney,
 
     // global tags
     addGlobalTag,

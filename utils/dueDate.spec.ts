@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 import { describe, expect, it } from "vitest";
-import { formatCountdown, formatDueDate, formatPastDay, isOverdue } from "./dueDate";
+import { formatCountdown, formatDateTime, formatDueDate, formatPastDay, isOverdue, toDateTimeInput } from "./dueDate";
 
 const now = new Date(2026, 11, 16, 12, 0);
 
@@ -44,6 +44,19 @@ describe("due dates", () => {
     expect(formatPastDay(new Date(2026, 11, 16, 0, 5), "en", now)).toBe("today");
     expect(formatPastDay(new Date(2026, 11, 15, 23, 55), "en", now)).toBe("yesterday");
     expect(formatPastDay(new Date(2026, 11, 12), "en", now)).toBe("Dec 12");
+  });
+
+  it("shows the time with a date, and the year only when it is not this year", () => {
+    // Some versions of ICU put a narrow space before PM
+    const format = (date: Date) => formatDateTime(date, "en", now).replace(/\s/g, " ");
+    expect(format(new Date(2026, 11, 12, 18, 7))).toBe("Dec 12, 6:07 PM");
+    expect(format(new Date(2025, 11, 12, 9, 5))).toBe("Dec 12, 2025, 9:05 AM");
+  });
+
+  it("fills a date and time field in local time", () => {
+    const date = new Date(2026, 1, 3, 9, 5);
+    expect(toDateTimeInput(date.toISOString())).toBe("2026-02-03T09:05");
+    expect(new Date(toDateTimeInput(date))).toEqual(date);
   });
 
   it("knows what is overdue", () => {

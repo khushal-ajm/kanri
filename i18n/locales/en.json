@@ -51,7 +51,8 @@
       "deleteBoardConfirmation": "Delete the board “{boardName}” and all its cards? This cannot be undone.",
       "boardOptions": "Board options",
       "zoom": "Zoom",
-      "addColumn": "Add column"
+      "addColumn": "Add column",
+      "journeySetup": "Journey steps and environments"
     },
     "settings": {
       "deleteAllDataConfirmationAction": "Delete all data",
@@ -159,8 +160,11 @@
       "earlier": "Earlier, no date",
       "progress": "{step}, {passed} of {total} steps",
       "finished": "Finished",
-      "finishedNotProd": "Finished, not on production",
       "finishedOn": "Finished: {date}",
+      "finishedUndated": "Finished: date not recorded",
+      "finishedOnLabel": "Finished on",
+      "setDate": "Set date",
+      "editDate": "Edit date",
       "uncommitted": "Uncommitted",
       "empty": "No cards on your journey yet",
       "emptyText": "Cards show up here when they are in a column such as In progress or Done. You can also open a card and set My journey to On my journey.",
@@ -174,13 +178,40 @@
       "addPoint": "Add a task to this step",
       "addFeedback": "Add a point of feedback or a finishing touch",
       "add": "Add",
+      "pointText": "Task",
+      "editPoint": "Edit “{text}”",
+      "dragHint": "Drag to reorder, or press Alt with the up or down arrow",
+      "back": "Back to the list",
+      "clearFilters": "Clear filters",
+      "notOnIt": "“{name}” is not on your journey",
+      "noCard": "There is no card #{number}",
+      "addCard": "Add to my journey",
+      "reason": {
+        "user": "You set this step yourself.",
+        "column": "Done, because the card is in “{column}”.",
+        "tags": "Done, because of the card's tags.",
+        "release": "Done, because the card was deployed.",
+        "here": "The card is here because it is in “{column}”."
+      },
+      "message": {
+        "done": "“{step}” is done",
+        "skipped": "“{step}” is not needed",
+        "todo": "“{step}” is open again",
+        "finished": "“{name}” is finished",
+        "deployed": "Deployed to {environment}",
+        "clear": "Not deployed to {environment} after all",
+        "pointRemoved": "Removed “{text}”"
+      },
       "removePoint": "Remove “{text}”",
       "openElsewhere": "{n} open task in other steps | {n} open tasks in other steps",
       "markDone": "Mark step done",
       "notNeeded": "Not needed",
       "reopen": "Reopen step",
-      "left": "What is left",
+      "automatic": "Use automatic",
+      "automaticHint": "Read this step from the card's column and tags again",
+      "subtasks": "Subtasks ({finished} of {total} done)",
       "openCard": "Open card",
+      "moveToTop": "Move to top",
       "moveEarlier": "Move earlier",
       "moveLater": "Move later",
       "remove": "Remove from journey",
@@ -206,26 +237,45 @@
           "name": "Merge",
           "text": "Raise the pull request, settle review comments and merge."
         },
-        "dev": {
-          "name": "Dev",
-          "text": "Release to dev and check it there."
-        },
-        "qa": {
-          "name": "QA",
-          "text": "Release to QA and have it tested."
-        },
-        "stage": {
-          "name": "Stage",
-          "text": "Release to stage and retest."
-        },
-        "prod": {
-          "name": "Production",
-          "text": "Release to production, with any migration it needs."
+        "release": {
+          "name": "Release",
+          "text": "Deploy to each environment in turn, and check it there."
         },
         "confirm": {
           "name": "Confirm",
           "text": "Check it on the live site and close the card."
         }
+      },
+      "environments": {
+        "dev": "Dev",
+        "qa": "QA",
+        "stage": "Stage",
+        "prod": "Production"
+      },
+      "finishedNotOn": "Finished, not on {environment}",
+      "finishedNotReleased": "Finished, not released",
+      "progressOn": "{step}, on {environment}, {passed} of {total} steps",
+      "customise": "Edit steps",
+      "release": {
+        "label": "Environments",
+        "filter": "Where it is released",
+        "any": "Any release",
+        "nowhere": "Not released yet",
+        "last": "Last deployed to {environment}",
+        "lastOn": "Last deployed to {environment}: {date}",
+        "next": "Next: {environment}",
+        "missing": "Not deployed",
+        "skipped": "Not needed",
+        "undated": "Deployed, date not recorded",
+        "deployedOn": "Deployed: {date}",
+        "deployed": "Mark deployed",
+        "again": "Deployed again",
+        "notNeeded": "Not needed",
+        "noneNeeded": "No release needed",
+        "undo": "Undo",
+        "on": "On {environment}",
+        "onNotNext": "On {environment}, not on {next}",
+        "notOn": "Not on {environment} yet"
       }
     }
   },
@@ -457,6 +507,9 @@
         "tooMany": "A card can be blocked by at most {limit} cards"
       },
       "journey": {
+        "show": "Show on my journey: {progress}",
+        "automaticOn": "Automatic: on my journey",
+        "automaticOff": "Automatic: not on my journey",
         "on": "On my journey",
         "off": "Not on my journey"
       }
@@ -499,6 +552,34 @@
       "title": "Rename board",
       "name": "Board name",
       "placeholder": "Enter a new name for the board"
+    },
+    "journeySetup": {
+      "title": "Journey of {boardName}",
+      "description": "Choose the steps this board's cards go through on My journey, and where the work is deployed.",
+      "startFrom": "Start from:",
+      "fromColumns": "This board's columns",
+      "software": "Software release",
+      "simple": "Simple",
+      "simpleDo": "Do",
+      "simpleCheck": "Check",
+      "environments": "Environments",
+      "environmentsText": "Where this project is deployed to, in order. Leave it empty if nothing is deployed.",
+      "addEnvironment": "Add environment",
+      "steps": "Steps",
+      "stepsText": "In order. The release step comes with the environments. Cards keep what was set on a step you remove.",
+      "addStep": "Add step",
+      "columns": "Columns",
+      "columnsText": "Which step a card is at when it is in each column.",
+      "automaticOn": "Automatic: on my journey",
+      "automaticOff": "Automatic: not on my journey",
+      "automaticFinished": "Automatic: finished",
+      "name": "{list}: name {n}",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "removeItem": "Remove {name}",
+      "noSteps": "Add at least one step.",
+      "reset": "Use built-in steps",
+      "save": "Save"
     }
   }
 }

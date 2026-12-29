@@ -19,12 +19,13 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <template>
-  <ol class="stepper custom-scrollbar-horizontal" :aria-label="$t('pages.journey.stepsLabel')">
-    <li v-for="({ step, state, isCurrent }, index) in steps" :key="step" :class="[`is-${state}`, { 'is-current': isCurrent }]">
+  <ol ref="list" class="stepper custom-scrollbar-horizontal" :aria-label="$t('pages.journey.stepsLabel')">
+    <li v-for="({ step, name, state, isCurrent }, index) in steps" :key="step" :class="[`is-${state}`, { 'is-current': isCurrent }]">
       <button
         type="button"
-        :aria-label="`${$t(`pages.journey.steps.${step}.name`)}: ${stateLabel(state, isCurrent)}`"
+        :aria-label="`${stepName(step, name)}: ${stateLabel(state, isCurrent)}`"
         :aria-pressed="step === selected"
+        :aria-current="isCurrent ? 'step' : undefined"
         @click="$emit('select', step)"
       >
         <span class="dot">
@@ -32,21 +33,33 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
           <PhMinus v-else-if="state === 'skipped'" weight="bold" class="size-4" />
           <template v-else>{{ index + 1 }}</template>
         </span>
-        <span class="name">{{ $t(`pages.journey.steps.${step}.name`) }}</span>
+        <span class="name">{{ stepName(step, name) }}</span>
       </button>
     </li>
   </ol>
 </template>
 
 <script setup lang="ts">
-import type { JourneyStep, JourneyStepState } from "@/types/kanban-types";
+import type { JourneyStepState } from "@/types/kanban-types";
 import type { JourneyStepView } from "@/utils/journey";
 import { PhCheck, PhMinus } from "@phosphor-icons/vue";
+import { useResizeObserver } from "@vueuse/core";
 
-defineProps<{ steps: JourneyStepView[]; selected: JourneyStep }>();
-defineEmits<{ select: [step: JourneyStep] }>();
+const props = defineProps<{ steps: JourneyStepView[]; selected: string }>();
+defineEmits<{ select: [step: string] }>();
 
 const { t } = useI18n();
+const { stepName } = useJourneyNames();
+
+// With less room than steps, keep the selected one in view
+const list = ref<HTMLElement | null>(null);
+const center = () => {
+  const row = list.value;
+  const step = row?.querySelector<HTMLElement>("[aria-pressed='true']")?.parentElement;
+  if (row && step) row.scrollLeft = step.offsetLeft - (row.clientWidth - step.clientWidth) / 2;
+};
+useResizeObserver(list, center);
+watch(() => props.selected, center, { flush: "post" });
 
 const stateLabel = (state: JourneyStepState, isCurrent: boolean) => {
   if (isCurrent) return t("pages.journey.stateCurrent");
@@ -56,6 +69,7 @@ const stateLabel = (state: JourneyStepState, isCurrent: boolean) => {
 
 <style scoped>
 .stepper {
+  position: relative;
   display: flex;
   padding: 4px 0 8px;
   overflow-x: auto;

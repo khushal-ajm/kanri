@@ -108,11 +108,28 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
             <CardEditorSelect
               :label="$t('pages.journey.heading')"
-              :value="onJourney ? 'on' : 'off'"
-              :options="['on', 'off'].map((value) => ({ value, label: $t(`modals.editCard.journey.${value}`) }))"
+              :value="journeyChoice"
+              :options="[automaticJourney, 'on', 'off'].map((value) => ({ value, label: $t(`modals.editCard.journey.${value}`) }))"
               :icon="PhPath"
-              @change="(value) => $emit('setCardOnJourney', columnId, card?.id, value === 'on')"
+              @change="(value) => $emit('setCardOnJourney', columnId, card?.id, value === automaticJourney ? undefined : value === 'on')"
             />
+
+            <NuxtLink
+              v-if="card.number && isOn"
+              :to="{ path: '/journey', query: { card: card.number } }"
+              class="quiet-button -mt-2 flex min-h-8 items-center gap-2 px-2 py-1"
+              :aria-label="$t('modals.editCard.journey.show', { progress })"
+            >
+              <span class="min-w-0 flex-1">{{ progress }}</span><PhArrowRight class="size-4 shrink-0" />
+            </NuxtLink>
+
+            <div v-if="journey?.environments.length && release" class="detail">
+              <h3>{{ $t("pages.journey.release.label") }}</h3>
+              <JourneyEnvironments
+                :release="release"
+                @change="(environmentId, change) => $emit('setDeployment', columnId, card?.id, environmentId, change)"
+              />
+            </div>
 
             <CardEditorLinks :card="card" @update="(links) => $emit('setCardLinks', columnId, card?.id, links)" />
 
@@ -140,12 +157,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 </template>
 
 <script setup lang="ts">
-import type { Card, Column, Tag, Task } from "@/types/kanban-types";
+import type { BoardJourney, Card, Column, Tag, Task } from "@/types/kanban-types";
 import { CARD_PRIORITIES, CARD_TYPES, type CardFieldOption } from "@/utils/cardFields";
 import type { CardLinks } from "@/utils/cardLinks";
 import { ensureReadable } from "@/utils/contrast";
-import { isOnJourney } from "@/utils/journey";
-import { PhCopy, PhFlag, PhKanban, PhPath, PhShapes, PhTrash, PhX } from "@phosphor-icons/vue";
+import { isOnJourney, journeyView, type DeploymentChange } from "@/utils/journey";
+import { PhArrowRight, PhCopy, PhFlag, PhKanban, PhPath, PhShapes, PhTrash, PhX } from "@phosphor-icons/vue";
 
 const props = defineProps<{
   open: boolean;
@@ -153,6 +170,8 @@ const props = defineProps<{
   columnId: string;
   columns: Column[];
   globalTags: Tag[];
+  /** The board's own journey, when it has one. */
+  journey?: BoardJourney;
 }>();
 
 const emit = defineEmits<{
@@ -168,7 +187,8 @@ const emit = defineEmits<{
   ];
   setCardTags: [columnId: string, cardId: string | undefined, tags: Tag[]];
   setCardLinks: [columnId: string, cardId: string | undefined, links: CardLinks];
-  setCardOnJourney: [columnId: string, cardId: string | undefined, isOn: boolean];
+  setCardOnJourney: [columnId: string, cardId: string | undefined, isOn: boolean | undefined];
+  setDeployment: [columnId: string, cardId: string | undefined, environmentId: string, change: DeploymentChange];
   setCardTasks: [columnId: string, cardId: string | undefined, tasks: Task[]];
   setCardTitle: [columnId: string, cardId: string | undefined, title: string];
   setCardType: [columnId: string, cardId: string | undefined, type: Card["type"]];
@@ -187,9 +207,23 @@ const { t } = useI18n();
 const settings = useSettingsStore();
 const tokens = useThemeTokens();
 
-const onJourney = computed(
-  () => !!props.card && isOnJourney(props.card, props.columns.find(({ id }) => id === props.columnId)?.title ?? ""),
-);
+const column = computed(() => props.columns.find(({ id }) => id === props.columnId) ?? { title: "" });
+const view = computed(() => props.card && journeyView(props.card, column.value, { journey: props.journey }));
+const release = computed(() => view.value?.release);
+const { progressText } = useJourneyNames();
+const progress = computed(() => (view.value ? progressText(view.value) : ""));
+const isOn = computed(() => !!props.card && isOnJourney(props.card, column.value, { journey: props.journey }));
+// Names the choice that leaves it to the column and tags, by what that comes to now
+const automaticJourney = computed(() => {
+  if (!props.card) return "automaticOff";
+  const card = { ...props.card, journey: { ...props.card.journey, isOn: undefined } };
+  return isOnJourney(card, column.value, { journey: props.journey }) ? "automaticOn" : "automaticOff";
+});
+const journeyChoice = computed(() => {
+  const isOn = props.card?.journey?.isOn;
+  if (isOn === undefined) return automaticJourney.value;
+  return isOn ? "on" : "off";
+});
 const typeOption = computed(() => CARD_TYPES.find(({ value }) => value === props.card?.type));
 const priorityOption = computed(() => CARD_PRIORITIES.find(({ value }) => value === props.card?.priority));
 

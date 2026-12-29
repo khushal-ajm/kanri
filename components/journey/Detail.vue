@@ -30,37 +30,43 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       </span>
       <KanbanTagDisplay v-for="tag in card.tags ?? []" :key="tag.id ?? tag.text" :tag="tag" />
     </div>
-    <p v-if="item.view.isFinished && card.journey?.finishedAt" class="mt-2">
-      {{ $t("pages.journey.finishedOn", { date: formatPastDay(card.journey.finishedAt, locale) }) }}
-    </p>
+    <JourneyFinishedDate
+      v-if="item.view.isFinished"
+      class="mt-2"
+      :finished-at="card.journey?.finishedAt"
+      @update="(finishedAt) => change({ finishedAt })"
+    />
 
     <JourneyStepper class="my-5" :steps="item.view.steps" :selected="step" @select="(value) => (chosen = value)" />
 
-    <section class="step-panel" :aria-label="$t(`pages.journey.steps.${step}.name`)">
-      <h3 class="text-[17px] font-semibold">
-        {{ $t(`pages.journey.steps.${step}.name`) }}<template v-if="stateText">: {{ stateText }}</template>
+    <section class="step-panel" :aria-label="stepName(step, stepView.name)">
+      <h3 ref="stepHeading" tabindex="-1" class="text-[17px] font-semibold">
+        {{ stepName(step, stepView.name) }}<template v-if="stateText">: {{ stateText }}</template>
       </h3>
-      <p class="text-mid">{{ $t(`pages.journey.steps.${step}.text`) }}</p>
+      <p v-if="stepText(step, stepView.name)" class="text-mid">{{ stepText(step, stepView.name) }}</p>
+      <p v-if="reasonText" class="text-dim mt-1 text-[13px]">{{ reasonText }}</p>
 
-      <ul v-if="stepPoints.length > 0" class="mt-2">
-        <li v-for="point in stepPoints" :key="point.id" class="entry">
-          <label>
-            <input type="checkbox" class="checkbox" :checked="point.finished" @change="togglePoint(point.id)">
-            <span :class="{ 'is-finished': point.finished }">{{ point.text }}</span>
-          </label>
-          <button
-            type="button"
-            class="icon-button size-7"
-            :aria-label="$t('pages.journey.removePoint', { text: point.text })"
-            @click="change({ points: points.filter(({ id }) => id !== point.id) })"
-          >
-            <PhX class="size-4" />
-          </button>
-        </li>
+      <JourneyEnvironments
+        v-if="isRelease && item.view.release"
+        class="mt-3"
+        :release="item.view.release"
+        @change="changeDeployment"
+      />
+
+      <ul v-if="stepPoints.length > 0" ref="pointList" class="mt-2">
+        <JourneyPoint
+          v-for="point in stepPoints"
+          :key="point.id"
+          :point="point"
+          @toggle="changePoint(point.id, { finished: !point.finished })"
+          @rename="(text) => changePoint(point.id, { text })"
+          @remove="removePoint(point.id)"
+        />
       </ul>
 
       <form class="mt-3 flex gap-2" @submit.prevent="addPoint">
         <input
+          ref="pointField"
           v-model="newPoint"
           class="field h-[38px] min-w-0 flex-1 px-3"
           maxlength="1000"
@@ -77,15 +83,22 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
       <div class="mt-3 flex flex-wrap gap-2">
         <template v-if="state === 'todo'">
-          <button type="button" class="primary-button h-[38px] px-4" @click="setStep('done')">{{ $t("pages.journey.markDone") }}</button>
-          <button type="button" class="outline-button h-[38px] px-4" @click="setStep('skipped')">{{ $t("pages.journey.notNeeded") }}</button>
+          <button v-if="!isRelease" type="button" class="primary-button h-[38px] px-4" @click="(event) => setStep('done', event)">{{ $t("pages.journey.markDone") }}</button>
+          <button v-if="!item.view.release?.furthest || !isRelease" type="button" class="outline-button h-[38px] px-4" @click="(event) => setStep('skipped', event)">
+            {{ $t(isRelease ? "pages.journey.release.noneNeeded" : "pages.journey.notNeeded") }}
+          </button>
         </template>
-        <button v-else type="button" class="outline-button h-[38px] px-4" @click="setStep('todo')">{{ $t("pages.journey.reopen") }}</button>
+        <button v-else-if="!isRelease" type="button" class="outline-button h-[38px] px-4" @click="(event) => setStep('todo', event)">{{ $t("pages.journey.reopen") }}</button>
+        <button v-if="isSetByUser" type="button" class="outline-button h-[38px] px-4" :title="$t('pages.journey.automaticHint')" @click="resetStep">
+          {{ $t("pages.journey.automatic") }}
+        </button>
       </div>
     </section>
 
     <section v-if="(card.tasks ?? []).length > 0" class="mt-6">
-      <h3 class="text-[17px] font-semibold">{{ $t("pages.journey.left") }}</h3>
+      <h3 class="text-[17px] font-semibold">
+        {{ $t("pages.journey.subtasks", { finished: card.tasks!.filter(({ finished }) => finished).length, total: card.tasks!.length }) }}
+      </h3>
       <ul class="mt-1">
         <li v-for="(task, index) in card.tasks" :key="task.id ?? index" class="entry">
           <label>
@@ -101,31 +114,43 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         {{ $t("pages.journey.openCard") }}
       </NuxtLink>
       <template v-if="!item.view.isFinished">
-        <button type="button" class="outline-button h-[38px] px-4" :disabled="isFirst" @click="$emit('move', -1)">
+        <button type="button" class="outline-button h-[38px] px-4" :aria-disabled="isFirst" @click="$emit('moveToTop')">
+          {{ $t("pages.journey.moveToTop") }}
+        </button>
+        <button type="button" class="outline-button h-[38px] px-4" :aria-disabled="isFirst" @click="$emit('move', -1)">
           {{ $t("pages.journey.moveEarlier") }}
         </button>
-        <button type="button" class="outline-button h-[38px] px-4" :disabled="isLast" @click="$emit('move', 1)">
+        <button type="button" class="outline-button h-[38px] px-4" :aria-disabled="isLast" @click="$emit('move', 1)">
           {{ $t("pages.journey.moveLater") }}
         </button>
       </template>
+      <button type="button" class="outline-button h-[38px] px-4" @click="$emit('customise')">{{ $t("pages.journey.customise") }}</button>
       <button type="button" class="outline-button h-[38px] px-4" @click="$emit('remove')">{{ $t("pages.journey.remove") }}</button>
     </div>
   </article>
 </template>
 
 <script setup lang="ts">
-import type { CardJourney, JourneyStep, JourneyStepState } from "@/types/kanban-types";
+import type { CardJourney, JourneyPoint, JourneyStepState } from "@/types/kanban-types";
 import { CARD_PRIORITIES } from "@/utils/cardFields";
 import { ensureReadable } from "@/utils/contrast";
-import { formatPastDay } from "@/utils/dueDate";
 import { generateUniqueID } from "@/utils/idGenerator";
-import type { JourneyCard } from "@/utils/journey";
-import { PhX } from "@phosphor-icons/vue";
+import { pointStep, type DeploymentChange, type JourneyCard } from "@/utils/journey";
+import { RELEASE_STEP } from "@/utils/journeyValues";
 
 const props = defineProps<{ item: JourneyCard; isFirst: boolean; isLast: boolean }>();
-defineEmits<{ move: [by: -1 | 1]; remove: [] }>();
+const emit = defineEmits<{
+  move: [by: -1 | 1];
+  moveToTop: [];
+  customise: [];
+  remove: [];
+  /** The card was changed here, so it should stay open. */
+  change: [];
+}>();
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
+const { stepName, stepText, environmentName } = useJourneyNames();
+const { show: showMessage } = useToast();
 const settings = useSettingsStore();
 const boards = useBoardsStore();
 const tokens = useThemeTokens();
@@ -135,32 +160,87 @@ const priority = computed(() => CARD_PRIORITIES.find(({ value }) => value === ca
 const iconColor = (color: string) => ensureReadable(color, tokens.value.text, [tokens.value.background], 3);
 
 // The step the user clicked, or otherwise the one to work on now
-const chosen = ref<JourneyStep | null>(null);
-const step = computed<JourneyStep>(() => {
+const chosen = ref<string | null>(null);
+const step = computed<string>(() => {
   const { steps, current } = props.item.view;
   if (chosen.value && steps.some((view) => view.step === chosen.value)) return chosen.value;
   return current ?? steps.at(-1)!.step;
 });
-const state = computed(() => props.item.view.steps.find((view) => view.step === step.value)!.state);
+const stepView = computed(() => props.item.view.steps.find((view) => view.step === step.value)!);
+const state = computed(() => stepView.value.state);
+// It is done by deploying to its environments
+const isRelease = computed(() => step.value === RELEASE_STEP);
 const stateText = computed(() => {
   if (step.value === props.item.view.current) return t("pages.journey.here");
   if (state.value === "todo") return "";
   return t(state.value === "done" ? "pages.journey.stateDone" : "pages.journey.stateSkipped");
 });
 
-const change = (changes: Partial<CardJourney>) =>
-  boards.changeJourney(props.item.board.id, props.item.column.id, card.value.id!, changes);
+/** Why the step is as it is, so it is clear what the user set and what Kanri worked out. */
+const reasonText = computed(() => {
+  const { reason, isCurrent } = stepView.value;
+  const column = props.item.column.title;
+  if (reason) return t(`pages.journey.reason.${reason}`, { column });
+  const { steps } = props.item.view;
+  const before = steps.slice(0, steps.indexOf(stepView.value));
+  return isCurrent && before.length > 0 && before.every((view) => view.reason === "column") ? t("pages.journey.reason.here", { column }) : "";
+});
 
-const setStep = (value: JourneyStepState) => {
+const change = (changes: Partial<CardJourney>) => {
+  emit("change");
+  boards.changeJourney(props.item.board.id, props.item.column.id, card.value.id!, changes);
+};
+
+const stepHeading = ref<HTMLElement | null>(null);
+/** Moves the focus on when the button that had it is gone. */
+const keepFocus = async (target: () => HTMLElement | null | undefined = () => stepHeading.value) => {
+  await nextTick();
+  if (document.activeElement === document.body) target()?.focus({ preventScroll: true });
+};
+
+/** Says what was done and offers to undo it. */
+const announce = (message: string, before: CardJourney | undefined) => {
+  const number = card.value.number!;
+  showMessage(message, { label: t("components.toast.undo"), run: () => boards.restoreJourney(number, before) });
+  keepFocus();
+};
+
+const setStep = (value: JourneyStepState, event: MouseEvent) => {
+  // The next step's button takes the place of this one, so a double click would change two steps
+  if (event.detail > 1) return;
   const changed = step.value;
-  change({ steps: { ...card.value.journey?.steps, [changed]: value } });
+  const name = stepName(changed, stepView.value.name);
+  const before = card.value.journey;
+  const wasFinished = props.item.view.isFinished;
+  change({ steps: { ...before?.steps, [changed]: value } });
   // Finishing a step goes on to the next one; reopening one stays on it
   chosen.value = value === "todo" ? changed : null;
+  nextTick(() => {
+    const isFinishedNow = !wasFinished && props.item.view.isFinished;
+    announce(isFinishedNow ? t("pages.journey.message.finished", { name: card.value.name }) : t(`pages.journey.message.${value}`, { step: name }), before);
+  });
+};
+
+const changeDeployment = (environmentId: string, value: DeploymentChange) => {
+  const environment = props.item.view.release!.environments.find(({ id }) => id === environmentId)!;
+  const before = card.value.journey;
+  emit("change");
+  boards.setDeployment(props.item.board.id, props.item.column.id, card.value.id!, environmentId, value);
+  announce(t(`pages.journey.message.${value}`, { step: environmentName(environment), environment: environmentName(environment) }), before);
+};
+
+const isSetByUser = computed(() => card.value.journey?.steps?.[step.value] !== undefined);
+const resetStep = () => {
+  const changed = step.value;
+  const { [changed]: _, ...steps } = card.value.journey?.steps ?? {};
+  change({ steps });
+  chosen.value = changed;
+  keepFocus();
 };
 
 const points = computed(() => card.value.journey?.points ?? []);
-const stepPoints = computed(() => points.value.filter((point) => point.step === step.value));
-const openElsewhere = computed(() => points.value.filter((point) => point.step !== step.value && !point.finished).length);
+const stepPoints = computed(() => points.value.filter((point) => pointStep(point.step, props.item.view) === step.value));
+const openElsewhere = computed(() => points.value.filter((point) => !point.finished && !stepPoints.value.includes(point)).length);
 const pointLabel = computed(() => (step.value === "polish" ? "pages.journey.addFeedback" : "pages.journey.addPoint"));
 
 const newPoint = ref("");
@@ -171,8 +251,23 @@ const addPoint = () => {
   change({ points: [...points.value, { id: generateUniqueID(), step: step.value, text, finished: false }] });
   newPoint.value = "";
 };
-const togglePoint = (id: string) =>
-  change({ points: points.value.map((point) => (point.id === id ? { ...point, finished: !point.finished } : point)) });
+const changePoint = (id: string, changes: Partial<JourneyPoint>) =>
+  change({ points: points.value.map((point) => (point.id === id ? { ...point, ...changes } : point)) });
+
+const pointField = ref<HTMLElement | null>(null);
+const pointList = ref<HTMLElement | null>(null);
+const removePoint = (id: string) => {
+  const index = stepPoints.value.findIndex((point) => point.id === id);
+  const before = card.value.journey;
+  const { text } = stepPoints.value[index]!;
+  chosen.value = step.value;
+  change({ points: points.value.filter((point) => point.id !== id) });
+  keepFocus(() => pointList.value?.children[Math.min(index, pointList.value.children.length - 1)]?.querySelector<HTMLElement>("input") ?? pointField.value);
+  showMessage(t("pages.journey.message.pointRemoved", { text }), {
+    label: t("components.toast.undo"),
+    run: () => boards.restoreJourney(card.value.number!, before),
+  });
+};
 
 const toggleTask = (index: number) =>
   boards.mutateCard(props.item.board.id, props.item.column.id, card.value.id!, ({ tasks }) => {
@@ -184,6 +279,12 @@ const toggleTask = (index: number) =>
 <style scoped>
 .text-mid {
   color: var(--text-mid);
+}
+
+/* Not really disabled, so the focus stays on a button that reaches the end of the list */
+[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .step-panel {

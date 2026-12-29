@@ -40,7 +40,7 @@ test("boards and actions are offered before typing", async ({ page }) => {
     .poll(async () => (await options(page)).map((text) => text.trim()))
     .toEqual([
       "Product Launch", "Reading List", "Home Renovation",
-      "New board", "Home", "Settings", "Import and export", "Help and shortcuts", "Collapse sidebar",
+      "New board", "Home", "My journey", "Settings", "Import and export", "Help and shortcuts", "Collapse sidebar",
     ]);
   await page.keyboard.press("Escape");
   await expect(switcher(page)).toHaveCount(0);
