@@ -44,7 +44,7 @@ const agentChanges = async (page: Page, tool: string, args: Record<string, unkno
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/kanban/launch");
-  await page.getByRole("group", { name: "Fix import crash" }).click();
+  await page.getByRole("group", { name: "Fix import crash" }).getByText("Fix import crash").click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 

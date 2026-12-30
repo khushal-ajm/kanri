@@ -164,7 +164,7 @@ test("a card can be dragged to another column without opening it", async ({ page
 });
 
 test("dragging with a filter on moves the right card", async ({ page }) => {
-  await page.getByRole("textbox", { name: "Filter cards" }).fill("sync");
+  await page.getByRole("combobox", { name: "Filter cards" }).fill("sync");
   await expect(card(page, pricing)).toHaveCount(0);
   const start = (await card(page, sync).boundingBox())!;
   // The drag library drops where the dragged card's centre is, so aim that at the empty card list
@@ -193,9 +193,9 @@ test("the Undo message waits while the pointer is on it, then goes away", async 
 });
 
 test("filtering, zoom and renaming work from the header", async ({ page }) => {
-  await page.getByRole("textbox", { name: "Filter cards" }).fill("pricing");
+  await page.getByRole("combobox", { name: "Filter cards" }).fill("pricing");
   await expect(card(page, sync)).toHaveCount(0);
-  await page.getByRole("button", { name: "Clear filter" }).click();
+  await page.getByRole("button", { name: "Clear text" }).click();
   await expect(card(page, sync)).toBeVisible();
 
   await page.getByRole("button", { name: "Board options" }).click();

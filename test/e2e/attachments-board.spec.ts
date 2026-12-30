@@ -190,7 +190,7 @@ test.describe("changing the cover", () => {
   test.use({ saved: withCards({ attachments: [file("s", "shot.svg"), file("t", "other.svg")] }), files: { ...files, [stored("t", "other.svg")]: picture } });
 
   const choose = async (page: Page, name: string, action: string) => {
-    await card(page).click();
+    await card(page).getByText("Write pricing page copy").click();
     const section = page.getByRole("region", { name: "Attachments" });
     await section.getByRole("button", { name: `More actions for ${name}` }).click();
     await page.getByRole("menuitem", { name: action, exact: true }).click();
@@ -223,7 +223,7 @@ test.describe("locating the cover's missing file", () => {
     await page.goto("/kanban/launch");
     await expect(card(page).getByRole("img", { name: "2 attachments" })).toBeVisible();
     await expect(card(page).locator(".card-cover")).toHaveCount(0);
-    await card(page).click();
+    await card(page).getByText("Write pricing page copy").click();
     await page.getByRole("region", { name: "Attachments" }).getByRole("button", { name: "Locate" }).click();
     await expect(card(page).locator(".card-cover")).toHaveAttribute("src", /again\.svg$/);
   });

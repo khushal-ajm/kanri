@@ -100,7 +100,7 @@ test("deleting all data asks first", async ({ page }) => {
 
 test("board tags can be renamed, recoloured and deleted", async ({ page }) => {
   await page.goto("/kanban/launch");
-  await page.getByRole("group", { name: "Write pricing page copy" }).click();
+  await page.getByRole("group", { name: "Write pricing page copy" }).getByText("Write pricing page copy").click();
   await page.getByRole("button", { name: "Add tag" }).click();
   await page.keyboard.type("Urgent");
   await page.keyboard.press("Enter");

@@ -21,10 +21,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { defineStore } from "pinia";
 import { toRaw } from "vue";
-import type { Attachment, Board, BoardJourney, Column, Card, CardComment, CardJourney, Tag } from "@/types/kanban-types";
+import type { Attachment, Board, BoardJourney, Column, Card, CardComment, CardJourney, SavedFilter, Tag } from "@/types/kanban-types";
 import { useTauriStore } from "@/stores/tauriStore";
 import { getContrast } from "@/utils/colorUtils";
 import { generateUniqueID } from "@/utils/idGenerator";
+import type { BoardFilter } from "@/utils/cardFilter";
 import { isDivider } from "@/utils/cardValues";
 import { hasFinished, updateFinishedAt, withDeployment, type DeploymentChange } from "@/utils/journey";
 import type { ColumnSteps } from "@/utils/journeySetup";
@@ -394,6 +395,34 @@ export const useBoardsStore = defineStore("boards", {
       if (pin) {
         mut(pin);
       }
+    },
+
+    // Saved filters
+    /** Saves a filter under a name. One that has the name already is replaced. */
+    saveFilter(boardId: string, name: string, { text, conditions }: BoardFilter) {
+      const b = this.boardById(boardId);
+      if (!b || !name.trim()) return;
+      const saved = b.savedFilters ?? [];
+      const known = saved.find(f => f.name === name.trim());
+      // A copy, so changing the filter later does not change the saved one
+      const filter: SavedFilter = JSON.parse(JSON.stringify({ id: known?.id ?? generateUniqueID(), name: name.trim(), text, conditions }));
+      b.savedFilters = known ? saved.map(f => (f === known ? filter : f)) : [...saved, filter];
+      b.lastEdited = new Date();
+    },
+    /** Returns the filter and its position, for `restoreSavedFilter`. */
+    removeSavedFilter(boardId: string, filterId: string): { filter: SavedFilter; index: number } | null {
+      const b = this.boardById(boardId);
+      const index = b?.savedFilters?.findIndex(f => f.id === filterId) ?? -1;
+      if (!b?.savedFilters || index === -1) return null;
+      const [filter] = b.savedFilters.splice(index, 1);
+      b.lastEdited = new Date();
+      return { filter: filter!, index };
+    },
+    restoreSavedFilter(boardId: string, { filter, index }: { filter: SavedFilter; index: number }) {
+      const b = this.boardById(boardId);
+      if (!b) return;
+      b.savedFilters = (b.savedFilters ?? []).toSpliced(index, 0, filter);
+      b.lastEdited = new Date();
     },
 
     // Global Tags ops

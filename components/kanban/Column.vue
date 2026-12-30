@@ -97,7 +97,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
       @drop="onDrop"
     >
       <Draggable
-        v-for="card in filteredCards"
+        v-for="card in visibleCards"
         :key="card.id"
         :class="draggingEnabled ? 'kanbancard-drag' : 'nomoredragging'"
       >
@@ -114,6 +114,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         </div>
       </Draggable>
     </Container>
+    <p v-if="filter.isOn.value && visibleCards.length === 0" class="text-dim px-2 pb-2">
+      {{ $t("components.kanban.filter.noneInColumn") }}
+    </p>
 
     <form
       v-if="addingCard"
@@ -133,6 +136,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         rows="1"
         @keydown.enter.prevent="!$event.isComposing && addCard()"
       />
+      <p v-if="inherited" class="text-dim-2 text-[0.9em]">{{ $t("components.kanban.filter.newCardGets", { fields: inherited }) }}</p>
       <div class="flex items-center gap-1.5 text-[0.93em]">
         <button class="primary-button px-3 py-1" type="submit">
           {{ $t("components.kanban.column.addCard") }}
@@ -151,6 +155,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
 
 <script setup lang="ts">
 import type { Card } from "@/types/kanban-types";
+import { boardFilterKey } from "@/composables/useBoardFilter";
+import { isDivider } from "@/utils/cardValues";
 
 import emitter from "@/utils/emitter";
 import { generateUniqueID } from "@/utils/idGenerator";
@@ -167,7 +173,6 @@ const props = defineProps<{
   zoomLevel: number;
   addToTopButtonShown?: boolean;
   cardCountDisplayEnabled?: boolean;
-  cardSearchQuery?: string;
 }>();
 
 const emit = defineEmits<{
@@ -190,6 +195,7 @@ const emit = defineEmits<{
   (e: "setColumnEditIndex", columnIndex: number, eventType: string): void;
 }>();
 
+const { t, locale } = useI18n();
 const settings = useSettingsStore();
 const { openModals } = useModalStack();
 
@@ -205,7 +211,15 @@ const ZOOM_LEVELS: Record<number, { width: string; fontSize: string }> = {
 const columnWidth = computed(() => (ZOOM_LEVELS[props.zoomLevel] ?? ZOOM_LEVELS[0]!).width);
 const fontSize = computed(() => (ZOOM_LEVELS[props.zoomLevel] ?? ZOOM_LEVELS[0]!).fontSize);
 
-const cardCount = computed(() => props.cardsList.filter((card) => card.name !== "---").length);
+const filter = inject(boardFilterKey)!;
+const visibleCards = computed(() => filter.visible(props.cardsList));
+
+const countCards = (cards: Card[]) => cards.filter((card) => !isDivider(card)).length;
+const cardCount = computed(() => {
+  const total = countCards(props.cardsList);
+  if (!filter.isOn.value) return String(total);
+  return t("components.kanban.filter.count", { shown: countCards(visibleCards.value), total });
+});
 
 /* Dragging */
 
@@ -233,7 +247,7 @@ const onDrop = ({ removedIndex, addedIndex, payload }: DropResult) => {
 
   const cards = [...props.cardsList];
   // The positions count only the cards that match the filter, so find the cards themselves
-  const visible = [...filteredCards.value];
+  const visible = [...visibleCards.value];
   if (removedIndex !== null) {
     const [removed] = visible.splice(removedIndex, 1);
     if (!removed) return;
@@ -250,7 +264,7 @@ const onDrop = ({ removedIndex, addedIndex, payload }: DropResult) => {
   emit("reorderCards", props.id, cards);
 };
 
-const getChildPayload = (index: number) => filteredCards.value[index];
+const getChildPayload = (index: number) => visibleCards.value[index];
 
 const getGhostParent = () => document.getElementById("kanban-cols-container");
 
@@ -315,6 +329,17 @@ const stopAddingCard = () => {
   emitter.emit("columnActionDone");
 };
 
+/** What the filter gives a new card, in words. */
+const inherited = computed(() => {
+  const { type, priority, tags } = filter.newCardFields.value;
+  const parts = [
+    type && t(`modals.editCard.types.${type}`),
+    priority && t("components.kanban.card.priority", { priority: t(`modals.editCard.priorities.${priority}`) }),
+    ...(tags ?? []).map((tag) => tag.text),
+  ].filter((part) => !!part) as string[];
+  return new Intl.ListFormat(locale.value.replace("_", "-"), { type: "conjunction" }).format(parts);
+});
+
 // The form stays open, so several cards can be typed in a row
 const addCard = async () => {
   newCardInput.value?.focus();
@@ -330,8 +355,10 @@ const addCard = async () => {
     isDueDateCounterRelative: false,
     isDueDateCompleted: false,
     tags: [],
+    ...filter.newCardFields.value,
   };
   emit("addCard", props.id, card, addToTop.value);
+  filter.keep(card);
   newCardName.value = "";
 
   await nextTick();
@@ -373,91 +400,6 @@ onBeforeUnmount(() => {
   emitter.off("enableColumnCardAddMode", onAddCardShortcut);
   emitter.off("columnDraggingOn", enableDragging);
   emitter.off("columnDraggingOff", disableDragging);
-});
-
-/* Filtering */
-
-const fuzzyMatch = (input: string, str: string) => {
-  const inputWords = input.toLowerCase().split(/\s+/);
-  const strWords = str.toLowerCase().split(/\s+/);
-
-  let matches = 0;
-
-  inputWords.forEach((inputWord) => {
-    strWords.forEach((strWord) => {
-      let inputIndex = 0;
-      let strIndex = 0;
-      let wordMatches = 0;
-
-      while (inputIndex < inputWord.length && strIndex < strWord.length) {
-        if (inputWord[inputIndex] === strWord[strIndex]) {
-          wordMatches++;
-          inputIndex++;
-        }
-        strIndex++;
-      }
-
-      const matchRatio = wordMatches / inputWord.length;
-      if (matchRatio >= 0.6) {
-        // Adjust the threshold as needed
-        matches++;
-      }
-    });
-  });
-
-  return matches === inputWords.length;
-};
-
-const filteredCards = computed(() => {
-  if (props.cardSearchQuery == null || !/\S/.test(props.cardSearchQuery)) {
-    return props.cardsList;
-  }
-
-  const searchQuery = props.cardSearchQuery.trim();
-
-  // check for name: filter
-  if (searchQuery.startsWith("name:")) {
-    const nameQuery = searchQuery.substring(5).trim().toLowerCase();
-    if (!nameQuery) return props.cardsList;
-
-    return props.cardsList.filter((card) => {
-      const cardName = card.name || "";
-      return cardName.toLowerCase().includes(nameQuery);
-    });
-  }
-
-  // check for tag: filter
-  if (searchQuery.startsWith("tag:")) {
-    const tagQuery = searchQuery.substring(4).trim().toLowerCase();
-    if (!tagQuery) return props.cardsList;
-
-    return props.cardsList.filter((card) => {
-      const cardTags = card.tags || [];
-      return cardTags.some((tag) => tag.text.toLowerCase().includes(tagQuery));
-    });
-  }
-
-  // check for description: filter
-  if (searchQuery.startsWith("description:")) {
-    const descriptionQuery = searchQuery.substring(12).trim().toLowerCase();
-    if (!descriptionQuery) return props.cardsList;
-
-    return props.cardsList.filter((card) => {
-      const cardDescription = card.description || "";
-      return cardDescription.toLowerCase().includes(descriptionQuery);
-    });
-  }
-
-  // default search (name or tags)
-  return props.cardsList.filter((card) => {
-    const cardName = card.name;
-    const cardTags = card.tags || [];
-
-    return (
-      fuzzyMatch(searchQuery, cardName) ||
-      cardTags.some((tag) => tag.text.includes(searchQuery))
-    );
-  });
 });
 </script>
 

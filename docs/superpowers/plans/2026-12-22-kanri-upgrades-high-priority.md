@@ -102,6 +102,8 @@ Expected: PASS, including existing card-drag tests `"a card can be dragged to an
 
 ### Task 2: Board filter matches tags without regard to case (#43)
 
+> Replaced by Task 1 of `2026-12-30-board-filter.md`. Do not do this one.
+
 **Files:**
 - Create: `utils/cardFilter.ts`
 - Create: `utils/cardFilter.spec.ts`

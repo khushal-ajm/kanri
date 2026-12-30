@@ -76,6 +76,28 @@ describe("boards store", () => {
     expect(store.boardById(id)?.createdAt).toBeInstanceOf(Date);
   });
 
+  it("saves, replaces, removes and restores filters", () => {
+    const store = useBoardsStore();
+    const id = store.createBoard("Trip", []);
+    const names = () => store.boardById(id)?.savedFilters?.map(({ name }) => name);
+    const conditions = [{ field: "type" as const, not: false, values: ["bug"], match: "any" as const }];
+
+    store.saveFilter(id, " Bugs ", { text: "", conditions });
+    store.saveFilter(id, "Later", { text: "later", conditions: [] });
+    conditions[0]!.values.push("task");
+    expect(store.boardById(id)?.savedFilters?.[0]?.conditions[0]?.values).toEqual(["bug"]);
+
+    store.saveFilter(id, "Bugs", { text: "crash", conditions });
+    expect(names()).toEqual(["Bugs", "Later"]);
+    expect(store.boardById(id)?.savedFilters?.[0]?.text).toBe("crash");
+
+    const removed = store.removeSavedFilter(id, store.boardById(id)!.savedFilters![0]!.id)!;
+    expect(names()).toEqual(["Later"]);
+    store.restoreSavedFilter(id, removed);
+    expect(names()).toEqual(["Bugs", "Later"]);
+    expect(store.removeSavedFilter(id, "unknown")).toBeNull();
+  });
+
   it("marks the boards as failed when they cannot be read", async () => {
     tauriFile.reset();
     tauriFile.failReads = true;

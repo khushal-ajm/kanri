@@ -62,7 +62,7 @@ const tagNames = async (page: Page) => (await card(page)).tags.map((tag) => tag.
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/kanban/launch");
-  await page.getByRole("group", { name: "Pricing" }).click();
+  await page.getByRole("group", { name: "Pricing" }).getByText("Pricing").click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
@@ -204,10 +204,10 @@ test("the type and priority are saved, shown on the card and can be cleared", as
 
   await page.reload();
   const onBoard = page.getByRole("group", { name: "Pricing" });
-  await expect(onBoard.getByRole("img", { name: "Bug" })).toBeVisible();
-  await expect(onBoard.getByRole("img", { name: "High priority" })).toBeVisible();
+  await expect(onBoard.getByRole("button", { name: "Filter by Bug" })).toBeVisible();
+  await expect(onBoard.getByRole("button", { name: "Filter by High priority" })).toBeVisible();
 
-  await onBoard.click();
+  await onBoard.getByText("Pricing").click();
   await dialog.getByLabel("Priority").selectOption("None");
   await expect.poll(async () => "priority" in (await card(page))).toBe(false);
   await expect.poll(() => card(page)).toMatchObject({ type: "bug" });

@@ -21,6 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { z } from "zod";
 import { maxBlockedBy } from "@/utils/cardLinks";
+import { FILTER_FIELDS } from "@/utils/cardFilter";
 import { hasCommentText, maxCommentLength } from "@/utils/comments";
 import { cleanFileName, fileKind, isBareFileName, isFileId, isWebUrl } from "@/utils/attachments";
 import { JOURNEY_STEP_STATE_VALUES } from "@/utils/journeyValues";
@@ -205,12 +206,32 @@ const kanriBoardBackgroundSchema = z
   .optional()
   .nullable();
 
+export const kanriFilterSchema = z.object({
+  text: z.string(),
+  conditions: z.array(
+    z.object({
+      field: z.enum(FILTER_FIELDS),
+      not: z.boolean(),
+      values: z.array(z.string()).min(1),
+      match: z.enum(["any", "all"]),
+    })
+  ),
+});
+
+const kanriSavedFilterSchema = kanriFilterSchema.extend({ id: z.string().min(1), name: z.string().min(1) });
+
 export const kanriBoardSchema = z.object({
   globalTags: z.array(kanriTagSchema).optional().nullable(),
   background: kanriBoardBackgroundSchema,
   columns: z.array(kanriColumnSchema),
   // Without a journey it can read, its cards go through the built-in steps
   journey: kanriBoardJourneySchema.optional().catch(undefined),
+  // A saved filter it can't read is dropped, instead of rejecting the whole file
+  savedFilters: z
+    .array(z.unknown())
+    .transform((filters) => filters.flatMap((filter) => kanriSavedFilterSchema.safeParse(filter).data ?? []))
+    .optional()
+    .catch(undefined),
   id: z.string(),
   lastEdited: z.string().optional(),
   createdAt: z.string().optional(),

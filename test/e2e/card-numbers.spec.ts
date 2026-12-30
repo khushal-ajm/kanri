@@ -66,7 +66,7 @@ test.describe("on a board", () => {
 
   test("the card editor shows the number", async ({ page }) => {
     await page.goto("/kanban/launch");
-    await card(page, "Explore offline sync").click();
+    await card(page, "Explore offline sync").getByText("Explore offline sync").click();
     await expect(page.getByRole("dialog")).toContainText("#2");
   });
 });

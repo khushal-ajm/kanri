@@ -26,7 +26,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import type { Board, Card, CardComment, Tag } from "@/types/kanban-types";
 import { isDivider } from "@/utils/cardValues";
 import { sortComments } from "@/utils/comments";
-import { htmlToMarkdown, htmlToText } from "./markdown";
+import { htmlToMarkdown } from "./markdown";
 
 /** A date as ISO 8601, or null when there is none or it can't be read. */
 export const isoDate = (value: Date | string | null | undefined): string | null => {
@@ -37,13 +37,6 @@ export const isoDate = (value: Date | string | null | undefined): string | null 
 
 /** A board's tag, as agents see it. */
 export const serializeTag = (tag: Tag) => ({ id: tag.id ?? null, name: tag.text, color: tag.color ?? null });
-
-/**
- * Whether a card's tag is the board's tag. Tags saved without an ID match by
- * name, as the card editor does.
- */
-export const isBoardTag = (cardTag: Tag, boardTag: Tag) =>
-  cardTag.id ? cardTag.id === boardTag.id : cardTag.text === boardTag.text;
 
 /** The board's tags, as agents see them. */
 export const boardTags = (board: Board) => (board.globalTags ?? []).map(serializeTag);
@@ -106,15 +99,6 @@ export const cardDetail = (card: Card, board: Board) => ({
   subtasks: subtasks(card),
   comments: comments(card),
 });
-
-/** The text a search matches against: name, description, subtask names and attachment names. */
-export const searchableText = (card: Card) =>
-  [
-    card.name,
-    htmlToText(card.description ?? ""),
-    ...(card.tasks ?? []).map((task) => task.name),
-    ...(card.attachments ?? []).map(({ name }) => name),
-  ].join("\n");
 
 /** cyrb53: a fast, well-mixed 53-bit string hash. Not cryptographic, and needn't be. */
 const hash53 = (text: string) => {

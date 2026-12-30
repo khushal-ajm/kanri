@@ -160,7 +160,7 @@ export const catalogue = {
       "Every filter is optional and they combine. Dividers are never returned. " +
       `Returns at most ${maxSearchPage} cards a page; when more match, pass nextCursor back as cursor, with the same filters, for the next page.`,
     input: z.strictObject({
-      text: z.string().min(1).optional().describe("Matches card names, descriptions, subtask names and attachment names, ignoring case."),
+      text: z.string().min(1).optional().describe("Matches card names, descriptions, subtask names and attachment names, ignoring case. Paragraphs of a description count as separate lines."),
       boardId: z.string().optional().describe("Only cards on this board, by ID from kanri_list_boards."),
       columnId: z.string().optional().describe("Only cards in this column, by ID from kanri_list_boards or kanri_get_board."),
       tag: z.string().min(1).optional().describe("Only cards with this tag: a tag ID, or a tag name (ignoring case) on any board."),
