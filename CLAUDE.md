@@ -51,12 +51,12 @@ All data lives in one Tauri `LazyStore` file, `.kanri.dat`, exposed by `stores/t
 - **Settings, theme, layout**: no autosave. Each setter updates state and calls `store.set` itself.
 - **Board UI** goes through `composables/useBoard.ts`, a wrapper that binds the boards store to one board ID. `pages/kanban/[id].vue` owns that instance; `Column`, `Card` and `EditCard` emit events up to it instead of touching the store (`MoveTo.vue` is an exception, since it works across boards).
 
-Writing `boards` straight to the Tauri store leaves Pinia stale, and the next autosave overwrites the write. `pages/import.vue` does this, so an import path must end in `router.go(0)` to reload. The `custom/no-store-outside-stores` lint rule warns about this pattern.
+Writing `boards` straight to the Tauri store leaves Pinia stale, and the next autosave overwrites the write. Imports go through `boardsStore.applyImport`, which saves the boards and undoes the import if saving fails. `pages/import.vue` still writes settings and themes straight to the store, so an import path must end in `router.go(0)` to reload. The `custom/no-store-outside-stores` lint rule warns about this pattern.
 
 ### Changes that span several files
 
 - **New board/card field**: `types/kanban-types.d.ts` and the Zod schemas in `types/json-schemas.ts`. Zod strips unknown keys, so a field missing from the schema is silently lost on import. Old saved data has no migrations, so make fields optional or backfill them as `_propagateCreatedAtDates` does. Dates come back from disk as strings, hence `Date | string`.
-- **New persisted setting**: state, `loadSettings` and a setter in `stores/settings.ts`; the hand-written key lists in `exportJSON` and `importFromKanriFull` in `pages/import.vue`; and `kanriJsonSchema`.
+- **New persisted setting**: state, `loadSettings` and a setter in `stores/settings.ts`; the hand-written key lists in `exportJSON` and `importFull` in `pages/import.vue`; and `kanriJsonSchema`.
 - **New UI string**: `i18n/locales/en.json`. Other locales fall back to English. Keep interpolation placeholders such as `{boardName}` identical in every locale.
 - **Version bump**: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (and `Cargo.lock`), and `version_info.json`, which decides whether the changelog modal appears.
 
