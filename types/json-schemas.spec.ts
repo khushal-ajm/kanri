@@ -172,6 +172,7 @@ describe("importing a board", () => {
     createdAt: "2026-11-01T09:00:00.000Z",
     title: "B",
     globalTags: [{ id: "tag", text: "Tag", style: "", color: "bg-red-600" }],
+    savedFilters: [{ id: "f", name: "Bugs", text: "", conditions: [{ field: "type", not: false, values: ["bug"], match: "any" }] }],
   } satisfies Required<Board>;
 
   it("keeps every board and card field", () => {
@@ -243,5 +244,20 @@ describe("attachments on import", () => {
   it("keeps a comment without text only if it has files", () => {
     expect(parse({ comments: [comment], attachments: [{ ...file, commentId: "m1" }] }).comments).toHaveLength(1);
     expect(parse({ comments: [comment] }).comments).toHaveLength(0);
+  });
+});
+
+describe("importing saved filters", () => {
+  const importFilters = (savedFilters: unknown) => kanriBoardSchema.parse({ id: "b", title: "B", columns: [], savedFilters }).savedFilters;
+  const good = { id: "f", name: "Bugs", text: "", conditions: [{ field: "type", not: false, values: ["bug"], match: "any" }] };
+
+  it("keeps the good ones and drops the rest", () => {
+    const unknownField = { ...good, conditions: [{ ...good.conditions[0], field: "mood" }] };
+    expect(importFilters([good, unknownField, { name: "No ID" }, 5])).toEqual([good]);
+  });
+
+  it("does without them", () => {
+    expect(importFilters(undefined)).toBeUndefined();
+    expect(importFilters("nonsense")).toBeUndefined();
   });
 });

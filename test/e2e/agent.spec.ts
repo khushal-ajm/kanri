@@ -89,7 +89,7 @@ test.describe("with agent access on", () => {
     const card = backlog.getByRole("group", { name: "Agent card" });
     await expect(card).toBeVisible();
     await expect(card).toContainText("#4");
-    await card.click();
+    await card.getByText("Agent card").click();
     await expect(page.getByRole("dialog").locator("strong", { hasText: "bold" })).toBeVisible();
   });
 
@@ -136,7 +136,7 @@ test.describe("with a formatted description", () => {
 
   test("the open description editor shows an agent's change, and my next edit keeps it", async ({ page }) => {
     await page.goto("/kanban/launch");
-    await page.getByRole("group", { name: "Write pricing page copy" }).click();
+    await page.getByRole("group", { name: "Write pricing page copy" }).getByText("Write pricing page copy").click();
     const description = page.getByRole("dialog").getByRole("textbox", { name: "Description" });
     await description.click(); // in the editor, but not typing
 

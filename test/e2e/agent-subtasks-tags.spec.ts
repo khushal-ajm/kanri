@@ -65,7 +65,7 @@ const version = async (page: Parameters<typeof agentRequest>[0]) =>
 
 test("an agent's subtask and tag changes show up in the open card editor", async ({ page }) => {
   await page.goto("/kanban/launch");
-  await page.getByRole("group", { name: "Pricing" }).click();
+  await page.getByRole("group", { name: "Pricing" }).getByText("Pricing").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("1 of 2 subtasks")).toBeVisible();
 

@@ -29,7 +29,7 @@ export interface Match {
 const hasOnlyPlainCharacters = (text: string) => /^[ -~\s]*$/.test(text);
 
 /** Lower case without accents. Keeps the position that each character had in the text. */
-const simplify = (text: string): { simple: string; positions?: number[] } => {
+export const simplify = (text: string): { simple: string; positions?: number[] } => {
   // Most names need no more than this, which keeps searching thousands of cards fast
   if (hasOnlyPlainCharacters(text)) return { simple: text.toLowerCase() };
 

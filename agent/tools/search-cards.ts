@@ -21,8 +21,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import type { Board, Card, Column, Tag } from "@/types/kanban-types";
 import { isDivider } from "@/utils/cardValues";
+import { isBoardTag, searchableText } from "@/utils/cardText";
 import { maxSearchPage } from "../catalogue";
-import { cardSummary, isBoardTag, searchableText } from "../cards";
+import { cardSummary } from "../cards";
 import { findBoard, findColumn, findColumnAnywhere } from "../lookup";
 import { AgentError, type ToolImplementation } from "./tool";
 

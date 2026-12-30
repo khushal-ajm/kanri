@@ -30,7 +30,7 @@ const savedCard = async (page: Page) =>
 
 const openCard = async (page: Page) => {
   await page.goto("/kanban/launch");
-  await page.getByRole("group", { name: "Write pricing page copy" }).click();
+  await page.getByRole("group", { name: "Write pricing page copy" }).getByText("Write pricing page copy").click();
   return page.getByRole("dialog", { name: "Edit card" });
 };
 const section = (page: Page) => page.getByRole("region", { name: "Attachments" });
@@ -97,7 +97,7 @@ test("I attach files with the button, and Kanri keeps its own copies", async ({ 
   expect(Object.values(await storedFiles(page)).sort()).toEqual([pixel, "all passed"].sort());
 
   await page.reload();
-  await page.getByRole("group", { name: "Write pricing page copy" }).click();
+  await page.getByRole("group", { name: "Write pricing page copy" }).getByText("Write pricing page copy").click();
   await expect(section(page).getByRole("listitem")).toHaveCount(2);
 });
 
@@ -207,7 +207,7 @@ test("a copy goes on when I close the card, and is thrown away if the card is de
   await release();
   await expect.poll(async () => (await savedCard(page)).attachments?.length).toBe(2);
 
-  await page.getByRole("group", { name: "Write pricing page copy" }).click();
+  await page.getByRole("group", { name: "Write pricing page copy" }).getByText("Write pricing page copy").click();
   release = await hold(page, "plugin:fs|copy_file");
   await section(page).getByRole("button", { name: "Attach a file" }).click();
   await editor.getByRole("button", { name: "Delete", exact: true }).click();
@@ -232,7 +232,7 @@ test("a pasted file goes to the card I pasted it on, though I open another meanw
   await paste(page, { file: "drawing.png" });
   await page.keyboard.press("Escape");
   await expect(editor).toHaveCount(0);
-  await page.getByRole("group", { name: "Explore offline sync" }).click();
+  await page.getByRole("group", { name: "Explore offline sync" }).getByText("Explore offline sync").click();
   await expect(editor).toBeVisible();
   await page.evaluate(() => (window as unknown as { releaseRead: () => void }).releaseRead());
   await release();
@@ -396,7 +396,7 @@ test.describe("with a file that is gone", () => {
 
     await page.evaluate(() => localStorage.removeItem("tauri-stub-written"));
     await page.reload();
-    await page.getByRole("group", { name: "Write pricing page copy" }).click();
+    await page.getByRole("group", { name: "Write pricing page copy" }).getByText("Write pricing page copy").click();
     release = await hold(page, "plugin:fs|copy_file");
     await locate.focus();
     await page.keyboard.press("Enter");
@@ -680,7 +680,7 @@ test("a comment being sent can't be changed, and still arrives when I close the 
   await page.keyboard.press("Escape");
   await expect(editor).toHaveCount(0); // without a question
   // Another card stays as it is
-  await page.getByRole("group", { name: "Explore offline sync" }).click();
+  await page.getByRole("group", { name: "Explore offline sync" }).getByText("Explore offline sync").click();
   await release();
   await expect.poll(async () => (await savedCard(page)).comments).toMatchObject([{ text: "Evidence" }]);
   await expect(section(page).getByRole("listitem")).toHaveCount(0);
@@ -737,7 +737,7 @@ test.describe("with a second board", () => {
   const moveToSecond = async (page: Page) => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Edit card" })).toHaveCount(0);
-    await page.getByRole("group", { name: "Write pricing page copy" }).click({ button: "right" });
+    await page.getByRole("group", { name: "Write pricing page copy" }).getByText("Write pricing page copy").click({ button: "right" });
     await page.getByRole("menuitem", { name: "Move to" }).click();
     await page.getByRole("menuitem", { name: /Second/ }).click();
     await page.getByRole("menuitem", { name: "Elsewhere" }).click();

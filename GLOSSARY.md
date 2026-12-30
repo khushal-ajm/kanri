@@ -52,6 +52,18 @@ _Avoid_: Thumbnail, banner
 A labelled, coloured marker defined once on a board and applied to any of that board's cards.
 _Avoid_: Label, category
 
+**Filter**:
+The text and conditions that decide which cards of one board are shown. It hides the others and never moves or changes a card.
+_Avoid_: Search (search finds cards on every board), view
+
+**Condition**:
+One part of a filter: a field, its chosen values, and whether a card must have them or must not. Shown as a chip.
+_Avoid_: Rule, criterion
+
+**Saved filter**:
+A filter the user named, kept on its board and exported with it.
+_Avoid_: View, preset
+
 ### Journey
 
 **My journey**:

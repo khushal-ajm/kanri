@@ -134,7 +134,7 @@ test("it opens while typing and keeps the unfinished card", async ({ page }) => 
 
 test("it does not open over another dialog, and the shortcut closes it", async ({ page }) => {
   await page.goto("/kanban/launch");
-  await page.getByRole("group", { name: "Fix import crash" }).click();
+  await page.getByRole("group", { name: "Fix import crash" }).getByText("Fix import crash").click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press(shortcut);
   await expect(switcher(page)).toHaveCount(0);

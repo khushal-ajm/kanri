@@ -22,7 +22,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 // Applying and removing a board's existing tags on a card. Neither creates nor
 // deletes a tag on the board.
 
-import { cardDetail, isBoardTag } from "../cards";
+import { isBoardTag } from "@/utils/cardText";
+import { cardDetail } from "../cards";
 import { findBoardTag } from "../lookup";
 import { changeCard } from "../writes";
 import type { ToolContext, ToolImplementation } from "./tool";

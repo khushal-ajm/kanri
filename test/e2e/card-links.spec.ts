@@ -32,7 +32,7 @@ const savedCard = async (page: Page, number: number) =>
     .find((card) => card.number === number);
 
 const openCard = async (page: Page, name: string) => {
-  await page.getByRole("group", { name }).click();
+  await page.getByRole("group", { name }).getByText(name).click();
   await expect(page.getByRole("dialog").getByLabel("Card name")).toHaveValue(name);
   return page.getByRole("dialog");
 };

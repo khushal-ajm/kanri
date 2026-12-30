@@ -71,6 +71,7 @@ const text = (key: string) => t(`modals.help.${key}`).replace(/^(\(.*?\)\s*)?-\s
 
 const shortcuts = computed(() => [
   { keys: [modifier, "K"], text: text("ctrl+k") },
+  { keys: [modifier, "F"], text: text("ctrl+f") },
   { keys: [modifier, "B"], text: text("ctrl+b") },
   { keys: [modifier, "N"], text: text("ctrl+n") },
   { keys: [modifier, "T"], text: text("ctrl+t") },

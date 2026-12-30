@@ -149,7 +149,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         </h1>
       </div>
 
-      <KanbanSearchBar v-model="searchQuery" />
+      <KanbanFilterField ref="filterField" />
 
       <Dropdown align="end">
         <template #trigger>
@@ -190,13 +190,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
         </template>
       </Dropdown>
     </header>
+    <KanbanFilterChips @focus-field="filterField?.focus()" />
 
     <div
       id="kanban-cols-container"
       v-dragscroll:nochilddrag
       class="custom-scrollbar-horizontal relative min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
     >
-      <div class="pointer-events-none h-full w-max min-w-full px-6 pb-5 pt-1">
+      <div class="pointer-events-none h-full w-max min-w-full px-6 pb-5 pt-1" :class="{ 'is-short': noMatches }">
         <Container
           non-drag-area-selector=".no-drag"
           orientation="horizontal"
@@ -218,7 +219,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
               :zoom-level="columnZoomLevel"
               :add-to-top-button-shown="addToTopOfColumnButtonEnabled"
               :card-count-display-enabled="displayColumnCardCountEnabled"
-              :card-search-query="searchQuery"
               @disableDragging="draggingEnabled = false"
               @enableDragging="draggingEnabled = true"
               @openEditCardModal="openEditCardModal"
@@ -244,6 +244,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>. -->
             <span v-if="boardContent.columns.length === 0">{{ $t("pages.kanban.addColumn") }}</span>
           </button>
         </Container>
+        <KanbanFilterNoMatches v-if="noMatches" />
       </div>
     </div>
   </div>
@@ -255,6 +256,7 @@ import type { CommentDone } from "@/components/card-editor/Comments.vue";
 import type { FailedCopy } from "@/composables/useFileCopies";
 import type { Card } from "@/types/kanban-types";
 import { discardFile, sourceName, type FileSource, type StoredFile } from "@/utils/attachmentFiles";
+import { isDivider } from "@/utils/cardValues";
 import { agentDisplayName } from "@/utils/comments";
 import { applyDrag } from "@/utils/drag-n-drop";
 import emitter, { type Events } from "@/utils/emitter";
@@ -280,6 +282,7 @@ import { useConfirmDialog } from "@vueuse/core";
 import { Container, Draggable } from "vue3-smooth-dnd";
 import { useI18n } from "vue-i18n";
 import { useBoard } from "@/composables/useBoard";
+import { boardFilterKey, useBoardFilter } from "@/composables/useBoardFilter";
 import { useBackgroundImage } from "@/composables/useBackgroundImage";
 
 const route = useRoute();
@@ -292,8 +295,6 @@ const { openModals } = useModalStack();
 const boardsStore = useBoardsStore();
 
 const draggingEnabled = ref(true);
-
-const searchQuery = ref("");
 
 const boardTitleEditing = ref(false);
 
@@ -334,6 +335,11 @@ const allColumnCardsRemoveDialog = useConfirmDialog(removeAllColumnCardsModalVis
 
 const board = useBoard(computed(() => route.params.id as string));
 const { board: boardContent } = board;
+
+const filter = useBoardFilter(boardContent);
+provide(boardFilterKey, filter);
+const filterField = ref<{ focus: () => void } | null>(null);
+
 const {
   bgCustom,
   showCustomBgModal,
@@ -632,10 +638,13 @@ const removeAllColumnCards = async (columnId: string) => {
   const column = boardContent.value.columns.find((c) => c.id === columnId);
   if (!column) return;
 
+  const count = column.cards.filter((card) => !isDivider(card)).length;
+  const hidden = count - filter.visible(column.cards).filter((card) => !isDivider(card)).length;
   emitter.emit("openModalWithCustomDescription", {
-    description: t("components.kanban.card.deleteAllColumnCardsConfirmation", {
-      columnName: column.title,
-    }),
+    description:
+      hidden > 0
+        ? t("components.kanban.card.deleteAllColumnCardsHidden", { columnName: column.title, count, hidden }, hidden)
+        : t("components.kanban.card.deleteAllColumnCardsConfirmation", { columnName: column.title }),
   });
 
   const { isCanceled } = await allColumnCardsRemoveDialog.reveal();
@@ -918,6 +927,8 @@ const toggleBoardPin = () => {
   board.togglePin();
 };
 
+const noMatches = computed(() => filter.isOn.value && filter.shownCount.value === 0 && !filter.isSuggesting.value);
+
 const getGhostParent = () => {
   return document.getElementById("kanban-cols-container");
 };
@@ -937,6 +948,12 @@ const getGhostParent = () => {
   display: block;
   flex-shrink: 0;
   height: 100%;
+}
+
+/* Columns are as tall as the window, which leaves no room below them for the message. The class is not on the drag container, which breaks when its classes change. */
+.is-short .columns.smooth-dnd-container.horizontal,
+.is-short .columns.smooth-dnd-container.horizontal > :deep(.smooth-dnd-draggable-wrapper) {
+  height: auto;
 }
 
 .add-column {

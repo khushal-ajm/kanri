@@ -35,9 +35,6 @@ import { descriptionExtensions } from "@/utils/descriptionEditor";
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html").body;
 
-/** The plain text of a description, for searching. */
-export const htmlToText = (html: string): string => (html ? (parse(html).textContent ?? "") : "");
-
 const blockTags = new Set(["P", "H1", "H2", "H3", "H4", "H5", "H6", "UL", "OL", "PRE", "BLOCKQUOTE", "HR", "DIV", "LI"]);
 const isBlock = (node: Node) => node instanceof Element && blockTags.has(node.tagName);
 

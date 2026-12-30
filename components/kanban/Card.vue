@@ -58,26 +58,38 @@ limitations under the License.
           @keydown.esc.stop="stopRenaming"
         />
         <hr v-else-if="isDivider" class="w-full">
-        <p v-else class="card-name">{{ card.name }}</p>
+        <p v-else class="card-name"><KanbanFilterHighlight :text="card.name" :terms="terms" /></p>
+        <p v-if="reason" class="match-reason"><KanbanFilterHighlight :text="reason" :terms="terms" /></p>
 
         <div v-if="card.tags?.length" class="flex w-full flex-wrap gap-[0.35em]">
-          <KanbanTagDisplay v-for="tag in card.tags" :key="tag.id" :tag="tag" :surface="colors.background" />
+          <button
+            v-for="tag in card.tags"
+            :key="tag.id"
+            type="button"
+            class="filter-value max-w-full rounded-md"
+            :aria-label="$t('components.kanban.filter.filterByTag', { name: tag.text })"
+            :aria-pressed="isSelected(conditions, 'tag', tagKey(tag))"
+            :title="$t('components.kanban.filter.filterByTag', { name: tag.text })"
+            @click.stop="filter.toggle('tag', tagKey(tag))"
+          >
+            <KanbanTagDisplay class="block" :tag="tag" :surface="colors.background" />
+          </button>
         </div>
 
         <div v-if="hasDetails" class="card-details">
           <span v-if="card.number" class="card-number">#{{ card.number }}</span>
-          <component
-            :is="field.icon"
+          <button
             v-for="field in fields"
-            :key="field.label"
-            weight="bold"
-            class="size-[1.2em]"
-            role="img"
-            :aria-label="field.label"
-            :style="{ color: field.color }"
+            :key="field.field"
+            type="button"
+            class="filter-value -m-1 rounded-md p-1"
+            :aria-label="filterLabel(field.label)"
+            :aria-pressed="isSelected(conditions, field.field, field.value)"
+            :title="filterLabel(field.label)"
+            @click.stop="filter.toggle(field.field, field.value)"
           >
-            <title>{{ field.label }}</title>
-          </component>
+            <component :is="field.icon" weight="bold" class="size-[1.2em]" aria-hidden="true" :style="{ color: field.color }" />
+          </button>
           <PhTextAlignLeft
             v-if="hasDescription"
             class="size-[1.2em]"
@@ -151,6 +163,10 @@ limitations under the License.
           </span>
         </div>
 
+        <p v-if="filter.isKept(card)" class="flex items-start gap-[0.4em] text-[0.9em]" :style="{ color: colors.textMid }">
+          <PhFunnel class="mt-[0.2em] size-[1.1em] shrink-0" />{{ $t("components.kanban.filter.kept") }}
+        </p>
+
         <div v-if="!isDivider && !isRenaming" class="card-actions no-drag" @click.stop>
           <button
             type="button"
@@ -191,9 +207,11 @@ limitations under the License.
 
 <script setup lang="ts">
 import type { Card } from "@/types/kanban-types";
+import { boardFilterKey } from "@/composables/useBoardFilter";
 import { existingFileUrl } from "@/utils/attachmentFiles";
 import { fileKind } from "@/utils/attachments";
 import { CARD_PRIORITIES, CARD_TYPES } from "@/utils/cardFields";
+import { isSelected, matchedLine, tagKey } from "@/utils/cardFilter";
 import { isDivider as isDividerCard } from "@/utils/cardValues";
 import { ensureReadable } from "@/utils/contrast";
 import { formatCountdown, formatDueDate, isOverdue } from "@/utils/dueDate";
@@ -204,6 +222,7 @@ import {
   PhClock,
   PhCopy,
   PhDotsThree,
+  PhFunnel,
   PhLockSimple,
   PhPaperclip,
   PhPencilSimple,
@@ -239,6 +258,12 @@ const { contextMenuClass } = useContextMenuClasses();
 
 const cardElement = ref<HTMLElement | null>(null);
 
+const filter = inject(boardFilterKey)!;
+const conditions = computed(() => filter.filter.value.conditions);
+const terms = computed(() => filter.query.value.terms);
+const reason = computed(() => matchedLine(props.card, terms.value));
+const filterLabel = (value: string) => t("components.kanban.filter.filterByValue", { value });
+
 const isDivider = computed(() => isDividerCard(props.card));
 
 const colors = computed(() => cardColors(props.card.color, tokens.value));
@@ -253,11 +278,11 @@ const fields = computed(() => {
   const type = CARD_TYPES.find(({ value }) => value === props.card.type);
   const priority = CARD_PRIORITIES.find(({ value }) => value === props.card.priority);
   return [
-    type && { ...type, label: t(`modals.editCard.types.${type.value}`) },
-    priority && { ...priority, label: t("components.kanban.card.priority", { priority: t(`modals.editCard.priorities.${priority.value}`) }) },
+    type && { ...type, field: "type" as const, label: t(`modals.editCard.types.${type.value}`) },
+    priority && { ...priority, field: "priority" as const, label: t("components.kanban.card.priority", { priority: t(`modals.editCard.priorities.${priority.value}`) }) },
   ]
     .filter((field) => !!field)
-    .map(({ icon, color, label }) => ({ icon, label, color: ensureReadable(color, text, [background], 3) }));
+    .map(({ field, value, icon, color, label }) => ({ field, value, icon, label, color: ensureReadable(color, text, [background], 3) }));
 });
 
 const hasDescription = computed(() =>
@@ -409,6 +434,24 @@ const saveName = () => {
 
 textarea:focus-visible {
   outline: none;
+}
+
+.match-reason {
+  display: -webkit-box;
+  width: 100%;
+  padding-left: 0.6em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border-left: 2px solid var(--border);
+  color: var(--card-details);
+  font-size: 0.9em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.filter-value:hover {
+  box-shadow: 0 0 0 1.5px var(--card-details);
 }
 
 .card-name {

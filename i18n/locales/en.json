@@ -349,6 +349,7 @@
       "card": {
         "deleteAllColumnCardsAction": "Delete all cards",
         "deleteAllColumnCardsConfirmation": "Delete all the cards in the column '{columnName}'?",
+        "deleteAllColumnCardsHidden": "Delete all {count} cards in the column '{columnName}'? {hidden} of them is hidden by the filter. | Delete all {count} cards in the column '{columnName}'? {hidden} of them are hidden by the filter.",
         "deleteAllColumnCardsConfirmationTitle": "Delete all cards in this column",
         "rename": "Rename card",
         "more": "More card actions",
@@ -367,12 +368,71 @@
         "attachments": "{n} attachment | {n} attachments"
       },
       "searchBar": {
-        "placeholder": "Filter cards",
-        "clear": "Clear filter",
+        "placeholder": "Filter cards"
+      },
+      "filter": {
         "filterBy": "Filter by",
-        "name": "Name",
-        "tag": "Tag",
-        "description": "Description"
+        "filterByValue": "Filter by {value}",
+        "filterByTag": "Filter by tag: {name}",
+        "didYouMean": "Did you mean",
+        "chooseValue": "Choose a value",
+        "suggestions": "Filter suggestions",
+        "hintMove": "choose",
+        "hintAdd": "add filter",
+        "hintExclude": "before a word excludes it",
+        "save": "Save filter",
+        "saveName": "Name this filter",
+        "savedAs": "Saved “{name}”",
+        "saved": "Saved filters",
+        "savedRemoved": "Removed “{name}”",
+        "removeSaved": "Remove saved filter: {name}",
+        "useLast": "Use the last filter again",
+        "clearText": "Clear text",
+        "clearAll": "Clear all",
+        "count": "{shown} of {total}",
+        "announcement": "{count} cards match",
+        "newCardGets": "Your filter adds: {fields}.",
+        "kept": "Not in this filter. Shown because you just added it.",
+        "noneInColumn": "No matching cards",
+        "noMatches": "No cards match this filter",
+        "noMatchesClear": "Clear the filter to see all {count} cards.",
+        "noMatchesRemove": "Remove one part to see cards again:",
+        "cards": "{n} card | {n} cards",
+        "all": "All filters",
+        "allCount": "All filters, {n} on | All filters, {n} on",
+        "active": "Active filters",
+        "change": "Change this filter",
+        "remove": "Remove filter: {condition}",
+        "exclude": "Hide cards with {value}",
+        "cleared": "Filter cleared",
+        "findTag": "Find a tag",
+        "rules": "Several choices in one group match any of them. Different groups all have to match.",
+        "none": "none",
+        "fields": { "type": "Type", "priority": "Priority", "tag": "Tag", "due": "Due date", "has": "Has" },
+        "values": {
+          "type": { "none": "No type" },
+          "priority": { "none": "No priority" },
+          "tag": { "none": "No tags" },
+          "due": { "overdue": "Overdue", "today": "Today", "week": "Next 7 days", "none": "No due date" },
+          "has": { "blocker": "Blocker", "subtasks": "Unfinished subtasks", "attachments": "Attachments", "comments": "Comments" }
+        },
+        "inSentence": {
+          "due": { "overdue": "overdue", "today": "today", "week": "in the next 7 days" },
+          "has": { "blocker": "blocker", "subtasks": "unfinished subtasks", "attachments": "attachments", "comments": "comments" }
+        },
+        "sentence": {
+          "is": "{field} is {values}",
+          "isNot": "{field} is not {values}",
+          "has": "Has {values}",
+          "hasNo": "Has no {values}"
+        },
+        "operator": { "is": "is", "isNot": "is not", "has": "Has", "hasNo": "Has no" },
+        "match": {
+          "any": "Any",
+          "all": "All",
+          "anyHint": "Cards with at least one of these",
+          "allHint": "Only cards with every one of these"
+        }
       },
       "zoomAdjustment": {
         "reset": "Reset zoom level",
@@ -636,6 +696,7 @@
       "version": "v{major}.{minor}.{revision}",
       "thirdPartyLicenseNotices": "Third-party license notices",
       "ctrl+k": "Search boards, cards and actions",
+      "ctrl+f": "Filter the cards on a board",
       "f1": "Open this help"
     },
     "newBoard": {

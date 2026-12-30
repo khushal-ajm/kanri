@@ -29,6 +29,15 @@ export declare interface Board {
   globalTags?: Array<Tag> | null;
   /** The board's own journey. Without it, its cards go through the built-in steps and environments. */
   journey?: BoardJourney;
+  /** Filters the user named, in the order they were saved. */
+  savedFilters?: SavedFilter[];
+}
+
+export declare interface SavedFilter {
+  id: string;
+  name: string;
+  text: string;
+  conditions: import("../utils/cardFilter").FilterCondition[];
 }
 
 /** A step or an environment. A built-in one that was not renamed has no name: it is translated. */

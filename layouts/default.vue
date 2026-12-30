@@ -56,6 +56,7 @@ const settings = useSettingsStore();
 const theme = useThemeStore();
 const layout = useLayoutStore();
 const boards = useBoardsStore();
+const lastFilters = useLastFiltersStore();
 
 const systemPrefersDark = usePreferredDark();
 
@@ -91,6 +92,7 @@ onMounted(async () => {
     // Before the app is shown, so nothing is attached while unused files are cleared away
     await load("attachments", () => cleanAttachments(boards.boards));
     markAttachmentsTidied();
+    await load("last filters", () => lastFilters.load(boards.boards.map(({ id }) => id)));
     ready.value = true;
   } else boardsFailed.value = true;
 });
