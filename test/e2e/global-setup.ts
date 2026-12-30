@@ -19,7 +19,17 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { chromium, type FullConfig } from "@playwright/test";
+import { chromium, type FullConfig, type Page } from "@playwright/test";
+
+/** Opens a page, again if one of Vite's reloads interrupts it. */
+const visit = async (page: Page, url: string, attempts = 3): Promise<void> => {
+  try {
+    await page.goto(url);
+  } catch (error) {
+    if (attempts <= 1 || !String(error).includes("interrupted by another navigation")) throw error;
+    await visit(page, url, attempts - 1);
+  }
+};
 
 /** Visits each page once. Vite reloads pages the first time it sees their packages. */
 export default async function globalSetup(config: FullConfig) {
@@ -27,7 +37,7 @@ export default async function globalSetup(config: FullConfig) {
   const browser = await chromium.launch();
   const page = await browser.newPage();
   for (const path of ["/", "/kanban/warmup", "/settings", "/import", "/"]) {
-    await page.goto(`${baseURL}${path}`);
+    await visit(page, `${baseURL}${path}`);
     await page.waitForTimeout(2500);
   }
   await browser.close();
